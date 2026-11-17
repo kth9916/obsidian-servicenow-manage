@@ -853,6 +853,16 @@ function jiraSafeLink(value) {
   } catch (_) { return ""; }
 }
 function jiraMarkdown(body, assets = []) {
+  // Normalize cells before emitting GFM: paragraphs inside a cell must not split rows.
+  // Headerless Jira tables get an empty header, never lose/promote their first data row.
+  const table = rows => {
+    if (!rows.length) return "";
+    const width = Math.max(...rows.map(r=>r.cells.length));
+    if (!width) return "";
+    const line = cells => "| " + Array.from({length:width},(_,i)=>String(cells[i]||"").trim().replace(/\r?\n+/g," ").replace(/\|/g,"\\|")).join(" | ") + " |";
+    const header = rows[0].header ? rows.shift().cells : [];
+    return "\n\n" + [line(header),"| " + Array(width).fill("---").join(" | ") + " |",...rows.map(r=>line(r.cells))].join("\n") + "\n\n";
+  };
   const image = (id, name, url) => {
     // Media Services UUIDs differ from attachment IDs. Use an exact ID/URL first,
     // then an unambiguous filename within this issue; never guess by list order.
@@ -863,6 +873,7 @@ function jiraMarkdown(body, assets = []) {
   };
   const adf = node => {
     if (!node || typeof node !== "object") return "";
+    if (node.type === "table") return table((node.content||[]).filter(r=>r.type==="tableRow").map(r=>({header:r.content?.every(c=>c.type==="tableHeader"),cells:(r.content||[]).map(adf)})));
     let inner = (node.content || []).map(adf).join("");
     if (node.type === "text") { inner = String(node.text || ""); for (const mark of node.marks || []) { if (mark.type === "link") { const href = jiraSafeLink(mark.attrs?.href); if (href) inner = `[${inner}](${href})`; } if (mark.type === "strong") inner = `**${inner}**`; } return inner; }
     if (node.type === "mention") return String(node.attrs?.text || "@사용자");
@@ -885,6 +896,7 @@ function jiraMarkdown(body, assets = []) {
         const visit = node => {
           if (node.nodeType === 3) return node.nodeValue || "";
           const tag = String(node.tagName || "").toLowerCase();
+          if (tag === "table") return table([...node.rows].map(row=>({header:[...row.cells].every(c=>c.tagName.toLowerCase()==="th"),cells:[...row.cells].map(cell=>[...cell.childNodes].map(visit).join(""))})));
           if (["script","style","iframe","object","embed","link","form","input","button","svg"].includes(tag)) return "";
           // Rovo rich HTML uses <div data-type="media" data-id="UUID"
           // data-alt="filename.png">, not necessarily an <img src="...">.
@@ -1102,7 +1114,7 @@ class JiraTicketWorkspace {
   async comments(issue,assets,forEdit=false) {
     const result=[],seen=new Set();let start=0;
     for(let page=0;page<250;page++){
-      const values=await this.connection.readTool("listJiraIssueComments",{cloudId:this.connection.prefs.cloudId,issueIdOrKey:issue.key,startAt:start,maxResults:100,...(forEdit?{responseContentFormat:"html"}:{})});
+      const values=await this.connection.readTool("listJiraIssueComments",{cloudId:this.connection.prefs.cloudId,issueIdOrKey:issue.key,startAt:start,maxResults:100,responseContentFormat:"html"});
       const data=values.find(v=>Array.isArray(v.comments));if(!data)throw Error("댓글 페이지를 확인하지 못했습니다.");
       const rows=data.comments;if(rows.some(c=>!c.id || seen.has(String(c.id))))throw Error("댓글 페이지가 반복되거나 식별자가 없습니다.");
       for(const c of rows){seen.add(String(c.id));const body=jiraMarkdown(c.body,assets);result.push({id:String(c.id),issueId:issue.id,issueKey:issue.key,parentId:c.parentId?String(c.parentId):"",author:String(c.author?.displayName || c.author?.name || "작성자 미확인"),created:String(c.created||""),updated:String(c.updated||c.created||""),body,hash:jiraHash(body),visibility:c.visibility?{type:String(c.visibility.type||""),value:String(c.visibility.value||"")}:null,jsdPublic:c.jsdPublic!==false,visibilityUnknown:issue.projectType==="service_desk"&&typeof c.jsdPublic!=="boolean",url:`${issue.url}?focusedCommentId=${encodeURIComponent(c.id)}`,translations:{}})}
@@ -1529,6 +1541,8 @@ class JiraWorkspaceModal extends Modal {
     jiraSelect(controls,"표시 언어",[["original","원문"],["ko","한국어"],["en","English"]],this.filter.language,v=>{this.filter.language=v;this.drawEventList()});
     const advanced=this.body.createEl("details",{cls:"snm-jira-advanced"});advanced.createEl("summary",{text:this.filter.from||this.filter.to?`기간: ${this.filter.from||"처음"} ~ ${this.filter.to||"현재"}`:"기간 필터 (선택)"});const dates=advanced.createDiv({cls:"snm-jira-actions"});jiraDateField(dates,"시작일",this.filter.from,v=>{this.filter.from=v;this.page=0;this.drawEventList()});jiraDateField(dates,"종료일",this.filter.to,v=>{this.filter.to=v;this.page=0;this.drawEventList()});jiraButton(dates,"기간 지우기",()=>{this.filter.from="";this.filter.to="";this.page=0;this.draw()});
     this.retryTranslation=jiraButton(controls,"번역 다시 시도",()=>this.requestVisibleTranslations(true));this.translationNote=this.body.createDiv({cls:"snm-jira-translation-note",attr:{role:"status","aria-live":"polite"}});
+    const newComment=jiraButton(controls,"새 댓글 작성",()=>{const target=this.bundle.issues.find(i=>i.key===this.newCommentTarget)||this.bundle.root;if(target)this.openComposer({issueKey:target.key});},"mod-cta");newComment.disabled=!this.bundle?.root;
+    this.newComposerHost=this.body.createDiv({cls:"snm-jira-new-composer-host"});
     this.body.createDiv({cls:"snm-jira-note",text:"원댓글 아래에 답글을 작성 순서로 표시합니다. 검색·기간 조건에 걸린 대화는 앞뒤 맥락도 함께 보여줍니다."});
     this.eventsEl=this.body.createDiv({cls:"snm-jira-events"});this.pager=this.body.createDiv({cls:"snm-jira-pager"});this.drawEventList();
   }
@@ -1559,7 +1573,7 @@ class JiraWorkspaceModal extends Modal {
     }
     }
     const keys=new Set(current.map(c=>c.issueKey));const assets=(this.bundle.assets||[]).filter(a=>keys.has(a.issueKey));if(assets.length){const gallery=this.eventsEl.createEl("details",{cls:"snm-jira-gallery"});gallery.createEl("summary",{text:`이슈 이미지 ${assets.length}개 · 댓글 내 위치가 없으면 여기서 확인`});const grid=gallery.createDiv();for(const a of assets){const file=this.app.vault.getAbstractFileByPath(a.localPath);if(!file)continue;const figure=grid.createEl("figure");figure.createEl("img",{attr:{src:this.app.vault.getResourcePath(file),alt:a.filename,loading:"lazy"}});figure.createEl("figcaption",{text:`${a.issueKey} · ${a.filename}`});}}
-    const target=this.commentKeys?.size===1?this.bundle.issues.find(i=>this.commentKeys.has(i.key)):this.bundle.root;if(target){const start=this.eventsEl.createDiv({cls:"snm-jira-thread-start"});jiraButton(start,`${target.key}에 새 댓글`,()=>this.openComposer({issueKey:target.key}));}
+    if(this.composing&&!this.replyContext?.commentId&&this.newComposerHost)composerHost=this.newComposerHost;
     if(this.composing){if(!this.bundle.issues.some(i=>i.key===this.draftTarget)){this.composing=false;this.composerEl=null;}else{if(!composerHost){composerHost=this.eventsEl.createDiv({cls:"snm-jira-held-composer"});if(this.replyContext?.commentId)composerHost.createDiv({cls:"snm-jira-note",text:"원댓글은 현재 표시 범위 밖에 있습니다. 작성 대상과 입력 내용은 그대로 유지됩니다."});}this.drawComposer(composerHost);}}
     const before=jiraButton(this.pager,"이전",()=>{this.page--;this.drawEventList()});before.disabled=this.page===0;this.pager.createSpan({text:`댓글 ${matches.length}개 · 대화 ${threads.length}개 · ${this.page+1} / ${last+1}`});const next=jiraButton(this.pager,"다음",()=>{this.page++;this.drawEventList()});next.disabled=this.page===last;
     if(this.postedComment){const posted=this.bundle.comments.find(c=>c.issueKey===this.postedComment.key&&c.id===this.postedComment.id);if(posted&&!current.some(c=>c.issueKey===posted.issueKey&&c.id===posted.id)){const notice=this.eventsEl.createDiv({cls:"snm-jira-posted"});notice.createEl("strong",{text:"방금 반영한 댓글 · 현재 필터·페이지 밖"});this.markdown(notice,posted.body);this.eventsEl.prepend(notice);}}
@@ -1590,6 +1604,7 @@ class JiraWorkspaceModal extends Modal {
   draft(){const key=this.composerKey||this.draftTarget;if(!this.drafts.has(key))this.drafts.set(key,{text:"",original:"",language:"언어 미확인",visibility:""});return this.drafts.get(key);}
   syncComposer(){if(!this.composerEl)return;const draft=this.draft();if(this.composerTextarea)this.composerTextarea.value=draft.text;if(this.composerLanguage)this.composerLanguage.value=draft.language;if(this.composerRestore)this.composerRestore.hidden=!draft.original;}
   drawComposer(parent){if(this.composerEl){parent.appendChild(this.composerEl);return;}const issue=this.bundle.issues.find(i=>i.key===this.draftTarget);if(!issue)return;const box=this.composerEl=parent.createDiv({cls:"snm-jira-composer"});const head=box.createDiv({cls:"snm-jira-composer-heading"});head.createEl("h4",{text:this.editContext?`${issue.key} 댓글 수정`:`${issue.key}에 새 댓글 쓰기`});jiraButton(head,"접기",()=>{this.composing=false;this.composerEl?.remove();this.drawEventList()});box.createDiv({cls:"snm-jira-composer-target",text:`${issue.key} · ${issue.title}`});box.createDiv({cls:"snm-jira-note",text:this.editContext?"기존 Jira 댓글을 수정합니다. 저장 권한은 Jira에서 확인합니다. ⟦원본 …⟧ 표시는 첨부·멘션·서식을 그대로 보존하므로 지우지 마세요.":"이 Jira 업무에 새 댓글로 등록합니다. 기존 댓글의 대댓글로 등록되지 않습니다."});
+    if(!this.editContext&&!this.replyContext?.commentId)jiraSelect(box,"댓글을 등록할 업무",this.bundle.issues.map(i=>[i.key,`${i.key} · ${i.title}`]),issue.key,key=>{this.newCommentTarget=key;this.openComposer({issueKey:key});});
     if(!this.manager.connection.hasWriteAccess()){box.createDiv({cls:"snm-jira-note",text:"읽기 전용 상태입니다. 연결 설정에서 Jira 직접 변경을 켜고 편집 권한을 승인한 뒤 사용할 수 있습니다."});return;}
     const draft=this.draft();draft.mentions||=[];
     if(this.editContext)jiraButton(head,"수정 취소",()=>{this.drafts.delete(this.composerKey);this.editContext=null;this.composing=false;this.composerEl?.remove();this.composerEl=null;this.drawEventList();});

@@ -2380,12 +2380,18 @@ button.mod-warning:hover {
 .snm-jira-current { flex: 0 1 auto; font-size: var(--font-ui-small); }
 .snm-jira-filters { align-items: flex-end; }
 .snm-jira-filters > input { flex: 2 1 200px; width: 200px; }
-.snm-jira-filters > label { flex: 0 1 145px; }
+.snm-jira-filters > label { flex: 0 0 auto; width: max-content; min-width: min(100%, 13rem); }
+.snm-jira-filters > label > select { width: 100%; min-width: min(100%, 13rem); padding-right: 2rem; box-sizing: border-box; }
 .snm-jira-filters > p { flex: 1 0 100%; }
 .snm-jira-filters .snm-jira-check { flex: 0 0 auto; }
 .snm-jira-advanced { font-size: var(--font-ui-small); color: var(--text-muted); }
 .snm-jira-advanced summary { cursor: pointer; }
 .snm-jira-advanced > div { margin-top: 8px; }
+.snm-jira-advanced > .snm-jira-actions { align-items: flex-end; gap: 12px; }
+.snm-jira-advanced > .snm-jira-actions > .snm-jira-field { flex: 0 1 260px; width: 260px; min-width: min(100%, 240px); }
+.snm-jira-advanced .snm-now-field { box-sizing: border-box; }
+.snm-jira-advanced .snm-now-field > input[type="date"] { height: 34px; box-sizing: border-box; }
+.snm-jira-advanced > .snm-jira-actions > button { flex: 0 0 auto; height: 34px; white-space: nowrap; }
 .snm-jira-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: var(--font-ui-small); }
 .snm-jira-check > input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; }
 .snm-jira-comment { padding: 14px 16px; border: 1px solid var(--background-modifier-border); border-radius: 10px; margin-bottom: 10px; background: var(--background-primary-alt); }
