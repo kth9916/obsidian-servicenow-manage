@@ -1,0 +1,80 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const crypto=require("node:crypto");
+const src=fs.readFileSync("main.js","utf8").split("// BEGIN TRANSLATION BUDGET")[1].split("// END TRANSLATION BUDGET")[0];
+const project="sample-translation",metric="translate.googleapis.com/general_characters",clientId="123-demo.apps.googleusercontent.com";
+const cfg={project,metric,clientId},scope="https://www.googleapis.com/auth/monitoring.read";
+const oauthHost="https://oauth2.googleapis.com",monitorHost="https://monitoring.googleapis.com";
+const type="serviceruntime.googleapis.com/quota/rate/net_usage",now=Date.parse("2026-11-20T06:18:37Z");
+const response=(counts,labels={})=>({status:200,json:{timeSeries:[{
+  metric:{type,labels:{quota_metric:metric}},
+  resource:{type:"consumer_quota",labels:{project_id:project,service:"translate.googleapis.com",...labels}},
+  metricKind:"DELTA",valueType:"INT64",points:counts.map(n=>({value:{int64Value:String(n)}}))
+}]}});
+function setup(){
+  const files=new Map(),secrets=new Map([["drive-token","untouched"]]),tokens=[],reads=[],calls=[],events=[];
+  let time=now,cloudResponse=response([40,30]),grant=scope,server,handler,serverClosed=false;
+  const api={canTranslate:true,settings:{translation_service:"google_translate"},translate:async text=>{calls.push(text);return {status_code:200,translation:text}}};
+  const plugin={manifest:{dir:"test"},app:{vault:{adapter:{exists:async key=>files.has(key),read:async key=>files.get(key),write:async(key,v)=>files.set(key,v)}}},
+    getTranslateApi:()=>api,googleOAuthCredentials:()=>({clientId,clientSecret:"mock-secret"}),getSecret:key=>secrets.get(key)||"",
+    setSecret:(k,v)=>secrets.set(k,v),deleteSecret:k=>secrets.delete(k)};
+  const requestUrl=async o=>{
+    const u=new URL(o.url);
+    if(u.origin===oauthHost){tokens.push(new URLSearchParams(o.body));return {status:200,json:{scope:grant,access_token:"read-token",refresh_token:"monitor-secret",expires_in:3600}};}
+    assert.equal(u.origin,monitorHost);assert.equal(o.headers.Authorization,"Bearer read-token");reads.push(u);
+    return cloudResponse;
+  };
+  const res=()=>({writeHead(status){events.push(status)},end(){}});
+  const http={createServer:fn=>{handler=fn;return server={on(){},listen(port,host,fn){assert.equal(port,0);assert.equal(host,"127.0.0.1");fn()},address:()=>({port:42900}),close(){serverClosed=true}}}};
+  const shell={openExternal:async url=>{
+    const u=new URL(url),state=u.searchParams.get("state"),redirect=new URL(u.searchParams.get("redirect_uri"));
+    assert.equal(u.origin,"https://accounts.google.com");assert.equal(u.searchParams.get("scope"),scope);assert.equal(u.searchParams.get("code_challenge_method"),"S256");
+    handler({method:"GET",headers:{host:redirect.host},url:"/oauth/callback?code=wrong&state=bad"},res());
+    handler({method:"GET",headers:{host:redirect.host},url:`/oauth/callback?code=once&state=${state}`,},res());
+  }};
+  const c=vm.createContext({Date,Intl,crypto,http,shell,requestUrl,URLSearchParams,URL,setTimeout,clearTimeout,Notice:class{}});
+  vm.runInContext(src+"\nthis.Budget=TranslationBudget;this.read=readTranslationMonitor;",c);
+  const create=()=>new c.Budget(plugin,()=>new Date(time),()=>{}),budget=create();
+  return {c,budget,create,api,files,secrets,tokens,reads,calls,events,advance:ms=>time+=ms,move:ms=>time=ms,setResponse:v=>cloudResponse=v,setGrant:v=>grant=v,closed:()=>serverClosed};
+}
+(async()=>{
+  let f=setup(),b=f.budget;
+  await b.configure(100,80);
+  assert.equal((await b.summary()).baselineKnown,false);
+  await b.getMonitor().connect(project,metric,b);
+  assert.deepEqual(f.events,[400,200]);assert(f.closed());
+  assert.equal(f.tokens[0].get("code"),"once");assert(f.tokens[0].get("code_verifier"));assert(!f.files.get(b.file).includes("monitor-secret"));
+  assert.equal(f.secrets.get("drive-token"),"untouched");
+  assert.equal(f.reads[0].searchParams.get("interval.startTime"),"2026-10-31T15:00:00.000Z");
+  assert.equal(f.reads[0].searchParams.get("interval.endTime"),"2026-11-20T06:12:00.000Z");
+  assert(f.reads[0].searchParams.get("filter").includes(`metric.labels.quota_metric = "${metric}"`));
+  assert.equal((await b.summary()).total,70);
+  await b.translate(f.api,"a".repeat(20),"auto","ko");
+  await assert.rejects(b.translate(f.api,"b".repeat(11),"auto","ko"),/월 번역 한도 초과/);
+  assert.equal((await b.summary()).total,90);
+  assert.equal(f.reads.length,1,"bursts use the verified snapshot");
+  assert.equal(f.calls.length,1);
+  b.dispose();b=f.create();
+  await assert.rejects(b.translate(f.api,"b".repeat(11),"auto","ko"),/월 번역 한도 초과/);
+  assert.equal(f.tokens.at(-1).get("grant_type"),"refresh_token");
+  f.advance(8*60_000);f.setResponse(response([90]));
+  await b.refreshCloud(true);
+  assert.equal((await b.summary()).cloudPending,0);
+  assert.equal((await b.summary()).total,90,"confirmed request is not counted twice");
+  const mixed=await Promise.allSettled([b.translate(f.api,"123456","auto","ko"),b.translate(f.api,"123456","auto","ko")]);
+  assert.equal(mixed.filter(r=>r.status==="fulfilled").length,1);
+  f.advance(61_000);f.setResponse({status:403,json:{error:{message:"secret must not be shown"}}});
+  await assert.rejects(b.translate(f.api,"a","auto","ko"),e=>/Cloud 조회 권한/.test(e.message)&&!/secret/.test(e.message));
+  assert.equal(f.calls.length,2);
+  await b.disconnectCloud();assert.equal((await b.summary()).baselineKnown,false);
+  assert.equal(f.secrets.size,1);
+  b.dispose();
+  f=setup();b=f.budget;f.setGrant("https://www.googleapis.com/auth/drive.readonly");
+  await assert.rejects(b.getMonitor().connect(project,metric,b),/읽기 권한/);
+  assert.equal(f.secrets.size,1);assert.equal(f.reads.length,0);b.dispose();
+  f=setup();
+  await assert.rejects(f.c.read(cfg,"token","2026-11",now,async()=>response([1],{project_id:"foreign-project"})),/일치하지 않습니다/);
+  await assert.rejects(f.c.read(cfg,"token","2026-11",now,async()=>({status:200,json:{executionErrors:[{}]}})),/완전하게/);
+  const paged=await f.c.read(cfg,"token","2026-11",now,async ({url})=>new URL(url).searchParams.has("pageToken")?response([15]):{status:200,json:{...response([10,20]).json,nextPageToken:"next"}});
+  assert.equal(paged.chars,45);
+  console.log("Cloud Translation usage: narrow OAuth, verified project/metric, pagination, KST boundary, persisted reservations, concurrency, reconciliation and fail-closed reads passed.");
+})().catch(error=>{console.error(error);process.exit(1)});

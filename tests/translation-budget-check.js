@@ -40,6 +40,6 @@ async function ready(f, limit=10) {await f.budget.summary();await f.budget.setBa
   f=fixture();await ready(f);f.files.set('plugin/translation-usage.json','broken');await assert.rejects(f.create().translate(f.api,'a','auto','ko'));assert.equal(f.calls(),0);
   f.files.delete('plugin/translation-usage.json');await assert.rejects(f.create().summary());
   assert.equal((source.match(/await this\.translateWithBudget\(/g)||[]).length,3);
-  assert.equal((source.match(/return api\.translate\(text,source,target\)/g)||[]).length,1);
+  assert.equal((source.match(/await api\.translate\(text,source,target\)/g)||[]).length,1);
   console.log('Translation budget: limits, concurrency, persistence, rollover, failures and routing passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,5 +1,11 @@
 # ServiceNow Manage
 
+### Optional Google Cloud translation usage
+
+- After verifying **Google Translate** in Translate, open the translation budget settings and choose **현재 사용한 글자 확인 연동**. Reuse the installed Desktop OAuth client; enter the project ID used by the translation API key and the exact translation character quota metric ID from Cloud Console. The user approves only `monitoring.read`; the selected account also needs project Monitoring read access. Drive authorization tokens are not reused.
+- Cloud Monitoring and the local monthly translation cap are separate. The settings display the project's confirmed monthly character count in KST and the local amount still pending or unconfirmed. A connected budget uses the Cloud count instead of the manual starting count and reserves outgoing characters before dispatch. Failed or uncertain local requests keep their reservation. Disconnecting restores the manual-budget workflow, without deleting counted requests.
+- Usage checks coalesce within one minute and run after translation, with a delayed follow-up for metric propagation. Monitoring is not instant; requests from other apps or devices can be missing until Google reports them. A configured connection with an unavailable or stale read blocks new plugin translations until the next successful check. This does not change Google quotas or billing and is not a provider-side, project-wide stop.
+
 ## 2.20.0: local monthly translation budget
 
 See the [2.20.0 patch notes](releases/2.20.0.md) for setup instructions and counting boundaries.

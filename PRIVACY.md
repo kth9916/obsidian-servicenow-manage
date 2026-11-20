@@ -49,6 +49,8 @@ The plugin reads and writes files in the active Obsidian vault. It uses the vaul
 
 ServiceNow permissions are determined by the credential supplied by the user. Google Drive uses the read-only Drive scope. Users should connect only accounts and credentials that they are authorized to use.
 
+Optional Cloud Translation usage reporting requests only the Cloud Monitoring read scope. It sends the selected project, character quota metric and time range to Google, not translated text or Vault content. Its refresh token is stored under a separate Obsidian SecretStorage entry, and its access token is held in memory. The local budget ledger contains project/metric identifiers and usage counts, not tokens or translation text. Disconnecting clears the local monitoring token without revoking the shared OAuth client's server-side grant, which could also affect Drive. Cloud usage reads do not modify translation quotas, billing, or project settings.
+
 ## Retention and deletion
 
 - Disconnect ServiceNow to remove the ServiceNow secrets from Obsidian SecretStorage.

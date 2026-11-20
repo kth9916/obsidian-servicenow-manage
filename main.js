@@ -1694,6 +1694,156 @@ function translationBudgetMonth(now = new Date()) {
 }
 function translationCharacterCount(text) { return Array.from(String(text)).length; }
 function translationBudgetError(message) { return Object.assign(new Error(message),{translationBudgetBlocked:true}); }
+const TRANSLATION_MONITOR_SCOPE = "https://www.googleapis.com/auth/monitoring.read";
+const TRANSLATION_MONITOR_SECRET = "servicenow-manage-translation-monitor-refresh";
+const TRANSLATION_MONITOR_METRIC = "serviceruntime.googleapis.com/quota/rate/net_usage";
+const TRANSLATION_MONITOR_LAG = 6*60_000;
+const TRANSLATION_MONITOR_TTL = 60_000;
+function validTranslationMonitorConfig(c) {
+  return c && typeof c.project==="string" && /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(c.project)
+    && typeof c.metric==="string" && /^translate\.googleapis\.com\/[a-zA-Z0-9_./-]{1,160}$/.test(c.metric)
+    && typeof c.clientId==="string" && /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.clientId);
+}
+async function translationMonitorRequest(options) {
+  let timer;
+  try {
+    return await Promise.race([requestUrl({...options,throw:false}),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error("Cloud 조회 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.")),15000);
+    })]);
+  } catch (_) {
+    throw Error("Cloud 조회에 연결하지 못했거나 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.");
+  } finally { clearTimeout(timer); }
+}
+async function readTranslationMonitor(c, token, month, now, request=translationMonitorRequest) {
+  const start=Date.parse(month+"-01T00:00:00+09:00"),cutoff=Math.floor((now-TRANSLATION_MONITOR_LAG)/60_000)*60_000;
+  if(cutoff<=start)throw Error("새 월의 Cloud 사용량이 집계되는 중입니다. 몇 분 후 새로고침해 주세요.");
+  const params=new URLSearchParams({
+    filter:`project = "${c.project}" AND resource.type = "consumer_quota" AND resource.labels.service = "translate.googleapis.com" AND metric.type = "${TRANSLATION_MONITOR_METRIC}" AND metric.labels.quota_metric = "${c.metric}"`,
+    "interval.startTime":new Date(start).toISOString(),"interval.endTime":new Date(cutoff).toISOString(),
+    "aggregation.alignmentPeriod":"3600s","aggregation.perSeriesAligner":"ALIGN_SUM",view:"FULL",pageSize:"10000"
+  });
+  let chars=0, points=0;const seen=new Set();
+  for(let page=0;page<12;page++){
+    const result=await request({url:`https://monitoring.googleapis.com/v3/projects/${c.project}/timeSeries?${params}`,headers:{Authorization:`Bearer ${token}`}});
+    if(result.status!==200){
+      if(result.status===403)throw Error("Cloud 조회 권한을 확인해 주세요. 대상 프로젝트의 Monitoring Viewer 권한 및 Cloud Monitoring API가 필요합니다.");
+      if(result.status===401)throw Error("Cloud 사용량 읽기 권한을 다시 연결해 주세요.");
+      throw Error(`Cloud 사용량 조회 실패 (HTTP ${Number(result.status)||0}).`);
+    }
+    const data=result.json;
+    if(!data || typeof data!=="object" || Array.isArray(data) || data.executionErrors?.length || data.unreachable?.length || (data.timeSeries!=null&&!Array.isArray(data.timeSeries)))throw Error("Cloud 사용량을 완전하게 읽지 못했습니다.");
+    for(const series of data.timeSeries||[]){
+      if(series.metric?.type!==TRANSLATION_MONITOR_METRIC || series.metric?.labels?.quota_metric!==c.metric
+        || series.resource?.type!=="consumer_quota" || series.resource?.labels?.service!=="translate.googleapis.com"
+        || series.resource?.labels?.project_id!==c.project || series.metricKind!=="DELTA" || series.valueType!=="INT64" || !Array.isArray(series.points))
+        throw Error("Cloud 사용량 지표가 요청한 프로젝트·문자 지표와 일치하지 않습니다.");
+      for(const point of series.points){
+        const raw=point.value?.int64Value,n=Number(raw);
+        if(raw==null || !/^\d+$/.test(String(raw)) || !Number.isSafeInteger(n) || !Number.isSafeInteger(chars+n))throw Error("Cloud 문자 수 응답을 확인할 수 없습니다.");
+        chars+=n;points++;
+      }
+    }
+    const next=data.nextPageToken;
+    if(!next)return {month,cutoff,chars,points,checkedAt:now};
+    if(typeof next!=="string" || seen.has(next))break;
+    seen.add(next);params.set("pageToken",next);
+  }
+  throw Error("Cloud 사용량 페이지를 모두 확인하지 못했습니다.");
+}
+class TranslationMonitor {
+  constructor(plugin){this.plugin=plugin;this.revision=0;}
+  async token(params){
+    const response=await translationMonitorRequest({url:"https://oauth2.googleapis.com/token",method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(params).toString()});
+    if(response.status!==200 || !response.json?.access_token || !Number.isFinite(Number(response.json.expires_in)))throw Error("Google Cloud 권한을 확인하지 못했습니다. 계정을 다시 연결해 주세요.");
+    return response.json;
+  }
+  async authorize(clientId){
+    const verifier=crypto.randomBytes(48).toString("base64url"),state=crypto.randomBytes(24).toString("base64url"),challenge=crypto.createHash("sha256").update(verifier).digest("base64url");
+    let redirectUri,finish;
+    const server=http.createServer((req,res)=>{
+      const reply=(status,msg)=>{res.writeHead(status,{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store","Connection":"close","Referrer-Policy":"no-referrer"});res.end(msg);};
+      if(!redirectUri || req.method!=="GET" || req.headers.host!==new URL(redirectUri).host)return reply(400,"Invalid request");
+      let url;try{url=new URL("http://"+req.headers.host+req.url);}catch(_){return reply(400,"Invalid request");}
+      if(url.pathname!=="/oauth/callback")return reply(404,"Not found");
+      if(url.searchParams.getAll("state").length!==1 || url.searchParams.get("state")!==state)return reply(400,"Invalid state");
+      const code=url.searchParams.get("code");
+      if(url.searchParams.has("error") || !code || url.searchParams.getAll("code").length!==1){
+        reply(400,"Google 연결을 완료하지 못했습니다. Obsidian으로 돌아가세요.");finish(Error("Google Cloud 권한이 승인되지 않았습니다."));return;
+      }
+      reply(200,"Google 응답을 받았습니다. Obsidian으로 돌아가 연결 결과를 확인하세요.");
+      finish(null,{code,verifier,redirectUri});
+    });
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>finish(Error("Google 연결 시간이 초과되었습니다.")),180000);
+      let done=false;finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);server.close();this.cancelAuth=null;error?reject(error):resolve(value);};
+      this.cancelAuth=()=>finish(Error("Google 연결을 취소했습니다."));
+      server.on("error",()=>finish(Error("Google 연결용 로컬 응답을 열지 못했습니다.")));
+      server.listen(0,"127.0.0.1",()=>{
+        if(done)return;
+        redirectUri=`http://127.0.0.1:${server.address().port}/oauth/callback`;
+        const params=new URLSearchParams({client_id:clientId,response_type:"code",redirect_uri:redirectUri,scope:TRANSLATION_MONITOR_SCOPE,include_granted_scopes:"false",access_type:"offline",prompt:"consent select_account",state,code_challenge:challenge,code_challenge_method:"S256"});
+        Promise.resolve().then(()=>shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${params}`)).catch(()=>finish(Error("Google 로그인 브라우저를 열 수 없습니다.")));
+      });
+    });
+  }
+  async connect(project,metric,budget){
+    if(budget.disposed || this.connecting)throw Error("Google 권한 연결을 시작할 수 없습니다. 플러그인 설정을 다시 열어 주세요.");
+    const {clientId,clientSecret}=this.plugin.googleOAuthCredentials(),c={project,metric,clientId};
+    if(!validTranslationMonitorConfig(c))throw Error("Google Cloud 프로젝트 ID와 콘솔의 번역 문자 측정항목 ID를 확인해 주세요.");
+    const translator=this.plugin.getTranslateApi();
+    if(!translator?.canTranslate || translator.settings?.translation_service!=="google_translate")throw Error("먼저 Translate에서 Google Translate를 선택하고 연결을 검증해 주세요.");
+    this.connecting=true;const revision=this.revision;
+    try {
+      const pending=await this.authorize(clientId);
+      if(revision!==this.revision)throw Error("Google 연결이 취소되었습니다.");
+      const token=await this.token({grant_type:"authorization_code",client_id:clientId,client_secret:clientSecret,code:pending.code,redirect_uri:pending.redirectUri,code_verifier:pending.verifier});
+      if(!String(token.scope||"").split(/\s+/).includes(TRANSLATION_MONITOR_SCOPE) || !token.refresh_token)throw Error("Cloud Monitoring 읽기 권한 또는 재조회 권한을 확인할 수 없습니다.");
+      const now=+budget.now(),snapshot=await readTranslationMonitor(c,token.access_token,translationBudgetMonth(new Date(now)),now);
+      if(!snapshot.points)throw Error("이번 달 번역 문자 지표를 찾지 못했습니다. 프로젝트와 콘솔의 문자 측정항목 ID를 확인해 주세요.");
+      await budget.queue(async()=>{
+        if(revision!==this.revision)throw Error("Google 연결이 취소되었습니다.");
+        const s=await budget.current();
+        if(revision!==this.revision || s.month!==snapshot.month)throw Error("집계 월 또는 연결 상태가 바뀌었습니다. 다시 연결해 주세요.");
+        const old=this.plugin.getSecret(TRANSLATION_MONITOR_SECRET);
+        this.plugin.setSecret(TRANSLATION_MONITOR_SECRET,token.refresh_token);
+        const peak=s.cloud?.project===c.project&&s.cloud.metric===c.metric?Math.max(s.cloudPeak||0,snapshot.chars):snapshot.chars;
+        try{await budget.persist({...budget.startHistory(s,now),cloud:c,cloudPeak:peak,warned:false});}catch(error){this.plugin.setSecret(TRANSLATION_MONITOR_SECRET,old);throw error;}
+        this.revision++;this.pending=null;
+        this.access={token:token.access_token,until:now+Number(token.expires_in)*1000,clientId};
+        this.snapshot={...snapshot,key:JSON.stringify([c,s.month])};this.failure=null;
+      });
+    } finally{this.connecting=false;budget.changed();}
+  }
+  async refresh(s, now, force=false){
+    if(!s.cloud)throw Error("Cloud 사용량을 먼저 연결해 주세요.");
+    const key=JSON.stringify([s.cloud,s.month]),revision=this.revision;
+    if(this.pending?.key===key)return this.pending.promise;
+    if(!force && this.snapshot?.key===key && now-this.snapshot.checkedAt<TRANSLATION_MONITOR_TTL && now>=this.snapshot.checkedAt && !this.failure)return this.snapshot;
+    if(!force && this.failure?.key===key && now-this.failure.time<TRANSLATION_MONITOR_TTL)throw this.failure.error;
+    const job={key};this.pending=job;
+    job.promise=(async()=>{
+      try{
+        const {clientId,clientSecret}=this.plugin.googleOAuthCredentials();
+        const refreshToken=this.plugin.getSecret(TRANSLATION_MONITOR_SECRET);
+        if(clientId!==s.cloud.clientId||!refreshToken)throw Error("Google OAuth 설정이 변경되었습니다. Cloud 사용량을 다시 연결해 주세요.");
+        let access=this.access;
+        if(access?.clientId!==clientId || now>=access.until-60_000){
+          const t=await this.token({grant_type:"refresh_token",client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken});
+          if(t.scope && !t.scope.split(/\s+/).includes(TRANSLATION_MONITOR_SCOPE))throw Error("Cloud Monitoring 읽기 권한을 다시 승인해 주세요.");
+          access={token:t.access_token,until:now+Number(t.expires_in)*1000,clientId};
+        }
+        const read=await readTranslationMonitor(s.cloud,access.token,s.month,now);
+        if(revision!==this.revision)throw Error("Cloud 연결이 변경되었습니다.");
+        this.access=access;this.snapshot={...read,key};this.failure=null;return this.snapshot;
+      }catch(error){
+        if(revision!==this.revision)throw Error("Cloud 연결이 변경되었습니다.");
+        const safe=error.message?.startsWith("Cloud ")||error.message?.startsWith("새 월")||error.message?.startsWith("Google ") ? error : Error("Cloud 사용량을 조회하지 못했습니다. 연결과 권한을 확인해 주세요.");
+        this.failure={key,time:now,error:safe};throw safe;
+      }finally{if(this.pending===job)this.pending=null;}
+    })();return job.promise;
+  }
+  dispose(){this.revision++;this.cancelAuth?.();this.pending=null;this.access=null;this.snapshot=null;this.failure=null;}
+}
 class TranslationBudget {
   constructor(plugin,now=()=>new Date(),notice=message=>new Notice(message,9000)) {
     this.plugin=plugin;this.now=now;this.notice=notice;this.tail=Promise.resolve();this.notices=new Map();
@@ -1702,7 +1852,12 @@ class TranslationBudget {
     this.marker=this.file+".initialized";
   }
   notify(key,message){const time=+this.now();if(!this.notices.has(key)||time-this.notices.get(key)>60000){this.notices.set(key,time);this.notice(message);}}
-  validate(s){return s&&s.version===1&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s.month)&&Number.isSafeInteger(s.limit)&&s.limit>0&&s.limit<=1e9&&Number.isInteger(s.warningPercent)&&s.warningPercent>=1&&s.warningPercent<=100&&Number.isSafeInteger(s.used)&&s.used>=0&&Number.isSafeInteger(s.baseline)&&s.baseline>=0&&Number.isSafeInteger(s.used+s.baseline)&&typeof s.baselineKnown==="boolean";}
+  validate(s){
+    const count=n=>Number.isSafeInteger(n)&&n>=0;
+    return s&&s.version===1&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s.month)&&Number.isSafeInteger(s.limit)&&s.limit>0&&s.limit<=1e9&&Number.isInteger(s.warningPercent)&&s.warningPercent>=1&&s.warningPercent<=100&&count(s.used)&&count(s.baseline)&&count(s.used+s.baseline)&&typeof s.baselineKnown==="boolean"
+      && (s.cloud==null||validTranslationMonitorConfig(s.cloud)) && (s.cloudPeak==null||count(s.cloudPeak))
+      && (s.history==null||count(s.history.at)&&count(s.history.legacy)&&count(s.history.inFlight)&&Array.isArray(s.history.recent)&&s.history.recent.every(p=>Array.isArray(p)&&p.length===2&&count(p[0])&&count(p[1]))&&s.history.recent.reduce((sum,p)=>sum+p[1],s.history.inFlight+s.history.legacy)<=s.used);
+  }
   async load(){
     if(this.broken)throw translationBudgetError("번역 사용량 저장 오류로 호출을 차단했습니다. 저장 공간·권한을 확인하고 플러그인을 다시 시작해 주세요.");
     if(this.state)return;
@@ -1713,39 +1868,120 @@ class TranslationBudget {
     }catch(_){this.broken=true;throw translationBudgetError("월 번역 사용량을 읽거나 저장하지 못해 호출을 차단했습니다. 사용량 파일을 임의로 초기화하지 말고 저장 공간·권한을 확인해 주세요.");}
   }
   async persist(next){try{await this.adapter.write(this.file,JSON.stringify(next));this.state=next;}catch(_){this.broken=true;throw translationBudgetError("사용량을 저장하지 못해 번역 API를 호출하지 않았습니다.");}}
-  async current(){await this.load();const month=translationBudgetMonth(this.now());if(month<this.state.month)throw translationBudgetError("현재 날짜가 집계 월보다 이전입니다. 시스템 날짜를 확인해 주세요.");if(month!==this.state.month)await this.persist({...this.state,month,used:0,baseline:0,baselineKnown:true,warned:false});return this.state;}
+  async current(){await this.load();const month=translationBudgetMonth(this.now());if(month<this.state.month)throw translationBudgetError("현재 날짜가 집계 월보다 이전입니다. 시스템 날짜를 확인해 주세요.");if(month!==this.state.month)await this.persist({...this.state,month,used:0,baseline:0,baselineKnown:true,warned:false,history:null,cloudPeak:0});return this.state;}
   queue(fn){const job=this.tail.then(fn);this.tail=job.catch(()=>{});return job;}
-  summary(){return this.queue(async()=>{const s=await this.current();return {...s,total:s.used+s.baseline,remaining:Math.max(0,s.limit-s.used-s.baseline)};});}
+  getMonitor(){return this.monitor ||= new TranslationMonitor(this.plugin);}
+  changed(){try{this.onUsageChanged?.();}catch(_){/* closed settings panel */}}
+  startHistory(s,now){return s.history?s:{...s,history:{at:now,legacy:s.used,inFlight:0,recent:[]}};}
+  monitorPending(s,cutoff){
+    const h=s.history;
+    if(!h)return s.used;
+    return (cutoff<=h.at?h.legacy:0)+h.inFlight+h.recent.reduce((sum,[end,count])=>sum+(end>cutoff?count:0),0);
+  }
+  summary(){return this.queue(async()=>{
+    const s=await this.current(),snapshot=this.monitor?.snapshot;
+    const cloud=s.cloud&&snapshot?.key===JSON.stringify([s.cloud,s.month])?snapshot:null;
+    const cloudPending=cloud?this.monitorPending(s,cloud.cutoff):null;
+    const total=s.cloud?(cloud?Math.max(s.used,Math.max(s.cloudPeak||0,cloud.chars)+cloudPending):null):s.used+s.baseline;
+    const stale=Boolean(s.cloud&&(!cloud || this.monitor?.failure || +this.now()-cloud.checkedAt>=TRANSLATION_MONITOR_TTL));
+    return {...s,cloudReading:cloud,cloudPending,cloudError:this.monitor?.failure?.error.message||"",stale,total,remaining:total==null?null:Math.max(0,s.limit-total)};
+  });}
+  async refreshCloud(force=false){
+    try{
+      if(this.disposed)return;
+      const s=await this.queue(()=>this.current());
+      if(!s.cloud||this.disposed)return;
+      const reading=await this.getMonitor().refresh(s,+this.now(),force);
+      await this.queue(async()=>{
+        if(this.disposed)return;
+        const latest=await this.current();
+        if(latest.cloud&&JSON.stringify([latest.cloud,latest.month])===reading.key&&reading.chars>(latest.cloudPeak||0))
+          await this.persist({...latest,cloudPeak:reading.chars});
+      });
+      return reading;
+    }
+    finally{this.changed();}
+  }
+  disconnectCloud(){return this.queue(async()=>{
+    const s=await this.current();if(!s.cloud)return;
+    await this.persist({...s,cloud:null,cloudPeak:0,baselineKnown:false,warned:false});
+    this.getMonitor().dispose();clearTimeout(this.monitorTimer);
+    this.plugin.deleteSecret(TRANSLATION_MONITOR_SECRET);
+    this.changed();
+  });}
   configure(limit,warningPercent){return this.queue(async()=>{const s=await this.current(),next={...s,limit,warningPercent,warned:false};if(!this.validate(next))throw Error("월 한도는 1~1,000,000,000자의 정수, 알림은 1~100%로 입력해 주세요.");await this.persist(next);});}
   setBaseline(value,expectedMonth){return this.queue(async()=>{const s=await this.current();if(s.month!==expectedMonth)throw Error("집계 월이 바뀌었습니다. 새로고침 후 다시 입력해 주세요.");const next={...s,baseline:value,baselineKnown:true};if(!this.validate(next))throw Error("이전 사용량은 0 이상의 안전한 정수로 입력해 주세요.");await this.persist(next);});}
-  async reserve(text){return this.queue(async()=>{
-    const s=await this.current(),count=translationCharacterCount(text),total=s.baseline+s.used;
-    if(!s.baselineKnown)throw translationBudgetError("번역 설정에서 이번 달 초기 사용량을 확인해 주세요. 도입 전 사용량은 자동으로 알 수 없습니다.");
+  async reserve(text,api){return this.queue(async()=>{
+    const saved=await this.current(),now=+this.now(),s=this.startHistory(saved,now),count=translationCharacterCount(text);
+    let cloudPeak=s.cloudPeak||0;
+    let total=s.baseline+s.used,cutoff=now-TRANSLATION_MONITOR_LAG-2*TRANSLATION_MONITOR_TTL;
+    if(s.cloud){
+      if(api?.settings?.translation_service!=="google_translate")throw translationBudgetError("Cloud 사용량 연동은 Google Translate에만 적용됩니다. Translate 제공자 또는 Cloud 연결 설정을 확인해 주세요.");
+      let reading;
+      try{reading=await this.getMonitor().refresh(s,+this.now());}catch(error){this.changed();throw translationBudgetError(error.message+" 한도를 확인할 수 없어 번역을 보내지 않았습니다.");}
+      if(translationBudgetMonth(this.now())!==s.month)throw translationBudgetError("집계 월이 바뀌었습니다. 번역을 다시 시도해 주세요.");
+      cutoff=reading.cutoff;
+      cloudPeak=Math.max(cloudPeak,reading.chars);
+      total=Math.max(s.used,cloudPeak+this.monitorPending(s,cutoff));
+      if(cloudPeak>(s.cloudPeak||0))await this.persist({...s,cloudPeak});
+    }else if(!s.baselineKnown)throw translationBudgetError("번역 설정에서 이번 달 초기 사용량을 확인해 주세요. 도입 전 사용량은 자동으로 알 수 없습니다.");
     if(total+count>s.limit)throw translationBudgetError(`월 번역 한도 초과: 누적 ${total.toLocaleString()}자 + 요청 ${count.toLocaleString()}자 > 한도 ${s.limit.toLocaleString()}자. API를 호출하지 않았습니다.`);
     const warn=!s.warned&&total+count>=s.limit*s.warningPercent/100;
-    await this.persist({...s,used:s.used+count,warned:s.warned||warn});
+    const h=s.history;
+    await this.persist({...s,cloudPeak,used:s.used+count,warned:s.warned||warn,history:{...h,inFlight:h.inFlight+count,recent:h.recent.filter(p=>p[0]>cutoff)}});
+    this.changed();
     if(warn)this.notify(`warning:${s.month}`,`월 번역 사용량 ${total+count}자 · 한도의 ${s.warningPercent}%에 도달했습니다. 남은 ${s.limit-total-count}자`);
-    return count;
+    return {month:s.month,count};
   });}
+  complete(reservation){return this.queue(async()=>{
+    const s=await this.current();
+    if(s.month!==reservation.month)return;
+    const h=s.history,end=(Math.floor(+this.now()/60_000)+1)*60_000,recent=h.recent.filter(p=>p[0]!==end);
+    recent.push([end,reservation.count+(h.recent.find(p=>p[0]===end)?.[1]||0)]);
+    await this.persist({...s,history:{...h,recent,inFlight:h.inFlight-reservation.count}});
+    this.changed();
+  });}
+  afterTranslation(){
+    if(this.disposed||!this.state?.cloud)return;
+    void this.refreshCloud().catch(()=>{});
+    clearTimeout(this.monitorTimer);
+    this.monitorTimer=setTimeout(()=>void this.refreshCloud().catch(()=>{}),TRANSLATION_MONITOR_LAG+TRANSLATION_MONITOR_TTL);
+  }
+  dispose(){this.disposed=true;clearTimeout(this.monitorTimer);this.monitor?.dispose();this.onUsageChanged=null;}
   async translate(api,text,source,target){
     if(!String(text).trim())return {status_code:200,translation:""};
     if(source===target)return {status_code:200,translation:text};
     if(typeof target!=="string"||!target.trim())throw Error("대상 언어 하나를 선택해 주세요.");
-    try{await this.reserve(text);}catch(error){this.notify("blocked",error.message);throw error;}
+    let reservation;
+    try{reservation=await this.reserve(text,api);}catch(error){this.notify("blocked",error.message);throw error;}
     // Persist the reservation BEFORE dispatch. Failures/unknown outcomes remain counted;
     // no rollback, paid-provider fallback or automatic retry is performed here.
-    return api.translate(text,source,target);
+    try{
+      const result=await api.translate(text,source,target);
+      if(result?.status_code===200)await this.complete(reservation).catch(()=>{this.notify("storage","번역 요청의 후속 집계를 저장하지 못했습니다. 다음 번역을 차단합니다.");});
+      return result;
+    }finally{this.afterTranslation();}
   }
 }
 function renderTranslationBudgetSettings(parent,plugin){
-  const box=parent.createDiv({cls:"snm-translation-budget"});box.createEl("h3",{text:"월 번역 문자 한도 · 플러그인 자체 집계"});
+  const box=parent.createDiv({cls:"snm-translation-budget"});box.createEl("h3",{text:"월 번역 사용량 및 한도"});
   const status=box.createDiv({cls:"snm-translation-budget-status",attr:{role:"status","aria-live":"polite"},text:"사용량을 확인하는 중…"});
-  box.createEl("p",{cls:"setting-item-description",text:"Google Cloud 사용량·요금과 연동하지 않습니다. ServiceNow Manage가 요청한 문자만 계산하며 다른 앱·기기의 사용량은 합산하지 않습니다. 매월 1일 00:00 한국 시간(Asia/Seoul)에 새 집계를 시작합니다."});
+  box.createEl("p",{cls:"setting-item-description",text:"한국 시간 기준 매월 1일 00:00부터 집계합니다. 설정 한도는 이 플러그인에서 보내는 번역을 차단하며, Google Cloud의 할당량·결제나 다른 앱의 요청은 변경하지 않습니다."});
   const body=box.createDiv(),budget=plugin.getTranslationBudget();let generation=0;
+  const n=value=>value.toLocaleString();
   async function draw(){const rev=++generation;try{const s=await budget.summary();if(rev!==generation||!box.isConnected)return;body.empty();
-    status.setText(`${s.month} · 누적 ${s.total.toLocaleString()} / ${s.limit.toLocaleString()}자 · 남은 ${s.remaining.toLocaleString()}자${s.baselineKnown?"":" · 초기 사용량 미확인"}`);
-    body.createEl("progress",{attr:{max:String(s.limit),value:String(Math.min(s.total,s.limit)),"aria-label":"월 번역 문자 사용량"}});
-    body.createEl("p",{cls:"setting-item-description",text:`플러그인 집계 ${s.used.toLocaleString()}자 + 직접 입력한 이전 사용량 ${s.baseline.toLocaleString()}자. 공백·줄바꿈 포함, Unicode 코드포인트 기준이며 요청 언어별로 각각 집계합니다. 실패·결과 불명 요청도 보수적으로 포함합니다. 캐시에서 재사용한 번역은 차감하지 않습니다.`});
+    const progress=body.createEl("progress",{attr:{"aria-label":"월 번역 문자 한도 적용량"}});
+    const cloudStatus=body.createEl("p",{cls:"setting-item-description"});
+    const updateUsage=value=>{
+      status.setText(value.total==null?`${value.month} · 월 한도 ${n(value.limit)}자 · Cloud 확인 필요`:`${value.month} · 한도 적용량 ${n(value.total)} / ${n(value.limit)}자 · 남은 ${n(value.remaining)}자${value.stale?" · 최신 조회 필요":!value.cloud&&!value.baselineKnown?" · 초기 사용량 미확인":""}`);
+      progress.max=value.limit;progress.value=Math.min(value.total??0,value.limit);progress.hidden=value.total==null;
+      const c=value.cloudReading;
+      cloudStatus.setText(value.cloud
+        ? (c?`Cloud 프로젝트 ${value.cloud.project} · 확인 사용량 ${n(c.chars)}자 · 반영 대기/결과 미확인 ${n(value.cloudPending)}자 · 집계 기준 ${new Date(c.cutoff).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})} KST`:"Cloud 사용량을 확인할 때까지 번역을 보류합니다.")+(value.cloudError?" · "+value.cloudError:"")
+        : `플러그인 요청 ${n(value.used)}자 + 직접 입력한 이전 사용량 ${n(value.baseline)}자. 공백·줄바꿈과 요청 언어별 문자 수를 포함합니다. 실패·결과 불명 요청은 포함하고 재사용하는 번역은 차감하지 않습니다.`);
+    };
+    updateUsage(s);
+    budget.onUsageChanged=()=>{if(!box.isConnected||!body.contains(progress)){if(!box.isConnected)budget.onUsageChanged=null;return;}void budget.summary().then(value=>{if(box.isConnected&&body.contains(progress))updateUsage(value);}).catch(error=>status.setText(error.message));};
     let limit=String(s.limit),warning=String(s.warningPercent),baseline=String(s.baseline);
     const fields=body.createDiv({cls:"snm-translation-budget-fields"});
     const number=(label,value,onChange)=>{const wrap=fields.createEl("label");wrap.createSpan({text:label});const input=wrap.createEl("input",{attr:{type:"number",min:"0",step:"1","aria-label":label}});input.value=value;input.addEventListener("input",()=>onChange(input.value));return input;};
@@ -1753,14 +1989,39 @@ function renderTranslationBudgetSettings(parent,plugin){
     const actions=body.createDiv({cls:"snm-translation-budget-actions"});
     const run=async(fn,button)=>{button.disabled=true;try{await fn();await draw();}catch(error){status.setText(error.message);button.disabled=false;}};
     const save=actions.createEl("button",{text:"한도 저장",cls:"mod-cta"});save.addEventListener("click",()=>run(()=>budget.configure(Number(limit),Number(warning)),save));
-    const refresh=actions.createEl("button",{text:"사용량 새로고침"});refresh.addEventListener("click",()=>void draw());
+    const refresh=actions.createEl("button",{text:"사용량 새로고침"});refresh.addEventListener("click",()=>run(()=>budget.refreshCloud(true),refresh));
+    if(s.cloud){
+      body.createEl("p",{cls:"setting-item-description",text:"Cloud 지표는 실시간이 아닙니다. 이 플러그인의 요청은 즉시 한도에 예약되며, Google에 아직 반영되지 않은 다른 앱의 사용량까지 사전에 차단할 수는 없습니다."});
+      const disconnect=actions.createEl("button",{text:"Cloud 연동 해제"});disconnect.addEventListener("click",()=>run(()=>budget.disconnectCloud(),disconnect));
+      const reconnect=actions.createEl("button",{text:"Google 권한 다시 연결"});
+      reconnect.addEventListener("click",()=>run(()=>budget.getMonitor().connect(s.cloud.project,s.cloud.metric,budget),reconnect));
+      return;
+    }
+    const cloud=body.createEl("details");
+    cloud.createEl("summary",{text:"현재 사용한 글자 확인 연동"});
+    cloud.createEl("p",{cls:"setting-item-description",text:"Translate에서 Google Translate 연결을 검증하고, 플러그인에 Google Desktop OAuth JSON을 등록한 뒤 진행하세요. 번역 API 키와 같은 프로젝트를 입력하세요. Google 로그인에는 Cloud Monitoring 읽기 권한만 요청하며, Drive·결제·할당량 설정은 변경하지 않습니다."});
+    cloud.createEl("p",{cls:"setting-item-description",text:"Google Cloud 콘솔 → Cloud Translation API → 할당량 및 시스템 한도에서 ‘v2 and v3 general model characters per day’의 측정항목(Metric) ID를 복사하세요. 화면에 표시되는 이름이나 문자 수는 입력하지 않습니다."});
+    const cloudFields=cloud.createDiv({cls:"snm-translation-budget-fields"});
+    const field=(label,placeholder)=>{const wrap=cloudFields.createEl("label");wrap.createSpan({text:label});return wrap.createEl("input",{attr:{type:"text",placeholder,"aria-label":label,spellcheck:"false"}});};
+    const project=field("Google Cloud 프로젝트 ID","예: translation-project"),metric=field("번역 문자 측정항목 ID","translate.googleapis.com/…");
+    const connect=cloud.createEl("button",{text:"Google 권한 승인 및 연동",cls:"mod-cta"});
+    const linkStatus=cloud.createDiv({cls:"setting-item-description",attr:{role:"status","aria-live":"polite"}});
+    const translator=plugin.getTranslateApi?.();
+    if(!translator?.canTranslate||translator.settings?.translation_service!=="google_translate"){
+      connect.disabled=true;linkStatus.setText("먼저 Translate 설정에서 Google Translate를 검증한 뒤 이 설정을 다시 열어 주세요.");
+    }
+    connect.addEventListener("click",async()=>{
+      connect.disabled=true;linkStatus.setText("Google 로그인 후 권한을 승인하고 이 화면으로 돌아오세요.");
+      try{await budget.getMonitor().connect(project.value.trim(),metric.value.trim(),budget);await draw();}
+      catch(error){linkStatus.setText(error.message);connect.disabled=false;}
+    });
     const initial=body.createEl("details");initial.open=!s.baselineKnown;initial.createEl("summary",{text:s.baselineKnown?"이전 사용량 보정 (선택)":"처음 사용 · 이번 달 초기 사용량 확인"});
     initial.createEl("p",{text:"도입 전 사용량은 자동 집계할 수 없습니다. 알고 있는 이전 사용량을 입력하세요. 0으로 시작하면 이전 사용량이 제외되어 월 전체 한도를 보장하지 않습니다. 이미 집계한 사용량은 초기화하지 않습니다."});
     const initialInput=initial.createEl("input",{attr:{type:"number",min:"0",step:"1","aria-label":"이번 달 이전 사용량"}});initialInput.value=baseline;
     const confirmLabel=initial.createEl("label",{cls:"snm-translation-budget-confirm"}),confirmed=confirmLabel.createEl("input",{attr:{type:"checkbox"}});confirmLabel.createSpan({text:"미집계 범위와 입력값을 확인했습니다"});
     const apply=initial.createEl("button",{text:"이전 사용량 반영"});apply.disabled=true;confirmed.addEventListener("change",()=>apply.disabled=!confirmed.checked);apply.addEventListener("click",()=>run(()=>budget.setBaseline(initialInput.value.trim()?Number(initialInput.value):NaN,s.month),apply));
   }catch(error){if(rev===generation)status.setText(error.message);}}
-  void draw();
+  void draw().then(()=>{if(box.isConnected)void budget.refreshCloud().catch(()=>{});});
 }
 // END TRANSLATION BUDGET
 
@@ -7676,6 +7937,7 @@ class CltServiceNowWorkNotes extends Plugin {
     if (this.oauthServer) {
       try { this.oauthServer.close(); } catch (_) { /* no-op */ }
     }
+    this.translationBudget?.dispose();
     if (this.googleOAuthServer) {
       try { this.googleOAuthServer.close(); } catch (_) { /* no-op */ }
     }
