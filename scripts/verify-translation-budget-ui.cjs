@@ -12,9 +12,13 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),os=
  const files=new Map();const plugin={manifest:{dir:'test'},app:{vault:{adapter:{exists:async p=>files.has(p),read:async p=>files.get(p),write:async(p,v)=>files.set(p,v)}}}};
  const budget=new TranslationBudget(plugin,()=>new Date('2026-11-16T00:00:00Z'),()=>{});plugin.getTranslationBudget=()=>budget;
  const api={canTranslate:true,settings:{translation_service:'google_translate'},translate:async text=>({status_code:200,translation:text})};plugin.getTranslateApi=()=>api;
- const monitor=budget.getMonitor();monitor.connect=async(project,metric)=>budget.queue(async()=>{
-   const s=await budget.current(),cloud={project,metric,clientId:'test.apps.googleusercontent.com'};
+ plugin.googleOAuthCredentials=()=>({clientId:'test.apps.googleusercontent.com'});
+ const monitor=budget.getMonitor();monitor.beginProjectSelection=async()=>{monitor.selection={until:+budget.now()+600000,projects:[{id:'demo-translation',name:'번역 프로젝트'},{id:'other-project',name:'다른 프로젝트'}]};};
+ monitor.connectProject=async project=>budget.queue(async()=>{
+   if(project!=='demo-translation')throw Error('선택한 프로젝트의 번역 사용량을 확인할 수 없습니다.');
+   const s=await budget.current(),cloud={project,projectName:'번역 프로젝트',metric:'translate.googleapis.com/general_characters',clientId:'test.apps.googleusercontent.com'};
    await budget.persist({...s,cloud,cloudPeak:70});monitor.snapshot={key:JSON.stringify([cloud,s.month]),chars:70,cutoff:+budget.now()-360000,checkedAt:+budget.now()};
+   monitor.selection=null;
  });monitor.refresh=async()=>monitor.snapshot;window.sendTestTranslation=()=>budget.translate(api,'abc','auto','ko');
  renderTranslationBudgetSettings(document.querySelector('#settings'),plugin);`});
  await page.getByRole('button',{name:'한도 저장',exact:true}).waitFor();
@@ -22,13 +26,22 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),os=
  await page.getByLabel('월 최대 문자 수',{exact:true}).fill('500000');await page.getByRole('button',{name:'한도 저장',exact:true}).click();
  await page.getByRole('status').filter({hasText:'500,000'}).waitFor();
  const out=path.join(os.tmpdir(),'snm-translation-budget-qa');fs.mkdirSync(out,{recursive:true});
- await page.getByText('현재 사용한 글자 확인 연동',{exact:true}).click();
- await page.getByLabel('Google Cloud 프로젝트 ID',{exact:true}).fill('sample-translation');
- await page.getByLabel('번역 문자 측정항목 ID',{exact:true}).fill('translate.googleapis.com/general_characters');
- await page.setViewportSize({width:480,height:720});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no setup overflow');
+ await page.setViewportSize({width:480,height:720});
+ await page.getByRole('button',{name:'Google 계정 연결',exact:true}).waitFor();
+ assert.equal(await page.locator('.snm-cloud-link input[type=text]').count(),0);
  await page.screenshot({path:path.join(out,'cloud-connect.png'),fullPage:true});
- await page.getByRole('button',{name:'Google 권한 승인 및 연동',exact:true}).click();
- await page.getByText(/Cloud 프로젝트 sample-translation · 확인 사용량 70자/).waitFor();
+ await page.getByRole('button',{name:'Google 계정 연결',exact:true}).click();
+ const select=page.getByLabel('번역에 사용하는 프로젝트',{exact:true}),apply=page.getByRole('button',{name:'이 프로젝트 연결',exact:true});
+ await select.waitFor();assert(await apply.isDisabled());
+ await select.selectOption('other-project');await apply.click();
+ await page.getByText('선택한 프로젝트의 번역 사용량을 확인할 수 없습니다.',{exact:true}).waitFor();
+ await select.selectOption('demo-translation');
+ assert.equal(await page.getByText('선택한 프로젝트의 번역 사용량을 확인할 수 없습니다.',{exact:true}).count(),0);
+ assert(await page.locator('.snm-cloud-link-actions').evaluate(e=>parseFloat(getComputedStyle(e).columnGap)>=8),'actions have spacing');
+ for(const width of [1440,800,480,320]){await page.setViewportSize({width,height:720});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no chooser overflow');}
+ await page.setViewportSize({width:480,height:720});await page.screenshot({path:path.join(out,'cloud-project-picker.png'),fullPage:true});
+ await apply.click();
+ await page.getByText(/Cloud 프로젝트 번역 프로젝트 · 확인 사용량 70자/).waitFor();
  assert.equal(await page.getByLabel('이번 달 이전 사용량').count(),0);
  await page.evaluate(()=>window.sendTestTranslation());
  await page.getByRole('status').filter({hasText:'한도 적용량 73 / 500,000자'}).waitFor();
