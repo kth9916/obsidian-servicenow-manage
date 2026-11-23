@@ -1,6 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const crypto=require("node:crypto");
 const src=fs.readFileSync("main.js","utf8").split("// BEGIN TRANSLATION BUDGET")[1].split("// END TRANSLATION BUDGET")[0];
+const returnUI=fs.readFileSync("main.js","utf8").split("// BEGIN OAUTH RETURN UI")[1].split("// END OAUTH RETURN UI")[0];
 const project="sample-translation",metric="translate.googleapis.com/general_characters",clientId="123-demo.apps.googleusercontent.com";
 const cfg={project,metric,clientId},scope="https://www.googleapis.com/auth/monitoring.read";
 const discovery="https://www.googleapis.com/auth/cloud-platform.read-only";
@@ -44,7 +45,7 @@ function setup(){
     handler({method:"GET",headers:{host:redirect.host},url:`/oauth/callback?code=once&state=${state}`,},res());
   }};
   const c=vm.createContext({Date,Intl,crypto,http,shell,requestUrl,URLSearchParams,URL,setTimeout,clearTimeout,Notice:class{}});
-  vm.runInContext(src+"\nthis.Budget=TranslationBudget;this.read=readTranslationMonitor;this.pick=pickTranslationCloudMetric;",c);
+  vm.runInContext(returnUI+src+"\nthis.Budget=TranslationBudget;this.read=readTranslationMonitor;this.pick=pickTranslationCloudMetric;this.cloudError=translationCloudReadError;",c);
   const create=()=>new c.Budget(plugin,()=>new Date(time),()=>{}),budget=create();
   return {c,budget,create,api,files,secrets,tokens,reads,calls,events,discovered,quota,advance:ms=>time+=ms,move:ms=>time=ms,setResponse:v=>cloudResponse=v,setGrant:v=>grant=v,setQuotas:v=>quotas=v,closed:()=>serverClosed};
 }
@@ -82,7 +83,9 @@ function setup(){
   const mixed=await Promise.allSettled([b.translate(f.api,"123456","auto","ko"),b.translate(f.api,"123456","auto","ko")]);
   assert.equal(mixed.filter(r=>r.status==="fulfilled").length,1);
   f.advance(61_000);f.setResponse({status:403,json:{error:{message:"secret must not be shown"}}});
-  await assert.rejects(b.translate(f.api,"a","auto","ko"),e=>/Cloud 조회 권한/.test(e.message)&&!/secret/.test(e.message));
+  await assert.rejects(b.translate(f.api,"a","auto","ko"),e=>/Cloud 사용량 조회를 Google이 거부/.test(e.message)&&!/secret/.test(e.message));
+  const disabled=f.c.cloudError({status:403,json:{error:{message:"private",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",domain:"googleapis.com",reason:"SERVICE_DISABLED",metadata:{service:"cloudresourcemanager.googleapis.com",consumer:"projects/123",activationUrl:"https://bad.invalid"}}]}}},"프로젝트 목록","cloudresourcemanager.googleapis.com");
+  assert.match(disabled.message,/꺼져 있습니다/);assert.equal(disabled.actionUrl,"https://console.cloud.google.com/apis/library/cloudresourcemanager.googleapis.com?project=123");assert(!disabled.message.includes("private"));
   assert.equal(f.calls.length,2);
   await b.disconnectCloud();assert.equal((await b.summary()).baselineKnown,false);
   assert.equal(f.secrets.size,1);

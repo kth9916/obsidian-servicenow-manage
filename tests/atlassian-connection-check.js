@@ -2,7 +2,8 @@ const assert = require("assert"), fs = require("fs"), path = require("path"), vm
 const source = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
 const block = source.slice(source.indexOf("// BEGIN ATLASSIAN CONNECTION"), source.indexOf("// END ATLASSIAN CONNECTION"));
 const context = vm.createContext({ PLUGIN_ID: "test-plugin", crypto, URL, URLSearchParams, Buffer, setTimeout, clearTimeout, http: {}, https: {}, shell: {} });
-vm.runInContext(block + ";globalThis.Connection = AtlassianRovoConnection;globalThis.constants={token:ATLASSIAN_TOKEN_KEY,client:ATLASSIAN_CLIENT_KEY,resource:ATLASSIAN_MCP_URL,redirect:ATLASSIAN_REDIRECT};", context);
+const ui = source.slice(source.indexOf("// BEGIN OAUTH RETURN UI"),source.indexOf("// END OAUTH RETURN UI"));
+vm.runInContext(ui + block + ";globalThis.Connection = AtlassianRovoConnection;globalThis.constants={token:ATLASSIAN_TOKEN_KEY,client:ATLASSIAN_CLIENT_KEY,resource:ATLASSIAN_MCP_URL,redirect:ATLASSIAN_REDIRECT};", context);
 const { constants } = context;
 const plain = value => JSON.parse(JSON.stringify(value));
 let assertions = 0;
@@ -74,6 +75,18 @@ function fixture(saved = {}) {
 }
 
 (async () => {
+  for(const [choice,omits,expected] of [[false,false,false],[true,false,true],[true,true,false]]){
+    const staged=fixture();await staged.connection.setEnabled(true);staged.state.omitScope=omits;
+    await staged.connection.connect(choice);
+    const approval=new URL(staged.opened.at(-1));
+    check(approval.searchParams.get("scope").includes("write:jira:agent-interface")===choice,"first-login approval contains the selected scopes");
+    check(!staged.connection.prefs.editingEnabled,"opt-in is not persisted before confirmation");
+    const page=await staged.callback(new URLSearchParams({code:"test-code",state:approval.searchParams.get("state")}));
+    check(staged.connection.prefs.editingEnabled===expected&&staged.connection.hasWriteAccess()===expected,"only granted edit permission turns on the preference");
+    check(page.text.includes("obsidian://snm-auth-return")&&!page.text.includes("test-code"),"return page never prints the code");
+    check(staged.requests.filter(r=>r.body?.includes('"name":"editJiraIssue"')).length===0,"consent does not send a Jira edit");
+    staged.connection.dispose();
+  }
   const f = fixture();
   await assert.rejects(() => f.connection.connect(), /먼저/); check(f.requests.length === 0, "off by default means no network");
   await f.connection.setEnabled(true); await f.connection.connect();

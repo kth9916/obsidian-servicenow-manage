@@ -1810,8 +1810,19 @@
 .snm-setup-progress {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
-  margin: -6px 0 18px;
+  display: grid;
+  grid-template-columns: auto minmax(64px, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  margin: 6px 0 18px;
 }
+.snm-setup-progress span { white-space: nowrap; font-weight: 600; }
+.snm-setup-progress progress { width: 100%; min-width: 0; height: 8px; accent-color: var(--interactive-accent); }
+.snm-setup-dependency-card > strong { display: block; margin-bottom: 6px; }
+.snm-setup-status[data-kind="success"] { border-left-color: var(--color-green); }
+.snm-setup-status[data-kind="error"] { border-left-color: var(--color-red); }
+.snm-setup-status[data-kind="next"] { border-left-color: var(--color-orange); }
 
 .snm-setup-note,
 .snm-setup-status {
@@ -2590,4 +2601,5 @@ button.mod-warning:hover {
 .snm-cloud-link-field select { width:100%; max-width:100%; min-height:34px; box-sizing:border-box; }
 .snm-cloud-link-message { font-size:var(--font-ui-small); color:var(--text-muted); overflow-wrap:anywhere; }
 .snm-cloud-link-message:empty { display:none; }
+.snm-cloud-link-actions:empty { display:none; }
 .snm-cloud-link-switch { margin:12px 0; }

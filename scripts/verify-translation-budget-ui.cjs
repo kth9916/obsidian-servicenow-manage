@@ -37,7 +37,7 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),os=
  await page.getByText('선택한 프로젝트의 번역 사용량을 확인할 수 없습니다.',{exact:true}).waitFor();
  await select.selectOption('demo-translation');
  assert.equal(await page.getByText('선택한 프로젝트의 번역 사용량을 확인할 수 없습니다.',{exact:true}).count(),0);
- assert(await page.locator('.snm-cloud-link-actions').evaluate(e=>parseFloat(getComputedStyle(e).columnGap)>=8),'actions have spacing');
+ assert(await page.locator('.snm-cloud-link-actions').filter({has:apply}).evaluate(e=>parseFloat(getComputedStyle(e).columnGap)>=8),'actions have spacing');
  for(const width of [1440,800,480,320]){await page.setViewportSize({width,height:720});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no chooser overflow');}
  await page.setViewportSize({width:480,height:720});await page.screenshot({path:path.join(out,'cloud-project-picker.png'),fullPage:true});
  await apply.click();

@@ -311,6 +311,26 @@ const REFRESH_TOKEN_KEY = `${PLUGIN_ID}-refresh-token`;
 const GOOGLE_ACCESS_TOKEN_KEY = `${PLUGIN_ID}-google-access-token`;
 const GOOGLE_REFRESH_TOKEN_KEY = `${PLUGIN_ID}-google-refresh-token`;
 const GOOGLE_CLIENT_SECRET_KEY = `${PLUGIN_ID}-google-client-secret`;
+// BEGIN OAUTH RETURN UI
+function sendOAuthReturn(res, service, kind, detail, status = 200) {
+  if (res.writableEnded || res.destroyed) return;
+  const escape = value => String(value || "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
+  const title = kind === "success" ? "연결 확인 완료" : kind === "next" ? "Obsidian에서 계속하기" : "연결 확인 필요";
+  const closeScript = "history.replaceState(null,'',location.pathname);const closeTab=()=>{try{window.close()}catch(_){}};setTimeout(closeTab,12000);document.querySelector('a').addEventListener('click',()=>setTimeout(closeTab,1600));";
+  const scriptHash = crypto.createHash("sha256").update(closeScript).digest("base64");
+  res.writeHead(status, { "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Connection":"close","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'; script-src 'sha256-"+scriptHash+"'" });
+  res.end('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><style>:root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif;--surface:#fff;--page:#f5f3fb;--text:#222036;--muted:#595467;--accent:#5b36b5}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--page);color:var(--text)}main{width:min(100%,460px);background:var(--surface);border-radius:20px;padding:clamp(24px,7vw,40px);box-shadow:0 16px 55px #261b4820}small{font-weight:650;letter-spacing:.02em;color:var(--accent)}h1{font-size:clamp(23px,6vw,30px);line-height:1.3;margin:10px 0 12px}p{margin:0 0 20px;overflow-wrap:anywhere}a{display:inline-block;border-radius:9px;padding:11px 17px;background:#5b36b5;color:#fff;font-weight:650;text-decoration:none}a:focus-visible{outline:3px solid #a78bfa;outline-offset:4px}footer{margin-top:14px;font-size:.82em;color:var(--muted)}@media(prefers-color-scheme:dark){:root{--surface:#282338;--page:#191622;--text:#f8f4ff;--muted:#d1cada;--accent:#c7afff}}</style><main><small>'+escape(service)+'</small><h1>'+escape(title)+'</h1><p>'+escape(detail)+'</p><a href="obsidian://snm-auth-return">Obsidian으로 돌아가기</a><footer>브라우저가 허용하면 이 탭은 약 12초 후 닫힙니다. 탭이 남아 있으면 직접 닫아 주세요.</footer></main><script>'+closeScript+'</script></html>');
+}
+function readLocalOAuthCallback(req, expected, state){
+  let url;try{url=new URL(req.url,expected);}catch(_){return {status:400};}
+  if(req.method!=="GET" || req.headers?.host!==expected.host || url.origin!==expected.origin || url.pathname!==expected.pathname)return {status:404};
+  const value=url.searchParams.get("state"),code=url.searchParams.get("code");
+  if(!state||!value||url.searchParams.getAll("state").length!==1||value.length!==state.length||!/^[a-zA-Z0-9_-]+$/.test(value)||!crypto.timingSafeEqual(Buffer.from(value),Buffer.from(state)))return {status:403};
+  if(url.searchParams.has("error")||url.searchParams.getAll("code").length!==1||!code||code.length>8192)return {status:400,denied:true};
+  return {status:200,code};
+}
+// END OAUTH RETURN UI
+
 // BEGIN ATLASSIAN CONNECTION
 const ATLASSIAN_TOKEN_KEY = `${PLUGIN_ID}-atlassian-tokens`;
 const ATLASSIAN_CLIENT_KEY = `${PLUGIN_ID}-atlassian-client`;
@@ -431,7 +451,7 @@ class AtlassianRovoConnection {
   secret(key) { try { return JSON.parse(this.plugin.getSecret(key) || "null"); } catch (_) { return null; } }
   hasLogin() { return Boolean(this.secret(ATLASSIAN_TOKEN_KEY)?.accessToken || this.secret(ATLASSIAN_TOKEN_KEY)?.refreshToken); }
   hasSecrets() { return this.hasLogin() || Boolean(this.secret(ATLASSIAN_CLIENT_KEY)); }
-  requestedScopes() { return ATLASSIAN_SCOPES + (this.prefs.editingEnabled ? " write:jira:agent-interface" : ""); }
+  requestedScopes(editing = this.prefs.editingEnabled) { return ATLASSIAN_SCOPES + (editing ? " write:jira:agent-interface" : ""); }
   hasWriteAccess() { return !this.disposed && !this.busy && this.prefs.enabled && this.prefs.editingEnabled && String(this.secret(ATLASSIAN_TOKEN_KEY)?.scope || "").split(/\s+/).includes("write:jira:agent-interface"); }
   emit() { for (const listener of this.listeners) { try { listener(); } catch (_) { /* Detached settings views must not interrupt authentication. */ } } }
   guard(epoch) { if (this.disposed || epoch !== this.epoch) throw atlassianError("cancelled"); }
@@ -487,7 +507,7 @@ class AtlassianRovoConnection {
     if (!data || typeof data !== "object") throw atlassianError("protocol");
     return data;
   }
-  async metadata() {
+  async metadata(scopes = this.requestedScopes()) {
     const resource = await this.json("https://mcp.atlassian.com/.well-known/oauth-protected-resource/v2/mcp");
     if (resource.resource !== ATLASSIAN_MCP_URL || !Array.isArray(resource.authorization_servers) || !resource.authorization_servers.length) throw atlassianError("protocol");
     const issuer = atlassianTrustedUrl(resource.authorization_servers[0]);
@@ -495,38 +515,40 @@ class AtlassianRovoConnection {
     if (meta.issuer !== issuer.href.replace(/\/$/, "") || !meta.code_challenge_methods_supported?.includes("S256") || !meta.token_endpoint_auth_methods_supported?.includes("none")) throw atlassianError("protocol");
     for (const key of ["authorization_endpoint", "token_endpoint", "registration_endpoint"]) atlassianTrustedUrl(meta[key]);
     if (meta.revocation_endpoint) atlassianTrustedUrl(meta.revocation_endpoint);
-    if (Array.isArray(resource.scopes_supported) && this.requestedScopes().split(" ").some(scope => !resource.scopes_supported.includes(scope))) throw atlassianError("unsupported");
+    if (Array.isArray(resource.scopes_supported) && scopes.split(" ").some(scope => !resource.scopes_supported.includes(scope))) throw atlassianError("unsupported");
     return meta;
   }
-  async client(meta, epoch) {
+  async client(meta, epoch, scopes = this.requestedScopes()) {
     const existing = this.secret(ATLASSIAN_CLIENT_KEY);
-    if (existing?.id && existing.issuer === meta.issuer && existing.redirect === ATLASSIAN_REDIRECT && (existing.scopes || ATLASSIAN_SCOPES) === this.requestedScopes()) return existing;
+    if (existing?.id && existing.issuer === meta.issuer && existing.redirect === ATLASSIAN_REDIRECT && (existing.scopes || ATLASSIAN_SCOPES) === scopes) return existing;
     let registered;
     try {
       registered = await this.json(meta.registration_endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         client_name: "ServiceNow Manage Obsidian", client_uri: "https://github.com/kth9916/obsidian-servicenow-manage",
-        redirect_uris: [ATLASSIAN_REDIRECT], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", scope: this.requestedScopes()
+        redirect_uris: [ATLASSIAN_REDIRECT], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", scope: scopes
       }) });
     } catch (error) { throw error.atlassianCode === "network" ? error : atlassianError("registration"); }
     if (!registered.client_id || registered.token_endpoint_auth_method !== "none" || !registered.redirect_uris?.includes(ATLASSIAN_REDIRECT)) throw atlassianError("registration");
-    const client = { id: registered.client_id, issuer: meta.issuer, redirect: ATLASSIAN_REDIRECT, tokenEndpoint: meta.token_endpoint, revokeEndpoint: meta.revocation_endpoint || "", scopes: this.requestedScopes() };
+    const client = { id: registered.client_id, issuer: meta.issuer, redirect: ATLASSIAN_REDIRECT, tokenEndpoint: meta.token_endpoint, revokeEndpoint: meta.revocation_endpoint || "", scopes };
     this.guard(epoch); return client;
   }
-  async connect() {
+  async connect(editingConsent) {
     if (!this.prefs.enabled) throw atlassianError("disabled"); if (this.busy) throw atlassianError("busy");
+    const editing = typeof editingConsent === "boolean" ? editingConsent : this.prefs.editingEnabled;
+    const scopes = this.requestedScopes(editing);
     const epoch = ++this.epoch; this.phase = "preparing"; this.verified.clear();
     this.message = "안전한 로그인 창을 준비하고 있습니다…"; this.emit();
     try {
       // Fail closed before launching the browser if encrypted credential storage is unavailable.
       if (!this.plugin.app.secretStorage?.setSecret) throw atlassianError("storage");
-      const meta = await this.metadata(); this.guard(epoch); const client = await this.client(meta, epoch); this.guard(epoch);
+      const meta = await this.metadata(scopes); this.guard(epoch); const client = await this.client(meta, epoch, scopes); this.guard(epoch);
       const verifier = crypto.randomBytes(48).toString("base64url"), state = crypto.randomBytes(32).toString("base64url");
-      this.pending = { epoch, verifier, state, client };
+      this.pending = { epoch, verifier, state, client, editingConsent };
       await this.listen(epoch); this.guard(epoch);
       const url = new URL(meta.authorization_endpoint);
-      url.search = new URLSearchParams({ client_id: client.id, redirect_uri: ATLASSIAN_REDIRECT, response_type: "code", scope: this.requestedScopes(),
+      url.search = new URLSearchParams({ client_id: client.id, redirect_uri: ATLASSIAN_REDIRECT, response_type: "code", scope: scopes,
         state, code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource: ATLASSIAN_MCP_URL }).toString();
-      this.phase = "waiting"; this.message = `브라우저에서 회사 계정으로 로그인하고 ${this.prefs.editingEnabled ? "Jira 읽기·편집" : "읽기"} 권한을 승인해 주세요. (5분 이내)`; this.emit();
+      this.phase = "waiting"; this.message = `브라우저에서 회사 계정으로 로그인하고 ${editing ? "Jira 읽기·편집" : "읽기"} 권한을 승인해 주세요. (5분 이내)`; this.emit();
       await this.openExternal(url.href); this.guard(epoch);
     } catch (error) { if (epoch !== this.epoch) throw atlassianError("cancelled"); this.cancel(false); this.message = (error.atlassianCode ? error : atlassianError()).message; this.emit(); throw error.atlassianCode ? error : atlassianError(); }
   }
@@ -542,15 +564,16 @@ class AtlassianRovoConnection {
   }
   closeListener() { clearTimeout(this.loginTimer); this.loginTimer = null; try { this.server?.close(); } catch (_) { /* Already closed. */ } this.server = null; }
   async callback(req, res) {
-    const respond = (status, text) => { res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'", "X-Content-Type-Options": "nosniff" }); res.end(text); };
+    const respond = (status, text, kind = "error") => sendOAuthReturn(res, "Jira · Confluence", kind, text, status);
     let url; try { url = new URL(req.url, ATLASSIAN_REDIRECT); } catch (_) { respond(400, "잘못된 로그인 응답입니다."); return; }
     const flow = this.pending, state = url.searchParams.get("state") || "";
     if (req.method !== "GET" || req.headers.host !== "127.0.0.1:42816" || url.pathname !== "/atlassian/callback") { respond(404, "Not found"); return; }
     if (!flow || this.phase !== "waiting" || url.searchParams.getAll("state").length !== 1 || !/^[a-zA-Z0-9_-]{43}$/.test(state) || state.length !== flow.state.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(flow.state))) { respond(403, "로그인 응답을 확인하지 못했습니다. Obsidian에서 시작한 로그인 창을 사용해 주세요."); return; }
     const code = url.searchParams.get("code");
     if (url.searchParams.has("error") || url.searchParams.getAll("code").length !== 1 || !code || code.length > 8192) { respond(400, "승인되지 않았습니다. Obsidian으로 돌아가 다시 연결할 수 있습니다."); this.cancel(false); this.message = atlassianError("cancelled").message; this.emit(); return; }
-    respond(200, "승인 응답을 받았습니다. Obsidian으로 돌아가 연결 테스트 결과를 확인해 주세요."); this.closeListener(); this.pending = null;
+    this.closeListener(); this.pending = null;
     this.phase = "verifying"; this.message = "로그인을 확인하고 사이트의 조회 권한을 테스트합니다…"; this.emit();
+    let outcome = "error", previousEditing, editingChanged = false;
     try {
       const token = await this.json(flow.client.tokenEndpoint, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({
         grant_type: "authorization_code", code, redirect_uri: ATLASSIAN_REDIRECT, client_id: flow.client.id, code_verifier: flow.verifier, resource: ATLASSIAN_MCP_URL
@@ -562,15 +585,26 @@ class AtlassianRovoConnection {
       await this.resources(flow.epoch); this.guard(flow.epoch);
       if (this.prefs.cloudId) await this.testProducts(flow.epoch);
       else this.message = "로그인했습니다. 사용할 사이트를 선택한 다음 연결 테스트를 눌러 주세요.";
+      if (typeof flow.editingConsent === "boolean") {
+        previousEditing = this.prefs.editingEnabled;
+        this.prefs.editingEnabled = flow.editingConsent && String(token.scope || "").split(/\s+/).includes("write:jira:agent-interface");
+        editingChanged = true;
+        if (flow.editingConsent) this.message += this.prefs.editingEnabled ? " Jira 직접 편집 권한을 확인해 켰습니다." : " Jira 편집 권한은 확인되지 않아 읽기 전용으로 유지했습니다.";
+      }
       await this.persist(flow.epoch);
+      outcome = this.prefs.cloudId && this.verified.size === 2 && (!flow.editingConsent || this.prefs.editingEnabled) ? "success" : "next";
     } catch (error) { if (flow.epoch === this.epoch) {
+      if (editingChanged) this.prefs.editingEnabled = previousEditing;
       const safe = error.atlassianCode ? error : atlassianError(); this.message = safe.message;
       if (this.hasLogin()) {
         this.verified.clear();
         for (const product of ["jira", "confluence"]) this.prefs.checks[product] = { state: safe.atlassianCode, at: new Date(this.now()).toISOString(), cloudId: this.prefs.cloudId, detail: safe.message };
       }
     } }
-    finally { if (flow.epoch === this.epoch) { this.phase = ""; this.emit(); } }
+    finally {
+      if (flow.epoch === this.epoch) { this.phase = ""; this.emit(); respond(200, this.message, outcome); }
+      else respond(200, "Obsidian에서 연결을 취소했거나 새 연결을 시작했습니다.");
+    }
   }
   storeToken(token, previous, epoch) {
     if (typeof token.access_token !== "string" || !token.access_token || !/^bearer$/i.test(token.token_type || "") || !Number.isFinite(Number(token.expires_in)) || Number(token.expires_in) <= 0) throw atlassianError("protocol");
@@ -765,21 +799,32 @@ class AtlassianRovoConnection {
   dispose() { this.cancel(false); this.disposed = true; this.listeners.clear(); }
 }
 
+function askAtlassianEditing(app, connect) {
+  const modal = new Modal(app);
+  modal.titleEl.setText("Jira 편집도 사용하시겠습니까?");
+  modal.contentEl.createEl("p", { text: "읽기 전용으로 연결하거나 Jira 편집 권한도 함께 요청할 수 있습니다. 편집을 켜도 실제 Jira 변경은 매번 내용을 확인하고 승인해야 하며, Confluence와 자동 갱신은 읽기 전용입니다." });
+  const row = modal.contentEl.createDiv({ cls: "snm-atlassian-actions" });
+  for (const [label, editing] of [["읽기만 연결", false], ["Jira 편집도 사용", true]]) {
+    const option = row.createEl("button", { text: label, attr: { type: "button" }, cls: editing ? "" : "mod-cta" });
+    option.addEventListener("click", () => { modal.close(); void connect(editing); });
+  }
+  modal.open();
+}
 function renderAtlassianConnectionSettings(container, plugin) {
   const connection = plugin.atlassianConnection; if (!connection) return;
   plugin.atlassianSettingsUnsubscribe?.();
   container.createEl("h3", { text: "Jira · Confluence 연결 (선택)" });
   const root = container.createDiv({ cls: "snm-atlassian-settings" });
   const preference = new Setting(root).setName("Atlassian 연결 사용").setDesc("기본은 사용 안 함입니다. 회사 계정으로 로그인하며 Jira·Confluence는 조회만 합니다.");
-  const status = root.createDiv({ cls: "snm-atlassian-content" }); let toggle;
+  const status = root.createDiv({ cls: "snm-atlassian-content" }); let toggle, editingToggle;
   const action = async callback => { try { await callback(); } catch (error) { if (error.atlassianCode !== "cancelled") { connection.message = (error.atlassianCode ? error : atlassianError()).message; connection.emit(); } } };
   preference.setDesc("선택 기능입니다. 자동 갱신은 조회만 하며 Jira 편집은 아래에서 별도로 허용합니다.");
   preference.addToggle(control => { toggle = control; control.setValue(connection.prefs.enabled).onChange(value => action(() => connection.setEnabled(value))); });
   new Setting(root).setName("갱신 시 Jira 원본 링크·댓글 가져오기").setDesc("ServiceNow 갱신 후 관련 Jira를 확인합니다. 수동 링크는 보존하며 연결되지 않은 사용자는 조회하지 않습니다.").addToggle(control => control.setValue(connection.prefs.autoTicketSync).onChange(value => action(() => connection.changePreference(prefs => { prefs.autoTicketSync = value; }))));
-  new Setting(root).setName("Jira 직접 편집 허용").setDesc("기본은 꺼짐입니다. 켠 뒤 쓰기 권한으로 다시 연결해야 합니다. 댓글·상태·기한은 대상과 최종 내용을 직접 승인할 때만 변경됩니다.").addToggle(control => control.setValue(connection.prefs.editingEnabled).onChange(value => action(() => connection.setEditingEnabled(value))));
+  new Setting(root).setName("Jira 직접 편집 허용").setDesc("처음 연결할 때 편집을 선택하면 Atlassian에서 권한을 확인한 뒤 켜집니다. Jira 변경은 최종 승인할 때만 전송됩니다.").addToggle(control => { editingToggle = control; control.setValue(connection.prefs.editingEnabled).onChange(value => action(() => connection.setEditingEnabled(value))); });
   new Setting(root).setName("Jira 일정 시작일 필드").setDesc("프로젝트의 시작일 필드 이름 또는 customfield ID. 예: Plan Start Date. Jira의 Due date와 별개입니다.").addText(control => control.setValue(connection.prefs.startField).onChange(value => action(() => connection.changePreference(prefs => { prefs.startField = String(value).trim().slice(0,100); }))));
   const render = () => {
-    status.empty(); const prefs = connection.prefs;
+    status.empty(); const prefs = connection.prefs; editingToggle?.setValue(prefs.editingEnabled); editingToggle?.setDisabled?.(connection.busy);
     const account = status.createDiv({ cls: "snm-atlassian-account" });
     account.createEl("strong", { text: prefs.account || "Atlassian 회사 계정" });
     account.createSpan({ text: !prefs.enabled ? "사용 안 함" : connection.hasLogin() ? "로그인 정보 저장됨 · 서비스별 테스트 결과는 아래에 표시됩니다." : "아직 연결하지 않았습니다." });
@@ -788,7 +833,10 @@ function renderAtlassianConnectionSettings(container, plugin) {
       const element = actions.createEl("button", { text, cls: primary ? "mod-cta" : "" }); element.type = "button"; element.disabled = disabled;
       element.addEventListener("click", () => void action(callback)); return element;
     };
-    button(connection.hasLogin() ? prefs.editingEnabled && !connection.hasWriteAccess() ? "Jira 편집 권한 승인" : "다시 연결" : "Atlassian 계정 연결", () => connection.connect(), !prefs.enabled || connection.busy, true);
+    button(connection.hasLogin() ? prefs.editingEnabled && !connection.hasWriteAccess() ? "Jira 편집 권한 승인" : "다시 연결" : "Atlassian 계정 연결", () => {
+      if (connection.hasLogin()) return connection.connect();
+      askAtlassianEditing(plugin.app, editing => action(() => connection.connect(editing)));
+    }, !prefs.enabled || connection.busy, true);
     button("연결 테스트", () => connection.test(), !prefs.enabled || !connection.hasLogin() || connection.busy);
     button("연결 해제", () => connection.disconnect(), !connection.hasSecrets() && !connection.busy);
     if (connection.busy) button("로그인·테스트 취소", () => connection.cancel(), false);
@@ -1702,6 +1750,21 @@ const TRANSLATION_MONITOR_LAG = 6*60_000;
 const TRANSLATION_MONITOR_TTL = 60_000;
 const validTranslationProject = id=>typeof id==="string" && /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(id);
 const validTranslationQuotaMetric = id=>typeof id==="string" && /^translate\.googleapis\.com\/[a-zA-Z0-9_./-]{1,160}$/.test(id);
+function translationCloudReadError(response, label, service) {
+  if(response.status===401)return Error("Google 로그인이 만료되었습니다. 다시 연결해 주세요.");
+  if(response.status!==403)return Error(label+"을 불러오지 못했습니다 (HTTP "+(Number(response.status)||0)+").");
+  let payload;try{payload=response.json?.error;}catch(_){/* raw response is not displayed */}
+  const info=Array.isArray(payload?.details)?payload.details.find(d=>d?.["@type"]==="type.googleapis.com/google.rpc.ErrorInfo"&&d.domain==="googleapis.com"):null;
+  const reason=info?.reason, names={"cloudresourcemanager.googleapis.com":"Cloud Resource Manager API","serviceusage.googleapis.com":"Service Usage API","monitoring.googleapis.com":"Cloud Monitoring API"};
+  if(reason==="SERVICE_DISABLED"&&info.metadata?.service===service&&names[service]){
+    const project=String(info.metadata.consumer||"").match(/^projects\/(\d{1,24})$/)?.[1];
+    const actionUrl="https://console.cloud.google.com/apis/library/"+service+(project?"?project="+project:"");
+    return Object.assign(Error(names[service]+"가 Google 요청 프로젝트에서 꺼져 있습니다. 콘솔에서 사용 설정을 확인해 주세요."),{actionUrl});
+  }
+  if(reason==="ACCESS_TOKEN_SCOPE_INSUFFICIENT")return Error(label+"에 필요한 읽기 권한이 승인되지 않았습니다. 계정을 다시 연결해 주세요.");
+  if(reason==="IAM_PERMISSION_DENIED"||reason==="ORG_RESTRICTION_VIOLATION"||reason==="SECURITY_POLICY_VIOLATED")return Error(label+" 조회가 계정 권한 또는 조직 정책으로 거부되었습니다 (403). 해당 프로젝트 관리자에게 확인해 주세요.");
+  return Error(label+" 조회를 Google이 거부했습니다 (403). "+(names[service]||"필요한 API")+"의 사용 설정과 계정 권한을 확인해 주세요.");
+}
 function validTranslationMonitorConfig(c) {
   return c && validTranslationProject(c.project) && validTranslationQuotaMetric(c.metric)
     && typeof c.clientId==="string" && /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.clientId);
@@ -1710,12 +1773,8 @@ async function listTranslationCloudRows(url, token, key, label, request=translat
   const rows=[],seen=new Set();
   for(let i=0;i<12;i++){
     const result=await request({url:url.href,headers:{Authorization:`Bearer ${token}`,"Accept-Language":"en"}});
-    if(result.status!==200){
-      if(result.status===401)throw Error("Google 로그인 시간이 만료되었습니다. 다시 로그인해 주세요.");
-      if(result.status===403)throw Error(`${label}을 볼 권한이 없거나 필요한 Google Cloud API가 사용 설정되지 않았습니다. 다른 계정 또는 프로젝트를 선택해 주세요.`);
-      throw Error(`${label}을 불러오지 못했습니다 (HTTP ${Number(result.status)||0}).`);
-    }
-    const data=result.json;
+    if(result.status!==200)throw translationCloudReadError(result,label,url.hostname);
+    let data;try{data=result.json;}catch(_){throw Error(label+" 응답을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.");}
     if(!data||typeof data!=="object"||Array.isArray(data)||data.executionErrors?.length||data.unreachable?.length||(data[key]!=null&&!Array.isArray(data[key])))break;
     rows.push(...(data[key]||[]));
     const next=data.nextPageToken;
@@ -1780,11 +1839,11 @@ async function readTranslationMonitor(c, token, month, now, request=translationM
   for(let page=0;page<12;page++){
     const result=await request({url:`https://monitoring.googleapis.com/v3/projects/${c.project}/timeSeries?${params}`,headers:{Authorization:`Bearer ${token}`}});
     if(result.status!==200){
-      if(result.status===403)throw Error("Cloud 조회 권한을 확인해 주세요. 대상 프로젝트의 Monitoring Viewer 권한 및 Cloud Monitoring API가 필요합니다.");
+      if(result.status===403)throw translationCloudReadError(result,"Cloud 사용량","monitoring.googleapis.com");
       if(result.status===401)throw Error("Cloud 사용량 읽기 권한을 다시 연결해 주세요.");
       throw Error(`Cloud 사용량 조회 실패 (HTTP ${Number(result.status)||0}).`);
     }
-    const data=result.json;
+    let data;try{data=result.json;}catch(_){throw Error("Cloud 사용량 응답을 확인할 수 없습니다.");}
     if(!data || typeof data!=="object" || Array.isArray(data) || data.executionErrors?.length || data.unreachable?.length || (data.timeSeries!=null&&!Array.isArray(data.timeSeries)))throw Error("Cloud 사용량을 완전하게 읽지 못했습니다.");
     for(const series of data.timeSeries||[]){
       if(series.metric?.type!==TRANSLATION_MONITOR_METRIC || series.metric?.labels?.quota_metric!==c.metric
@@ -1808,8 +1867,9 @@ class TranslationMonitor {
   constructor(plugin){this.plugin=plugin;this.revision=0;}
   async token(params){
     const response=await translationMonitorRequest({url:"https://oauth2.googleapis.com/token",method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(params).toString()});
-    if(response.status!==200 || !response.json?.access_token || !Number.isFinite(Number(response.json.expires_in)))throw Error("Google Cloud 권한을 확인하지 못했습니다. 계정을 다시 연결해 주세요.");
-    return response.json;
+    let token;try{token=response.json;}catch(_){/* show only the standard message */}
+    if(response.status!==200 || !token?.access_token || !Number.isFinite(Number(token.expires_in)))throw Error("Google Cloud 권한을 확인하지 못했습니다. 계정을 다시 연결해 주세요.");
+    return token;
   }
   async authorize(clientId,scope=TRANSLATION_MONITOR_SCOPE){
     const verifier=crypto.randomBytes(48).toString("base64url"),state=crypto.randomBytes(24).toString("base64url"),challenge=crypto.createHash("sha256").update(verifier).digest("base64url");
@@ -1822,10 +1882,9 @@ class TranslationMonitor {
       if(url.searchParams.getAll("state").length!==1 || url.searchParams.get("state")!==state)return reply(400,"Invalid state");
       const code=url.searchParams.get("code");
       if(url.searchParams.has("error") || !code || url.searchParams.getAll("code").length!==1){
-        reply(400,"Google 연결을 완료하지 못했습니다. Obsidian으로 돌아가세요.");finish(Error("Google Cloud 권한이 승인되지 않았습니다."));return;
+        sendOAuthReturn(res,"Google Cloud 사용량","error","Google 읽기 권한이 승인되지 않았습니다.",400);finish(Error("Google Cloud 권한이 승인되지 않았습니다."));return;
       }
-      reply(200,"Google 응답을 받았습니다. Obsidian으로 돌아가 연결 결과를 확인하세요.");
-      finish(null,{code,verifier,redirectUri});
+      finish(null,{code,verifier,redirectUri,complete:(kind,message)=>sendOAuthReturn(res,"Google Cloud 사용량",kind,message)});
     });
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>finish(Error("Google 연결 시간이 초과되었습니다.")),180000);
@@ -1844,8 +1903,10 @@ class TranslationMonitor {
     if(budget.disposed || this.connecting)throw Error("Google 권한 연결을 시작할 수 없습니다. 플러그인 설정을 다시 열어 주세요.");
     const {clientId,clientSecret}=this.plugin.googleOAuthCredentials();
     this.clearProjectSelection();this.connecting=true;const revision=this.selectionRevision;
+    let pending;
+    this.setupError=null;
     try {
-      const pending=await this.authorize(clientId,`${TRANSLATION_DISCOVERY_SCOPE} ${TRANSLATION_MONITOR_SCOPE}`);
+      pending=await this.authorize(clientId,`${TRANSLATION_DISCOVERY_SCOPE} ${TRANSLATION_MONITOR_SCOPE}`);
       if(revision!==this.selectionRevision)throw Error("Google 연결이 취소되었습니다.");
       const token=await this.token({grant_type:"authorization_code",client_id:clientId,client_secret:clientSecret,code:pending.code,redirect_uri:pending.redirectUri,code_verifier:pending.verifier});
       const scopes=String(token.scope||"").split(/\s+/);
@@ -1857,11 +1918,16 @@ class TranslationMonitor {
       if(!projects.length)throw Error("이 계정에서 선택할 수 있는 Google Cloud 프로젝트가 없습니다. 번역 프로젝트에 접근할 수 있는 계정을 사용해 주세요.");
       this.selection={clientId,projects,token,until:+budget.now()+Math.min(600,Number(token.expires_in))*1000};
       this.selectionTimer=setTimeout(()=>this.clearProjectSelection(),600000);
+      pending.complete?.("next","Google 계정을 확인했습니다. Obsidian에서 번역에 사용할 프로젝트를 선택해야 연결이 완료됩니다.");
       return projects;
+    } catch(error){
+      if(revision===this.selectionRevision)this.setupError=error;
+      pending?.complete?.("error",error.message);
+      throw error;
     } finally{this.connecting=false;}
   }
   clearProjectSelection(){
-    this.selectionRevision=(this.selectionRevision||0)+1;this.selection=null;
+    this.selectionRevision=(this.selectionRevision||0)+1;this.selection=null;this.setupError=null;
     clearTimeout(this.selectionTimer);this.cancelAuth?.();
   }
   async connectProject(projectId,budget){
@@ -2048,10 +2114,15 @@ function renderTranslationCloudLink(parent,budget,plugin,onLinked,existing){
   panel.createEl("h4",{text:existing?"다른 Google Cloud 프로젝트 연결":"Google Cloud 사용량 연결"});
   panel.createEl("p",{cls:"setting-item-description",text:"Google 계정을 연결하고 번역에 사용하는 프로젝트를 선택하세요. 사용량만 읽으며 Google 설정이나 결제는 바뀌지 않습니다."});
   const body=panel.createDiv(),message=panel.createDiv({cls:"snm-cloud-link-message",attr:{role:"status","aria-live":"polite"}});
+  const help=panel.createDiv({cls:"snm-cloud-link-actions"});
   const monitor=budget.getMonitor();
   const button=(host,label,action,cls="")=>{
     const node=host.createEl("button",{text:label,cls,attr:{type:"button"}});
     node.addEventListener("click",action);return node;
+  };
+  const setError=error=>{
+    help.empty();message.setText(error?.message||"");
+    if(error?.actionUrl)button(help,"Google Cloud 콘솔에서 확인",()=>void shell.openExternal(error.actionUrl));
   };
   async function login(){
     try{plugin.googleOAuthCredentials();}catch(_){
@@ -2061,11 +2132,11 @@ function renderTranslationCloudLink(parent,budget,plugin,onLinked,existing){
       button(action,"Google 연결 설정 가져오기",()=>plugin.importGoogleOAuthJson(()=>void login()));
       return;
     }
-    body.empty();message.setText("브라우저에서 Google 계정으로 로그인하고 읽기 권한을 승인해 주세요.");
+    help.empty();body.empty();message.setText("브라우저에서 Google 계정으로 로그인하고 읽기 권한을 승인해 주세요.");
     const actions=body.createDiv({cls:"snm-cloud-link-actions"});
-    button(actions,"취소",()=>{monitor.clearProjectSelection();message.setText("");draw();});
+    button(actions,"취소",()=>{monitor.clearProjectSelection();setError(null);draw();});
     try{await monitor.beginProjectSelection(budget);if(panel.isConnected){message.setText("Google 계정 확인 완료. 번역에 사용하는 프로젝트를 선택하세요.");draw();}}
-    catch(error){if(panel.isConnected){message.setText(error.message);draw();}}
+    catch(error){if(panel.isConnected){setError(error);draw();}}
   }
   function draw(){
     body.empty();const session=monitor.selection;
@@ -2090,13 +2161,14 @@ function renderTranslationCloudLink(parent,budget,plugin,onLinked,existing){
       apply.disabled=true;select.disabled=true;change.disabled=true;cancel.disabled=true;
       message.setText("선택한 프로젝트의 번역 사용량을 확인하는 중입니다…");
       try{await monitor.connectProject(select.value,budget);await onLinked();}
-      catch(error){if(panel.isConnected){message.setText(error.message);if(monitor.selection&&+budget.now()<monitor.selection.until){apply.disabled=false;select.disabled=false;change.disabled=false;cancel.disabled=false;}else{monitor.clearProjectSelection();draw();}}}
+      catch(error){if(panel.isConnected){setError(error);if(monitor.selection&&+budget.now()<monitor.selection.until){apply.disabled=false;select.disabled=false;change.disabled=false;cancel.disabled=false;}else{monitor.clearProjectSelection();draw();}}}
     },"mod-cta");
     const change=button(actions,"다른 계정 사용",()=>void login());
-    const cancel=button(actions,"취소",()=>{monitor.clearProjectSelection();message.setText("");draw();});
-    apply.disabled=!select.value;select.addEventListener("change",()=>{apply.disabled=!select.value;message.setText("");});
+    const cancel=button(actions,"취소",()=>{monitor.clearProjectSelection();setError(null);draw();});
+    apply.disabled=!select.value;select.addEventListener("change",()=>{apply.disabled=!select.value;setError(null);});
   }
   draw();
+  if(monitor.setupError)setError(monitor.setupError);
 }
 function renderTranslationBudgetSettings(parent,plugin){
   const box=parent.createDiv({cls:"snm-translation-budget"});box.createEl("h3",{text:"월 번역 사용량 및 한도"});
@@ -6826,6 +6898,7 @@ class FirstRunSetupModal extends Modal {
 
   onOpen() {
     this.modalEl.addClass("snm-setup-modal");
+    this.plugin.setupWizardModal = this;
     this.render();
   }
 
@@ -6834,7 +6907,9 @@ class FirstRunSetupModal extends Modal {
     contentEl.empty();
     const steps = ["시작", "화면 설정", "필수 플러그인", "ServiceNow", "Google Drive", "업무가이드팩", "AI Wiki (선택)", "완료"];
     this.titleEl.setText(`ServiceNow Manage 초기 설정 · ${steps[this.step]}`);
-    contentEl.createDiv({ cls: "snm-setup-progress", text: `${this.step + 1} / ${steps.length}` });
+    const progress = contentEl.createDiv({ cls: "snm-setup-progress" });
+    progress.createEl("span", { text: `${steps.length}단계 중 ${this.step + 1}단계` });
+    progress.createEl("progress", { attr: { value: String(this.step + 1), max: String(steps.length), "aria-label": "초기 설정 진행률" } });
 
     if (this.step === 0) this.renderWelcome(contentEl);
     if (this.step === 1) this.renderDisplaySettings(contentEl);
@@ -6845,7 +6920,9 @@ class FirstRunSetupModal extends Modal {
     if (this.step === 6) this.renderAiWiki(contentEl);
     if (this.step === 7) this.renderSummary(contentEl);
 
-    if (this.statusMessage) contentEl.createDiv({ cls: "snm-setup-status", text: this.statusMessage });
+    const auth = this.plugin.oauthProgress?.[this.step === 3 ? "serviceNow" : this.step === 4 ? "drive" : ""];
+    if (auth) contentEl.createDiv({ cls: "snm-setup-status", text: auth.message, attr: { role: "status", "data-kind": auth.kind } });
+    if (this.statusMessage && !auth) contentEl.createDiv({ cls: "snm-setup-status", text: this.statusMessage, attr: { role: "status" } });
     const footer = contentEl.createDiv({ cls: "snm-setup-footer" });
     const later = footer.createEl("button", { text: "나중에 설정" });
     later.addEventListener("click", () => this.complete(false));
@@ -7018,7 +7095,6 @@ class FirstRunSetupModal extends Modal {
         await this.saveServiceNow();
         if (this.authModeValue === "oauth") {
           await this.plugin.connectServiceNow();
-          this.statusMessage = "브라우저에서 ServiceNow 로그인을 완료해 주세요. 로그인 완료 후 설정의 연결 확인을 사용할 수 있습니다.";
         } else {
           await this.plugin.testConnection();
           this.statusMessage = "ServiceNow 연결을 확인했습니다.";
@@ -7040,32 +7116,38 @@ class FirstRunSetupModal extends Modal {
     });
     if (ready) {
       const card = contentEl.createDiv({ cls: "snm-setup-dependency-card" });
-      const heading = card.createEl("strong", { text: `Google OAuth JSON 등록됨 · ${this.plugin.settings.googleClientId}` });
+      const heading = card.createEl("strong", { text: "Google 로그인 설정 등록됨" });
       if (googleConnected && permissionInfo.badge) {
-        heading.createSpan({
+        card.createSpan({
           cls: permissionInfo.hasDownloadPermission ? "snm-scope-badge is-valid" : "snm-scope-badge is-warning",
           text: permissionInfo.badge
         });
       }
       const desc = googleConnected
         ? `계정: ${this.plugin.settings.googleAccountEmail || "연결됨"}${permissionInfo.permissionLabel ? ` · ${permissionInfo.permissionLabel}` : ""}`
-        : "OAuth JSON이 성공적으로 등록되었습니다. 티켓 생성 시 Google Drive 문서 자동 검색을 사용할 수 있습니다.";
+        : "아직 Google Drive 계정이 연결되지 않았습니다.";
       card.createEl("p", { text: desc });
       const actions = card.createDiv({ cls: "snm-setup-inline-actions" });
-      if (googleConnected && permissionInfo.needsReauth) {
+      const busy = this.plugin.oauthProgress?.drive?.kind === "pending";
+      if (!googleConnected || permissionInfo.needsReauth) {
         const reauthButton = actions.createEl("button", {
-          cls: "mod-cta mod-warning",
-          text: "재인증 필요 (다운로드 권한 추가)"
+          cls: googleConnected ? "mod-cta mod-warning" : "mod-cta",
+          text: busy ? "인증 확인 중…" : googleConnected ? "다운로드 권한 다시 승인" : "Google Drive 연결"
         });
+        reauthButton.disabled = busy;
         reauthButton.addEventListener("click", () => this.plugin.connectGoogleDrive());
       }
       const fileButton = actions.createEl("button", { text: "OAuth JSON 교체" });
+      fileButton.disabled = busy;
       fileButton.addEventListener("click", () => this.plugin.importGoogleOAuthJson(() => {
+        if (this.plugin.oauthProgress) delete this.plugin.oauthProgress.drive;
         this.statusMessage = "Google OAuth JSON을 등록했습니다.";
         this.render();
       }));
       const removeButton = actions.createEl("button", { text: "JSON 제거" });
+      removeButton.disabled = busy;
       removeButton.addEventListener("click", async () => {
+        if (this.plugin.oauthProgress) delete this.plugin.oauthProgress.drive;
         this.plugin.settings.googleClientId = "";
         this.plugin.setSecret(GOOGLE_CLIENT_SECRET_KEY, "");
         await this.plugin.savePluginData();
@@ -7237,8 +7319,17 @@ class FirstRunSetupModal extends Modal {
   }
 
   onClose() {
+    if (this.plugin.setupWizardModal === this) this.plugin.setupWizardModal = null;
     this.contentEl.empty();
   }
+}
+
+function capturePluginSettingsScroll(containerEl) {
+  const positions = [];
+  for (let el = containerEl; el; el = el.parentElement) {
+    if (el.scrollTop || el.scrollLeft) positions.push([el, el.scrollTop, el.scrollLeft]);
+  }
+  return () => { for (const [el, top, left] of positions) if (el.isConnected) { el.scrollTop = top; el.scrollLeft = left; } };
 }
 
 class WorkNotesSettingTab extends PluginSettingTab {
@@ -7250,8 +7341,7 @@ class WorkNotesSettingTab extends PluginSettingTab {
 
   display() {
     const { containerEl } = this;
-    const scrollContainer = containerEl.closest(".vertical-tab-content") || containerEl.parentElement || containerEl;
-    const savedScrollTop = scrollContainer?.scrollTop || containerEl.scrollTop || 0;
+    const restoreScroll = capturePluginSettingsScroll(containerEl);
     containerEl.empty();
     containerEl.addClass("snm-plugin-settings");
 
@@ -7498,6 +7588,9 @@ class WorkNotesSettingTab extends PluginSettingTab {
       descLines.push("연결되지 않음");
     }
 
+    const authProgress = this.plugin.oauthProgress?.drive;
+    if (authProgress) descLines.push(authProgress.message);
+    const googleBusy = authProgress?.kind === "pending";
     const googleConnection = new Setting(containerEl)
       .setName("Google 계정")
       .setDesc(descLines.join(" · "));
@@ -7509,7 +7602,7 @@ class WorkNotesSettingTab extends PluginSettingTab {
       });
     }
 
-    const connectButtonText = !googleConnected
+    const connectButtonText = googleBusy ? "인증 확인 중…" : !googleConnected
       ? "Google 계정 연결"
       : permissionInfo.needsReauth
         ? "재인증 필요 (권한 추가)"
@@ -7519,7 +7612,7 @@ class WorkNotesSettingTab extends PluginSettingTab {
       button
         .setButtonText(connectButtonText)
         .setCta()
-        .setDisabled(!googleCredentialsReady)
+        .setDisabled(!googleCredentialsReady || googleBusy)
         .onClick(() => this.plugin.connectGoogleDrive());
       if (googleConnected && permissionInfo.needsReauth) {
         button.buttonEl.addClass("mod-warning");
@@ -7527,7 +7620,7 @@ class WorkNotesSettingTab extends PluginSettingTab {
     });
     googleConnection.addButton((button) => button
       .setButtonText("연결 해제")
-      .setDisabled(!googleConnected)
+      .setDisabled(!googleConnected || googleBusy)
       .onClick(async () => {
         await this.plugin.disconnectGoogleDrive();
         this.display();
@@ -7535,28 +7628,29 @@ class WorkNotesSettingTab extends PluginSettingTab {
 
     renderAtlassianConnectionSettings(containerEl, this.plugin);
 
-    const statusSyncSetting = new Setting(containerEl)
+    let statusSyncTime;
+    new Setting(containerEl)
       .setName("티켓 상태 하루 1회 자동 갱신")
       .setDesc(`Obsidian이 열려 있을 때 ${this.plugin.settings.rootFolder}/티켓의 상태·기본정보·워킹노트를 지정 시간 이후 하루 한 번 갱신합니다.`)
       .addToggle((toggle) => toggle
         .setValue(this.plugin.settings.autoStatusSync)
         .onChange(async (value) => {
           this.plugin.settings.autoStatusSync = value;
+          statusSyncTime?.setDisabled(!value);
           await this.plugin.savePluginData();
           if (value) this.plugin.runDailyStatusSyncIfDue();
-          this.display();
-        }));
-    if (this.plugin.settings.autoStatusSync) {
-      statusSyncSetting.addText((text) => {
+        }))
+      .addText((text) => {
+        statusSyncTime = text;
         text.inputEl.type = "time";
         text.setValue(this.plugin.settings.statusSyncTime || "09:00");
+        text.setDisabled(!this.plugin.settings.autoStatusSync);
         text.onChange(async (value) => {
           if (!/^\d{2}:\d{2}$/.test(value)) return;
           this.plugin.settings.statusSyncTime = value;
           await this.plugin.savePluginData();
         });
       });
-    }
 
     new Setting(containerEl)
       .setName("워킹노트 자동 갱신")
@@ -7714,12 +7808,7 @@ class WorkNotesSettingTab extends PluginSettingTab {
         this.display();
       }));
 
-    if (savedScrollTop > 0) {
-      window.requestAnimationFrame(() => {
-        if (scrollContainer) scrollContainer.scrollTop = savedScrollTop;
-        if (containerEl) containerEl.scrollTop = savedScrollTop;
-      });
-    }
+    restoreScroll();
   }
 }
 
@@ -7783,6 +7872,9 @@ class CltServiceNowWorkNotes extends Plugin {
     this.addCommand({ id: "ai-wiki-connect", name: "AI Wiki 시작·연결 안내", callback: () => this.openAiWikiConnect() });
 
     this.addSettingTab(new WorkNotesSettingTab(this.app, this));
+    this.registerObsidianProtocolHandler("snm-auth-return", () => {
+      (this.app.workspace?.activeWindow || window).focus?.();
+    });
     this.addCommand({
       id: "open-setup-wizard",
       name: "초기 설정 도우미 열기",
@@ -8053,13 +8145,13 @@ class CltServiceNowWorkNotes extends Plugin {
     this.ticketDashboardDetailCache?.clear();
     this.viewRefreshTimers?.forEach((timer) => window.clearTimeout(timer));
     this.viewRefreshTimers?.clear();
+    clearTimeout(this.serviceNowOAuthTimer);
+    this.pendingOAuth = null;
     if (this.oauthServer) {
       try { this.oauthServer.close(); } catch (_) { /* no-op */ }
     }
     this.translationBudget?.dispose();
-    if (this.googleOAuthServer) {
-      try { this.googleOAuthServer.close(); } catch (_) { /* no-op */ }
-    }
+    this.closeGoogleDriveOAuth();
   }
 
   applyPopupLayoutSettings() {
@@ -8407,7 +8499,15 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   openSetupWizard() {
+    if (this.setupWizardModal) return;
     new FirstRunSetupModal(this.app, this).open();
+  }
+
+  publishOAuthProgress(service, kind, message) {
+    (this.oauthProgress ||= {})[service] = { kind, message };
+    const step = service === "drive" ? 4 : 3;
+    if (this.setupWizardModal?.step === step) this.setupWizardModal.render();
+    if (this.workNotesSettingTab?.containerEl?.isShown?.()) this.workNotesSettingTab.display();
   }
 
   ticketActivityStorePath() { return normalizePath(`${this.manifest.dir || `${this.app.vault.configDir}/plugins/${PLUGIN_ID}`}/ticket-activity.json`); }
@@ -11183,6 +11283,7 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   async connectServiceNow() {
+    if (this.pendingOAuth) return;
     if (this.settings.authMode === "bearer") {
       new BearerTokenModal(this.app, this).open();
       return;
@@ -11204,8 +11305,8 @@ class CltServiceNowWorkNotes extends Plugin {
     const verifier = crypto.randomBytes(48).toString("base64url");
     const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
     const state = crypto.randomBytes(24).toString("base64url");
-    this.pendingOAuth = { verifier, state };
-    await this.startOAuthServer(redirect);
+    const flow = this.pendingOAuth = { verifier, state };
+    this.publishOAuthProgress("serviceNow", "pending", "브라우저에서 ServiceNow 로그인을 완료해 주세요.");
 
     const params = new URLSearchParams({
       response_type: "code",
@@ -11216,43 +11317,54 @@ class CltServiceNowWorkNotes extends Plugin {
       state
     });
     if (this.settings.oauthScope) params.set("scope", this.settings.oauthScope);
-    await shell.openExternal(`${instanceUrl}/oauth_auth.do?${params.toString()}`);
-    new Notice("브라우저에서 ServiceNow 로그인을 완료하세요.", 6000);
+    try {
+      await this.startOAuthServer(redirect);
+      if (this.pendingOAuth === flow) await shell.openExternal(`${instanceUrl}/oauth_auth.do?${params.toString()}`);
+    } catch (_) {
+      if (this.pendingOAuth !== flow) return;
+      this.pendingOAuth = null; clearTimeout(this.serviceNowOAuthTimer);
+      try { this.oauthServer?.close(); } catch (_) { /* already closed */ }
+      this.oauthServer = null;
+      this.publishOAuthProgress("serviceNow", "error", "ServiceNow 로그인 창을 열지 못했습니다. 다시 시도해 주세요.");
+    }
   }
 
   async startOAuthServer(redirect) {
-    if (this.oauthServer) {
-      try { this.oauthServer.close(); } catch (_) { /* no-op */ }
-    }
-    this.oauthServer = http.createServer(async (req, res) => {
-      const requestUrlObject = new URL(req.url, this.settings.redirectUri);
-      if (requestUrlObject.pathname !== redirect.pathname) {
-        res.writeHead(404); res.end("Not found"); return;
-      }
-      const code = requestUrlObject.searchParams.get("code");
-      const state = requestUrlObject.searchParams.get("state");
-      const error = requestUrlObject.searchParams.get("error");
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end("<html><body style='font-family:sans-serif;padding:40px'><h2>Obsidian으로 돌아가도 됩니다.</h2><p>이 창을 닫으세요.</p></body></html>");
-      this.oauthServer.close();
-      this.oauthServer = null;
-      if (error) return new Notice(`ServiceNow 연결이 거부되었습니다: ${error}`, 7000);
-      if (!code || !this.pendingOAuth || state !== this.pendingOAuth.state) {
-        return new Notice("OAuth 응답을 확인할 수 없습니다. 다시 연결하세요.", 7000);
-      }
-      try {
-        await this.exchangeAuthorizationCode(code, this.pendingOAuth.verifier);
-        new Notice("ServiceNow 연결이 완료되었습니다.", 6000);
-        this.views.forEach((views) => views.forEach((view) => view.render()));
-      } catch (exchangeError) {
-        new Notice(`ServiceNow 연결 실패: ${exchangeError.message}`, 9000);
-      } finally {
+    const flow = this.pendingOAuth;
+    const server = http.createServer(async (req, res) => {
+      const callback = readLocalOAuthCallback(req, redirect, this.pendingOAuth === flow && !flow.verifying ? flow.state : "");
+      if (callback.status !== 200 && !callback.denied) return sendOAuthReturn(res, "ServiceNow", "error", "이 요청과 일치하는 로그인 창을 Obsidian에서 열어 주세요.", callback.status);
+      flow.verifying = true; clearTimeout(this.serviceNowOAuthTimer); server.close(); this.oauthServer = null;
+      const finish = (kind, message) => {
+        if (this.pendingOAuth !== flow) return sendOAuthReturn(res, "ServiceNow", "error", "Obsidian에서 연결을 취소했거나 플러그인을 종료했습니다.");
         this.pendingOAuth = null;
+        sendOAuthReturn(res, "ServiceNow", kind, message);
+        this.publishOAuthProgress("serviceNow", kind, message);
+        new Notice(message, 8500);
+      };
+      if (callback.denied) return finish("error", "ServiceNow 로그인이 승인되지 않았습니다.");
+      this.publishOAuthProgress("serviceNow", "pending", "ServiceNow 티켓 조회 연결을 확인하는 중입니다…");
+      try {
+        await this.exchangeAuthorizationCode(callback.code, flow.verifier);
+        await this.testConnection();
+      } catch (_) {
+        finish("error", "ServiceNow 연결을 확인하지 못했습니다. 계정과 티켓 조회 권한을 확인해 주세요.");
+        return;
       }
+      finish("success", "ServiceNow 티켓 조회 연결을 확인했습니다.");
+      this.views.forEach(views => views.forEach(view => view.render()));
     });
+    this.oauthServer = server;
     await new Promise((resolve, reject) => {
-      this.oauthServer.once("error", reject);
-      this.oauthServer.listen(Number(redirect.port || 80), redirect.hostname, resolve);
+      server.once("error", reject);
+      server.listen(Number(redirect.port || 80), redirect.hostname, () => {
+        this.serviceNowOAuthTimer = setTimeout(() => {
+          if (this.pendingOAuth !== flow) return;
+          this.pendingOAuth = null; server.close(); this.oauthServer = null;
+          this.publishOAuthProgress("serviceNow", "error", "ServiceNow 로그인 대기 시간이 지났습니다. 다시 연결해 주세요.");
+        }, 180000);
+        resolve();
+      });
     });
   }
 
@@ -11588,75 +11700,72 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   async connectGoogleDrive() {
+    if (this.pendingGoogleOAuth) return;
     let clientId;
-    try {
-      ({ clientId } = this.googleOAuthCredentials());
-    } catch (error) {
-      new Notice(error.message, 8000);
-      return;
-    }
-    const verifier = crypto.randomBytes(48).toString("base64url");
-    const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
-    const state = crypto.randomBytes(24).toString("base64url");
-    const redirectUri = "http://127.0.0.1:42814/oauth/callback";
-    this.pendingGoogleOAuth = { verifier, state, redirectUri };
-    await this.startGoogleOAuthServer();
+    try { ({ clientId } = this.googleOAuthCredentials()); }
+    catch (error) { this.publishOAuthProgress("drive", "error", error.message); return; }
+    const flow = { clientId, verifier: crypto.randomBytes(48).toString("base64url"), state: crypto.randomBytes(24).toString("base64url"), redirectUri: "http://127.0.0.1:42814/oauth/callback", phase: "waiting" };
+    this.pendingGoogleOAuth = flow;
+    this.publishOAuthProgress("drive", "pending", "브라우저에서 Google Drive 읽기·다운로드 권한을 승인해 주세요.");
     const params = new URLSearchParams({
-      client_id: clientId,
-      redirect_uri: redirectUri,
-      response_type: "code",
+      client_id: flow.clientId, redirect_uri: flow.redirectUri, response_type: "code",
       scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.metadata.readonly",
-      access_type: "offline",
-      prompt: "consent select_account",
-      code_challenge: challenge,
-      code_challenge_method: "S256",
-      state
+      access_type: "offline", prompt: "consent select_account", include_granted_scopes: "false",
+      code_challenge: crypto.createHash("sha256").update(flow.verifier).digest("base64url"), code_challenge_method: "S256", state: flow.state
     });
-    await shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
-    new Notice("브라우저에서 Google 계정을 선택하고 Drive 문서 읽기 및 다운로드 권한을 승인하세요.", 8000);
+    try {
+      await this.startGoogleOAuthServer(flow);
+      if (this.pendingGoogleOAuth === flow) await shell.openExternal("https://accounts.google.com/o/oauth2/v2/auth?" + params.toString());
+    } catch (_) {
+      if (this.pendingGoogleOAuth !== flow) return;
+      this.closeGoogleDriveOAuth();
+      this.publishOAuthProgress("drive", "error", "Google Drive 로그인 창을 열지 못했습니다. 다시 시도해 주세요.");
+    }
   }
 
-  async startGoogleOAuthServer() {
-    if (this.googleOAuthServer) {
-      try { this.googleOAuthServer.close(); } catch (_) { /* no-op */ }
-    }
-    this.googleOAuthServer = http.createServer(async (req, res) => {
-      const request = new URL(req.url, "http://127.0.0.1:42814");
-      if (request.pathname !== "/oauth/callback") {
-        res.writeHead(404); res.end("Not found"); return;
-      }
-      const code = request.searchParams.get("code");
-      const state = request.searchParams.get("state");
-      const error = request.searchParams.get("error");
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end("<html><body style='font-family:sans-serif;padding:40px'><h2>Google Drive 연결 처리 완료</h2><p>Obsidian으로 돌아가세요.</p></body></html>");
-      this.googleOAuthServer.close();
-      this.googleOAuthServer = null;
-      if (error) return new Notice(`Google 연결이 거부되었습니다: ${error}`, 8000);
-      if (!code || !this.pendingGoogleOAuth || state !== this.pendingGoogleOAuth.state) {
-        return new Notice("Google OAuth 응답을 확인할 수 없습니다. 다시 연결하세요.", 8000);
-      }
-      try {
-        await this.exchangeGoogleAuthorizationCode(code, this.pendingGoogleOAuth);
-        const about = await this.googleDriveApiGet("/drive/v3/about", { fields: "user(displayName,emailAddress)" });
-        this.settings.googleAccountEmail = about.user?.emailAddress || about.user?.displayName || "";
-        this.settings.googleConnectedAt = localIsoDateTime();
-        await this.savePluginData();
-        const permission = this.getGooglePermissionInfo();
-        const scopeNotice = permission.hasDownloadPermission ? " · 파일 다운로드 권한 확인됨" : " · 파일 다운로드 권한 누락 (재인증 필요)";
-        new Notice(`Google Drive 연결 완료 · ${this.settings.googleAccountEmail || "계정 확인됨"}${scopeNotice}`, 8000);
-        if (this.workNotesSettingTab?.containerEl?.isShown()) {
-          this.workNotesSettingTab.display();
-        }
-      } catch (exchangeError) {
-        new Notice(`Google Drive 연결 실패: ${exchangeError.message || exchangeError}`, 10000);
-      } finally {
+  closeGoogleDriveOAuth() {
+    clearTimeout(this.googleOAuthTimer);
+    this.pendingGoogleOAuth = null;
+    try { this.googleOAuthServer?.close(); } catch (_) { /* already closed */ }
+    this.googleOAuthServer = null;
+  }
+
+  async startGoogleOAuthServer(flow) {
+    const expected = new URL(flow.redirectUri);
+    const server = http.createServer(async (req, res) => {
+      const callback = readLocalOAuthCallback(req, expected, this.pendingGoogleOAuth === flow && flow.phase === "waiting" ? flow.state : "");
+      if (callback.status !== 200 && !callback.denied) return sendOAuthReturn(res, "Google Drive", "error", "이 요청과 일치하는 로그인 창을 Obsidian에서 열어 주세요.", callback.status);
+      flow.phase = "verifying"; clearTimeout(this.googleOAuthTimer);
+      server.close(); this.googleOAuthServer = null;
+      const finish = (kind, message) => {
+        if (this.pendingGoogleOAuth !== flow) return sendOAuthReturn(res, "Google Drive", "error", "Obsidian에서 연결을 취소했거나 플러그인을 종료했습니다.");
         this.pendingGoogleOAuth = null;
+        sendOAuthReturn(res, "Google Drive", kind, message);
+        this.publishOAuthProgress("drive", kind, message);
+        new Notice(message, 8500);
+      };
+      if (callback.denied) return finish("error", "Google Drive 인증이 취소되었습니다. 기존 연결은 그대로입니다.");
+      this.publishOAuthProgress("drive", "pending", "Google Drive 계정과 다운로드 권한을 확인하는 중입니다…");
+      try {
+        await this.exchangeGoogleAuthorizationCode(callback.code, flow);
+        if (this.getGooglePermissionInfo().hasDownloadPermission) finish("success", "Google Drive 인증 완료 · 파일 읽기와 다운로드 권한을 확인했습니다.");
+        else finish("next", "Google Drive 계정은 확인했습니다. 다운로드 권한이 승인되지 않아 다시 인증해야 합니다.");
+      } catch (_) {
+        finish("error", "Google Drive 인증에 실패했습니다. 기존 연결은 그대로입니다. Google 계정과 허용한 권한을 확인해 주세요.");
       }
     });
+    this.googleOAuthServer = server;
     await new Promise((resolve, reject) => {
-      this.googleOAuthServer.once("error", reject);
-      this.googleOAuthServer.listen(42814, "127.0.0.1", resolve);
+      server.once("error", reject);
+      server.listen(42814, "127.0.0.1", () => {
+        if (this.pendingGoogleOAuth !== flow) { server.close(); reject(Error("Cancelled")); return; }
+        this.googleOAuthTimer = setTimeout(() => {
+          if (this.pendingGoogleOAuth !== flow) return;
+          this.closeGoogleDriveOAuth();
+          this.publishOAuthProgress("drive", "error", "Google Drive 로그인 대기 시간이 지났습니다. 다시 연결해 주세요.");
+        }, 180000);
+        resolve();
+      });
     });
   }
 
@@ -11677,26 +11786,35 @@ class CltServiceNowWorkNotes extends Plugin {
 
   async exchangeGoogleAuthorizationCode(code, pending) {
     const { clientId, clientSecret } = this.googleOAuthCredentials();
-    const params = {
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: pending.redirectUri,
-      client_id: clientId,
-      client_secret: clientSecret,
-      code_verifier: pending.verifier
-    };
-    const token = await this.googleTokenRequest(params);
-    this.setSecret(GOOGLE_ACCESS_TOKEN_KEY, token.access_token);
-    if (token.refresh_token) this.setSecret(GOOGLE_REFRESH_TOKEN_KEY, token.refresh_token);
-    this.settings.googleTokenExpiresAt = Date.now() + Number(token.expires_in || 3600) * 1000;
+    if (clientId !== pending.clientId) throw Error("OAuth client changed");
+    const params = { grant_type: "authorization_code", code, redirect_uri: pending.redirectUri,
+      client_id: clientId, client_secret: clientSecret, code_verifier: pending.verifier };
+    const reply = await translationMonitorRequest({ url: "https://oauth2.googleapis.com/token", method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params).toString() });
+    const token = reply.json, expires = Number(token?.expires_in);
+    if (reply.status !== 200 || !token?.access_token || !token.refresh_token || !Number.isFinite(expires) || expires <= 0) throw Error("Invalid Google Drive authorization");
+    if (this.pendingGoogleOAuth !== pending) throw Error("OAuth cancelled");
+    const about = await translationMonitorRequest({
+      url: "https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)",
+      headers: { Authorization: "Bearer " + token.access_token, Accept: "application/json" }
+    });
+    if (about.status !== 200 || !about.json?.user || this.pendingGoogleOAuth !== pending || this.googleOAuthCredentials().clientId !== clientId) throw Error("Google Drive verification failed");
     const rawScope = String(token.scope || "").trim();
-    if (rawScope) {
-      this.settings.googleGrantedScopes = rawScope;
-      this.settings.googleDriveContentAccess = this.hasGoogleDriveDownloadScope(rawScope);
-    } else {
-      await this.inspectGoogleTokenScopes();
+    const changes = { googleTokenExpiresAt: Date.now() + expires * 1000, googleGrantedScopes: rawScope,
+      googleDriveContentAccess: this.hasGoogleDriveDownloadScope(rawScope),
+      googleAccountEmail: String(about.json.user.emailAddress || about.json.user.displayName || "").slice(0, 320), googleConnectedAt: localIsoDateTime() };
+    const before = Object.fromEntries(Object.keys(changes).map(k => [k, this.settings[k]]));
+    const saved = [GOOGLE_ACCESS_TOKEN_KEY, GOOGLE_REFRESH_TOKEN_KEY].map(k => [k, this.getSecret(k)]);
+    try {
+      this.setSecret(GOOGLE_ACCESS_TOKEN_KEY, token.access_token);
+      this.setSecret(GOOGLE_REFRESH_TOKEN_KEY, token.refresh_token);
+      Object.assign(this.settings, changes);
+      await this.savePluginData();
+    } catch (error) {
+      for (const [key, value] of saved) { if (value) this.setSecret(key, value); else this.deleteSecret(key); }
+      Object.assign(this.settings, before);
+      throw error;
     }
-    await this.savePluginData();
   }
 
   async validGoogleAccessToken() {
@@ -12351,6 +12469,8 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   async disconnectGoogleDrive() {
+    this.closeGoogleDriveOAuth();
+    if (this.oauthProgress) delete this.oauthProgress.drive;
     const token = this.getSecret(GOOGLE_REFRESH_TOKEN_KEY) || this.getSecret(GOOGLE_ACCESS_TOKEN_KEY);
     if (token) {
       try {
