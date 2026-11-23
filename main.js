@@ -5487,6 +5487,45 @@ class TicketWorkLogSourceRenderChild extends MarkdownRenderChild {
   }
 }
 
+const TICKET_SECTION_HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
+
+function findTicketActionHeading(block, type) {
+  const preview = block.closest(".markdown-preview-section, .markdown-rendered");
+  if (!preview) return null;
+  const expected = type === "todo" ? "todo" : "작업일지";
+  for (let cursor = block; cursor && cursor !== preview; cursor = cursor.parentElement) {
+    if (cursor.matches(".markdown-embed, .internal-embed")) return null;
+    for (let sibling = cursor.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+      if (sibling.matches(".markdown-embed, .internal-embed")) return null;
+      const headings = sibling.matches(TICKET_SECTION_HEADING_SELECTOR)
+        ? [sibling] : [...sibling.querySelectorAll(TICKET_SECTION_HEADING_SELECTOR)];
+      const heading = headings.at(-1);
+      if (!heading) continue;
+      if (heading.closest(".markdown-preview-section, .markdown-rendered") !== preview
+          || heading.closest(".markdown-embed, .internal-embed") !== block.closest(".markdown-embed, .internal-embed")) return null;
+      // A preceding, unrelated heading is a section boundary, not a fallback target.
+      const title = [...heading.childNodes]
+        .filter(node => !node.matches?.(".clt-ticket-section-add, .snm-todo-workflow-heading-action"))
+        .map(node => node.textContent).join("");
+      return normalizedHeadingText(title) === expected ? heading : null;
+    }
+  }
+  return null;
+}
+
+class TicketTodoActionsRenderChild extends MarkdownRenderChild {
+  constructor(containerEl, plugin, file, ticketId) {
+    super(containerEl);
+    this.plugin = plugin;
+    this.file = file;
+    this.ticketId = ticketId;
+  }
+  onload() {
+    this.actions = this.plugin.renderTicketSectionAction(this.containerEl, this.file, this.ticketId, "todo");
+  }
+  onunload() { this.actions?.unmount(); }
+}
+
 class TicketWorkLogRenderChild extends MarkdownRenderChild {
   constructor(containerEl, plugin, file, ticketId, context = null) {
     super(containerEl); this.plugin = plugin; this.file = file; this.ticketId = ticketId; this.context = context; this.revision = 0;
@@ -5499,7 +5538,8 @@ class TicketWorkLogRenderChild extends MarkdownRenderChild {
   }
   onunload() {
     this.closed = true; this.revision++;
-    this.headingActions?.button?.remove(); this.headingActions?.configure?.remove();
+    if (this.headingActions?.unmount) this.headingActions.unmount();
+    else { this.headingActions?.button?.remove(); this.headingActions?.configure?.remove(); }
     this.plugin.unregisterView(this.ticketId, this);
   }
   async render() {
@@ -7669,7 +7709,7 @@ class CltServiceNowWorkNotes extends Plugin {
       const ticketId = normalizeTicketId(configured || this.ticketIdFromPath(ctx.sourcePath));
       const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
       if (!ticketId || !(file instanceof TFile)) return;
-      this.renderTicketSectionAction(el, file, ticketId, "todo");
+      ctx.addChild(new TicketTodoActionsRenderChild(el, this, file, ticketId));
     });
     this.registerMarkdownCodeBlockProcessor("clt-related-note-actions", (source, el, ctx) => {
       const ticketId = normalizeTicketId(source.match(/^ticket:\s*(\S+)\s*$/m)?.[1] || this.ticketIdFromPath(ctx.sourcePath));
@@ -9784,28 +9824,46 @@ class CltServiceNowWorkNotes extends Plugin {
       if (type === "worklog") this.openTicketWorkLogEntry(file, ticketId);
       else this.openTicketTodoEntry(file, ticketId);
     });
-    const moveButtonBesideHeading = () => {
-      let cursor = el;
-      let heading = null;
-      while (cursor && !heading) {
-        let sibling = cursor.previousElementSibling;
-        while (sibling && !heading) {
-          if (sibling.matches?.("h2")) heading = sibling;
-          else heading = sibling.querySelector?.("h2:last-of-type") || null;
-          sibling = sibling.previousElementSibling;
-        }
-        if (heading || cursor.matches?.(".markdown-preview-section, .markdown-rendered")) break;
-        cursor = cursor.parentElement;
+    const controls = [button, configure].filter(Boolean);
+    let mountedHeading = null;
+    const restore = () => {
+      if (mountedHeading) {
+        controls.forEach(control => el.appendChild(control));
+        mountedHeading.removeClass("clt-ticket-section-heading");
+        mountedHeading = null;
       }
-      if (!heading) return;
+      el.removeClass("clt-ticket-heading-action-mounted");
+    };
+    const place = () => {
+      if (!el.isConnected) return;
+      const heading = findTicketActionHeading(el, type);
+      if (heading === mountedHeading) return;
+      restore();
+      if (!heading || heading.querySelector(".clt-ticket-section-add")) return;
       heading.addClass("clt-ticket-section-heading");
-      heading.appendChild(button);
-      if (configure) heading.appendChild(configure);
+      controls.forEach(control => heading.appendChild(control));
+      mountedHeading = heading;
       el.addClass("clt-ticket-heading-action-mounted");
     };
-    moveButtonBesideHeading();
-    window.requestAnimationFrame(() => { if (el.isConnected) moveButtonBesideHeading(); });
-    return { button, configure };
+    place();
+    // Obsidian can replace the heading fragment without replacing this block.
+    // Recheck after fragment updates; while the heading is absent, keep the
+    // buttons visible at the block rather than leaving them in a detached node.
+    let frame = null;
+    const schedulePlace = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => { frame = null; place(); });
+    };
+    const preview = el.closest(".markdown-preview-section, .markdown-rendered");
+    const observer = preview && typeof MutationObserver === "function" ? new MutationObserver(schedulePlace) : null;
+    observer?.observe(preview, { subtree: true, childList: true, characterData: true });
+    schedulePlace();
+    return { button, configure, unmount() {
+      observer?.disconnect();
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      restore();
+      controls.forEach(control => control.remove());
+    } };
   }
 
   decorateTicketNote(el, ctx) {
