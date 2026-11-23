@@ -16,6 +16,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(){
  let release,finish,calls=0,mode='success',rootPath='Work/Tickets/SR0000000/SR0000000.md';
  const plugin={...api,views:new Map(),data:{tickets:{SR0000000:{shortDescription:'Example request'}}},settings:{},atlassianConnection:{prefs:{enabled:true}},rootTicketFile:()=>({path:rootPath}),rootFolder:()=> 'Work',organizationFeatureEnabled:()=>true,getTicketActivity:()=>({label:'Active',reason:''}),observeResponsiveActions(){},scheduleViewRefresh(){},documentAutomationEnabled:()=>true,app:{metadataCache:{getFileCache:()=>({frontmatter:{status:'Open'}})}},generateAiPromptForTicket:async(_ticket,{onProgress=()=>{}}={})=>{calls++;onProgress('Jira 댓글 확인 중…');await new Promise(r=>release=r);plugin.refreshViews('SR0000000');await new Promise(r=>finish=r);if(mode==='error')throw Error('Example failure');if(mode==='empty')return null;return {prompt:'SR_TEMPLATE.md\nSR No: SR0000000\nChronological notes',messages:mode==='warnings'?['Example document warning']:[]};}};
+ plugin.ticketWithRootDefaults=id=>plugin.data.tickets[id];
  const mount=()=>{const el=new Element();el.root=true;const view=new Child(el,plugin,'SR0000000');view.onload();return {el,view}};
  return {plugin,mount,release:()=>release(),finish:()=>finish(),calls:()=>calls,setMode:value=>mode=value,setPath:value=>rootPath=value};
 }

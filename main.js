@@ -3958,7 +3958,8 @@ function createMeetingTicketPicker(parent, plugin, selectedTicketIds, { noTicket
     const id = normalizeMeetingTicketIds(plugin.rootTicketIdFromFile(file))[0];
     if (!id) continue;
     const metadata = plugin.app?.metadataCache?.getFileCache(file)?.frontmatter;
-    records.set(id, { id, title: String(plugin.data?.tickets?.[id]?.shortDescription || metadata?.short_description || "") });
+    const ticket = plugin.ticketWithRootDefaults?.(id, file) ?? plugin.data?.tickets?.[id];
+    records.set(id, { id, title: String(ticket?.shortDescription || metadata?.short_description || "") });
   }
   for (const id of normalizeMeetingTicketIds([...selectedTicketIds])) if (!records.has(id)) records.set(id, { id, title: "기존 연결 티켓" });
   let ticketless = Boolean(noTicketDefault), disabled = false;
@@ -4895,7 +4896,7 @@ class TodoEntryModal extends Modal {
       .map((file) => {
         const ticketId = this.plugin.rootTicketIdFromFile(file);
         const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter || {};
-        const ticket = this.plugin.data.tickets[ticketId] || {};
+        const ticket = this.plugin.ticketWithRootDefaults(ticketId, file) || {};
         return {
           ticketId,
           file,
@@ -5236,6 +5237,37 @@ class ConfirmDeleteModal extends Modal {
   }
 }
 
+function mergeTicketRootDefaults(ticket, properties) {
+  const fields = {
+    shortDescription: ["short_description", "Short Description", "shortDescription"],
+    description: ["long_description", "Long Description", "description", "Description"],
+    state: ["status"],
+    purpose: ["purpose"],
+    serviceNowPriority: ["service_now_priority"],
+    ticketCreator: ["ticket_creator"],
+    ticketRequester: ["ticket_requester"],
+    serviceNowCreated: ["service_now_created"],
+    assignmentGroup: ["assignment_group"],
+    assignedTo: ["assigned_person"],
+    serviceNowCategory: ["service_now_category"],
+    serviceNowUpdated: ["service_now_updated"],
+    serviceNowUpdatedAt: ["service_now_updated"],
+    estimatedQaCompletionDate: ["estimated_qa_completion_date"],
+    targetQaCompletionDate: ["target_qa_completion_date"],
+    actualReleaseDate: ["actual_release_date"],
+    deploymentFinish: ["배포일"],
+    uiInterfaceIds: ["ui_interface_id"]
+  };
+  const defaults = {};
+  for (const [field, keys] of Object.entries(fields)) {
+    const saved = ticket?.[field];
+    if (saved != null && (typeof saved !== "string" || saved.trim())) continue;
+    const value = keys.map(key => properties?.[key]).find(item => typeof item === "string" && item.trim());
+    if (value) defaults[field] = value.trim();
+  }
+  return defaults;
+}
+
 class TodoDetailEntryModal extends Modal {
   constructor(app, plugin, task, onSaved = null) {
     super(app);
@@ -5283,19 +5315,24 @@ class TodoDetailEntryModal extends Modal {
 
     if (hasTicket) {
       const context = layout.createEl("aside", { cls: "clt-todo-ticket-context" });
-      const ticket = this.plugin.data.tickets?.[this.task.ticketId];
-      context.createDiv({ cls: "clt-todo-context-label", text: "SHORT DESCRIPTION" });
-      context.createEl("strong", {
-        cls: "clt-todo-context-title",
-        text: ticket?.shortDescription || "티켓 기본정보를 갱신하면 설명이 표시됩니다."
-      });
+      const ticket = this.plugin.ticketWithRootDefaults(this.task.ticketId);
+      const shortDescription = String(ticket?.shortDescription || "").trim();
+      const longDescription = String(ticket?.description || "").trim();
+      if (shortDescription) {
+        context.createDiv({ cls: "clt-todo-context-label", text: "SHORT DESCRIPTION" });
+        context.createEl("strong", { cls: "clt-todo-context-title", text: shortDescription });
+      } else if (!longDescription) {
+        context.createDiv({ cls: "clt-todo-context-label", text: "티켓 설명" });
+        context.createDiv({ cls: "clt-todo-context-title", text: "티켓 설명이 없습니다. 원본 티켓의 ServiceNow 워크노트에서 ‘지금 갱신’을 눌러 주세요." });
+      }
       const statusLine = context.createDiv({ cls: "clt-todo-context-status" });
       statusLine.createSpan({ text: "ServiceNow 상태" });
       statusLine.createEl("strong", { text: ticket?.state || ticket?.status || "—" });
-      if (ticket?.description) {
+      if (longDescription) {
         const description = context.createEl("details", { cls: "clt-todo-context-details" });
+        description.open = !shortDescription;
         description.createEl("summary", { text: "Description 펼치기" });
-        description.createEl("pre", { text: ticket.description });
+        description.createEl("pre", { text: longDescription });
       }
       const translatedShort = ticket?.translations?.shortDescription?.ko || "";
       const translatedDescription = ticket?.translations?.description?.ko || "";
@@ -5452,7 +5489,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
     const container = this.containerEl;
     container.empty();
     container.addClass("clt-sn-root");
-    const ticket = this.plugin.data.tickets[this.ticketId];
+    const ticket = this.plugin.ticketWithRootDefaults?.(this.ticketId) ?? this.plugin.data.tickets[this.ticketId];
 
     const header = container.createDiv({ cls: "clt-sn-header" });
     const headingBlock = header.createDiv({ cls: "clt-sn-heading" });
@@ -5628,7 +5665,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
   }
 
   async copyVisibleEntries() {
-    const ticket = this.plugin.data.tickets[this.ticketId];
+    const ticket = this.plugin.ticketWithRootDefaults?.(this.ticketId) ?? this.plugin.data.tickets[this.ticketId];
     if (!ticket) {
       new Notice("복사할 워킹노트가 없습니다. 먼저 갱신해 주세요.");
       return;
@@ -8055,6 +8092,8 @@ class CltServiceNowWorkNotes extends Plugin {
     }));
     this.registerEvent(this.app.metadataCache.on("changed", (file) => {
       if (this.pendingNewTicketFiles.has(file.path)) this.autoCreateWorkNotesForFile(file);
+      const ticketId = this.rootTicketIdFromFile(file);
+      if (ticketId) this.ticketWithRootDefaults(ticketId, file);
       this.onTicketMetadataChanged(file);
       void this.observeTicketNote(file).catch(error => console.warn("[ServiceNow Manage] 업무 활동 기록 실패", error));
     }));
@@ -8082,6 +8121,7 @@ class CltServiceNowWorkNotes extends Plugin {
     });
 
     const initLayout = async () => {
+      for (const file of this.rootTicketFiles()) this.ticketWithRootDefaults(this.rootTicketIdFromFile(file), file);
       await this.prepareTicketActivity();
       this.recordTicketOpened(this.app.workspace.getActiveFile());
       await this.ensureWorkspaceScaffold();
@@ -8234,11 +8274,16 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   async savePluginData() {
-    await this.saveData({
+    // A background recovery write must not race settings or a live sync.
+    const pending = this.pluginDataSave || Promise.resolve();
+    const write = pending.catch(() => {}).then(() => this.saveData({
       settings: this.settings,
       tickets: this.data.tickets,
       todoMetadataVersion: this.data.todoMetadataVersion || 0
-    });
+    }));
+    this.pluginDataSave = write;
+    try { await write; }
+    finally { if (this.pluginDataSave === write) this.pluginDataSave = null; }
   }
 
   aiWikiFolder() {
@@ -9641,7 +9686,39 @@ class CltServiceNowWorkNotes extends Plugin {
 
   rootTicketFile(ticketId) {
     const normalized = normalizeTicketId(ticketId);
+    if (!normalized) return null;
+    const canonical = this.app.vault.getAbstractFileByPath(normalizePath(`${this.ticketFolder(normalized)}/${normalized}.md`));
+    if (this.rootTicketIdFromFile(canonical) === normalized) return canonical;
     return this.rootTicketFiles().find((file) => this.rootTicketIdFromFile(file) === normalized) || null;
+  }
+
+  ticketWithRootDefaults(ticketId, rootFile = null) {
+    const id = normalizeTicketId(ticketId);
+    if (!id) return undefined;
+    const ticket = this.data.tickets[id];
+    const source = rootFile || this.rootTicketFile(id);
+    if (source && this.rootTicketIdFromFile(source) === id) {
+      const properties = this.app.metadataCache.getFileCache(source)?.frontmatter;
+      const defaults = mergeTicketRootDefaults(ticket, properties);
+      if (Object.keys(defaults).length) {
+        // Recover only note properties; do not imply a server fetch or fabricate history.
+        this.data.tickets[id] = Object.assign(ticket || { ticketId: id, entries: [] }, defaults);
+        this.ticketRootDefaultsDirty = true;
+      }
+    }
+    if (this.ticketRootDefaultsDirty && !this.ticketRootDefaultsSaveQueued && !this.syncDisposed) {
+      this.ticketRootDefaultsSaveQueued = true;
+      queueMicrotask(() => {
+        this.ticketRootDefaultsSaveQueued = false;
+        if (this.syncDisposed) return;
+        this.ticketRootDefaultsDirty = false;
+        void this.savePluginData().catch(error => {
+          this.ticketRootDefaultsDirty = true;
+          console.warn("[ServiceNow Manage] 원본 티켓 기본정보 저장 실패", error);
+        });
+      });
+    }
+    return this.data.tickets[id];
   }
 
   meetingTicketIdsForFile(file) {
@@ -10851,7 +10928,7 @@ class CltServiceNowWorkNotes extends Plugin {
   renderTicketStatusControl(el, ticketId) {
     const promptState = this.getTicketAiPromptState(ticketId);
     el.addClass("clt-sn-ticket-status");
-    const ticket = this.data.tickets[ticketId];
+    const ticket = this.ticketWithRootDefaults(ticketId);
     if (ticket?.shortDescription || ticket?.description) {
       const summary = el.createDiv({ cls: "clt-ticket-summary" });
       if (ticket.shortDescription) {
@@ -11002,7 +11079,7 @@ class CltServiceNowWorkNotes extends Plugin {
 
     const fm = this.app.metadataCache.getFileCache(rootFile)?.frontmatter || {};
     const messages = [];
-    const previousTicket = this.data.tickets[normalized] || { ticketId: normalized, entries: [] };
+    const previousTicket = this.ticketWithRootDefaults(normalized, rootFile) || { ticketId: normalized, entries: [] };
     let ticket = previousTicket;
     onProgress("ServiceNow 최신 정보 조회 중…");
     try {
@@ -11993,7 +12070,7 @@ class CltServiceNowWorkNotes extends Plugin {
     const normalized = normalizeTicketId(ticketId);
     const rootFile = this.rootTicketFile(normalized);
     if (!(rootFile instanceof TFile)) return { changed: false, value: "", source: "" };
-    const remoteCandidates = extractDescriptionLinks(this.data.tickets[normalized]?.description || "");
+    const remoteCandidates = extractDescriptionLinks(this.ticketWithRootDefaults(normalized)?.description || "");
     const localLink = `[[${normalizePath(path)}]]`;
     let result = { changed: false, value: "", source: "" };
     await this.app.fileManager.processFrontMatter(rootFile, (frontmatter) => {
