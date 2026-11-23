@@ -317,6 +317,9 @@ const GOOGLE_CLOUD_SETUP_API_NAMES = Object.freeze({
   "serviceusage.googleapis.com": "Service Usage API",
   "monitoring.googleapis.com": "Cloud Monitoring API"
 });
+function isGoogleCloudReasonCode(value) {
+  return typeof value === "string" && value.length <= 63 && /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(value);
+}
 function googleCloudApiSetupGuide(service, projectNumber) {
   if (!Object.hasOwn(GOOGLE_CLOUD_SETUP_API_NAMES, service)) return null;
   const number = typeof projectNumber === "string" && /^\d{1,24}$/.test(projectNumber) ? projectNumber : "";
@@ -345,6 +348,8 @@ function sendOAuthReturn(res, service, kind, detail, status = 200, setup = null)
     '<li><strong>Obsidian에서 다시 연결</strong><p><b>Google Cloud 사용량 연결 → Google 계정 연결</b>을 다시 누른 뒤, 목록에서 실제 번역에 사용하는 프로젝트를 선택하세요. 방금 API를 켠 프로젝트와 다를 수 있습니다.</p></li>',
     '</ol><p class="setup-note">‘사용’ 버튼을 누를 수 없다면 해당 프로젝트 관리자에게 요청하세요. 건너뛰어도 기존 번역과 플러그인 자체 월 한도는 그대로 쓸 수 있습니다.</p></section>'
   ].join("") : "";
+  const guideCode = guide && isGoogleCloudReasonCode(setup?.errorCode)
+    ? '<p class="diagnostic">Google 오류 코드: <code>' + escape(setup.errorCode) + '</code></p>' : "";
   const actions = '<div class="actions">' + (guide ? '<a href="' + escape(guide.url) + '" target="_blank" rel="noopener noreferrer">Google Cloud 콘솔 열기</a>' : "") +
     '<a id="oauth-return-to-obsidian" class="' + (guide ? "secondary" : "") + '" href="obsidian://snm-auth-return">Obsidian으로 돌아가기</a></div>';
   const footer = guide ? "설정을 확인하는 동안 이 탭은 자동으로 닫히지 않습니다."
@@ -352,7 +357,7 @@ function sendOAuthReturn(res, service, kind, detail, status = 200, setup = null)
   res.end('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escape(title) + '</title><style>' +
     ':root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif;--surface:#fff;--page:#f5f3fb;--text:#222036;--muted:#595467;--accent:#5b36b5;--line:#dfd8ea}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:clamp(12px,4vw,28px);background:var(--page);color:var(--text)}main{width:min(100%,460px);background:var(--surface);border-radius:20px;padding:clamp(20px,5vw,40px);box-shadow:0 16px 55px #261b4820}main.with-guide{width:min(100%,720px)}small{font-weight:650;letter-spacing:.02em;color:var(--accent)}h1{font-size:clamp(23px,5vw,30px);line-height:1.3;margin:10px 0 12px}p{margin:0 0 20px;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px}a{display:inline-block;border-radius:9px;padding:10px 15px;background:#5b36b5;color:#fff;font-weight:650;text-decoration:none}a.secondary{color:var(--accent);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}a:focus-visible{outline:3px solid #a78bfa;outline-offset:3px}footer{margin-top:14px;font-size:.82em;color:var(--muted)}' +
     '.setup-guide{margin:22px 0;font-size:.94rem;border-top:1px solid var(--line);padding-top:16px}.setup-guide h2{font-size:1.12rem;margin:0 0 10px}.setup-guide ol{margin:0;padding-inline-start:25px}.setup-guide li{padding-inline-start:5px;margin-bottom:12px}.setup-guide li::marker{color:var(--accent);font-weight:750}.setup-guide li p{margin:3px 0;color:var(--muted)}.project{display:inline-block;border:1px solid var(--line);padding:0 8px;border-radius:6px}.console-example{margin:8px 0 4px;border-radius:9px;border:1px solid #dae2f0;overflow:hidden;color:#202124;background:#fff}.console-example figcaption{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;font-size:.8rem;padding:5px 10px;background:#eef3fb;color:#3c465a}.console-example figcaption span{border:1px solid #c9d5e8;border-radius:99px;padding:0 7px}.console-product{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:9px 10px}.console-button{background:#0757bb;color:#fff;border-radius:4px;padding:3px 11px;font-weight:650}.setup-note{border-radius:9px;background:var(--page);padding:9px 12px;margin:0;color:var(--muted)}' +
-    '.with-guide{word-break:keep-all;overflow-wrap:anywhere}@media(prefers-color-scheme:dark){:root{--surface:#282338;--page:#191622;--text:#f8f4ff;--muted:#d1cada;--accent:#c7afff;--line:#514663}}</style><main' + (guide ? ' class="with-guide"' : '') + '><small>' + escape(service) + '</small><h1>' + escape(title) + '</h1><p>' + escape(description) + '</p>' + actions + guideHtml + '<footer>' + footer + '</footer></main><script>' + closeScript + '</script></html>');
+    '.with-guide{word-break:keep-all;overflow-wrap:anywhere}.diagnostic{font-size:.86rem;color:var(--muted)}@media(prefers-color-scheme:dark){:root{--surface:#282338;--page:#191622;--text:#f8f4ff;--muted:#d1cada;--accent:#c7afff;--line:#514663}}</style><main' + (guide ? ' class="with-guide"' : '') + '><small>' + escape(service) + '</small><h1>' + escape(title) + '</h1><p>' + escape(description) + '</p>' + guideCode + actions + guideHtml + '<footer>' + footer + '</footer></main><script>' + closeScript + '</script></html>');
 }
 function readLocalOAuthCallback(req, expected, state){
   let url;try{url=new URL(req.url,expected);}catch(_){return {status:400};}
@@ -1783,20 +1788,34 @@ const TRANSLATION_MONITOR_LAG = 6*60_000;
 const TRANSLATION_MONITOR_TTL = 60_000;
 const validTranslationProject = id=>typeof id==="string" && /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(id);
 const validTranslationQuotaMetric = id=>typeof id==="string" && /^translate\.googleapis\.com\/[a-zA-Z0-9_./-]{1,160}$/.test(id);
+const GOOGLE_CLOUD_LEGACY_403_REASONS = new Set([
+  "accessNotConfigured", "accountDisabled", "authError", "billingDisabled", "dailyLimitExceeded", "dailyLimitExceededUnreg",
+  "forbidden", "insufficientPermissions", "ipRefererBlocked", "projectBlocked", "quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded"
+]);
 function translationCloudReadError(response, label, service) {
   if(response.status===401)return Error("Google 로그인이 만료되었습니다. 다시 연결해 주세요.");
   if(response.status!==403)return Error(label+"을 불러오지 못했습니다 (HTTP "+(Number(response.status)||0)+").");
   let payload;try{payload=response.json?.error;}catch(_){/* raw response is not displayed */}
-  const info=Array.isArray(payload?.details)?payload.details.find(d=>d?.["@type"]==="type.googleapis.com/google.rpc.ErrorInfo"&&d.domain==="googleapis.com"):null;
-  const reason=info?.reason;
-  if(reason==="SERVICE_DISABLED"&&info.metadata?.service===service){
+  // Only machine-readable codes from the error envelope are surfaced. Never echo the message, headers or metadata.
+  const info=Array.isArray(payload?.details)?payload.details.find(d=>d?.["@type"]==="type.googleapis.com/google.rpc.ErrorInfo"&&
+    (d.domain==="googleapis.com"||d.domain===service)&&isGoogleCloudReasonCode(d.reason)):null;
+  const reason=info?.reason||"";
+  const oldReasons=Array.isArray(payload?.errors)?payload.errors.map(entry=>entry?.reason).filter(code=>GOOGLE_CLOUD_LEGACY_403_REASONS.has(code)):[];
+  const errorCode=(reason!=="PERMISSION_DENIED"?reason:"")||oldReasons.find(code=>code!=="forbidden")||"";
+  const rpcStatus=["PERMISSION_DENIED","FAILED_PRECONDITION","RESOURCE_EXHAUSTED","UNAUTHENTICATED"].includes(payload?.status)?payload.status:"";
+  const statusCode=reason||rpcStatus||oldReasons[0]||"";
+  const diagnostic=errorCode?" · Google 오류 코드: "+errorCode
+    : statusCode?" · Google 상태 코드: "+statusCode+" (세부 코드 없음)"
+    : " · Google이 상세 오류 코드를 반환하지 않았습니다.";
+  const failure=(message,extra={})=>Object.assign(Error(message+diagnostic),{googleErrorCode:errorCode,googleStatusCode:statusCode,...extra});
+  if((reason==="SERVICE_DISABLED"||reason==="API_DISABLED")&&info?.metadata?.service===service){
     const project=String(info.metadata.consumer||"").match(/^projects\/(\d{1,24})$/)?.[1];
     const setup=googleCloudApiSetupGuide(service,project);
-    if(setup)return Object.assign(Error(setup.apiName+"가 Google 요청 프로젝트에서 꺼져 있습니다. 콘솔에서 사용 설정을 확인해 주세요."),{actionUrl:setup.url,setup});
+    if(setup)return failure(setup.apiName+"가 Google 요청 프로젝트에서 꺼져 있습니다. 콘솔에서 사용 설정을 확인해 주세요.",{actionUrl:setup.url,setup:{...setup,errorCode}});
   }
-  if(reason==="ACCESS_TOKEN_SCOPE_INSUFFICIENT")return Error(label+"에 필요한 읽기 권한이 승인되지 않았습니다. 계정을 다시 연결해 주세요.");
-  if(reason==="IAM_PERMISSION_DENIED"||reason==="ORG_RESTRICTION_VIOLATION"||reason==="SECURITY_POLICY_VIOLATED")return Error(label+" 조회가 계정 권한 또는 조직 정책으로 거부되었습니다 (403). 해당 프로젝트 관리자에게 확인해 주세요.");
-  return Error(label+" 조회를 Google이 거부했습니다 (403). "+(googleCloudApiSetupGuide(service)?.apiName||"필요한 API")+"의 사용 설정과 계정 권한을 확인해 주세요.");
+  if(reason==="ACCESS_TOKEN_SCOPE_INSUFFICIENT")return failure(label+"에 필요한 읽기 권한이 승인되지 않았습니다. 계정을 다시 연결해 주세요.");
+  if(reason==="IAM_PERMISSION_DENIED"||reason==="ORG_RESTRICTION_VIOLATION"||reason==="SECURITY_POLICY_VIOLATED")return failure(label+" 조회가 계정 권한 또는 조직 정책으로 거부되었습니다 (403). 해당 프로젝트 관리자에게 확인해 주세요.");
+  return failure(label+" 조회를 Google이 거부했습니다 (403). "+(googleCloudApiSetupGuide(service)?.apiName||"필요한 API")+"의 사용 설정과 계정 권한을 확인해 주세요.");
 }
 function validTranslationMonitorConfig(c) {
   return c && validTranslationProject(c.project) && validTranslationQuotaMetric(c.metric)

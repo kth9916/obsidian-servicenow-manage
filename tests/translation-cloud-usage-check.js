@@ -88,6 +88,7 @@ function setup(){
   await assert.rejects(b.translate(f.api,"a","auto","ko"),e=>/Cloud 사용량 조회를 Google이 거부/.test(e.message)&&!/secret/.test(e.message));
   const disabled=f.c.cloudError({status:403,json:{error:{message:"private",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",domain:"googleapis.com",reason:"SERVICE_DISABLED",metadata:{service:"cloudresourcemanager.googleapis.com",consumer:"projects/123",activationUrl:"https://bad.invalid"}}]}}},"프로젝트 목록","cloudresourcemanager.googleapis.com");
   assert.match(disabled.message,/꺼져 있습니다/);assert.equal(disabled.actionUrl,"https://console.cloud.google.com/apis/library/cloudresourcemanager.googleapis.com?project=123");assert(!disabled.message.includes("private"));
+  assert.match(disabled.message,/Google 오류 코드: SERVICE_DISABLED/);
   assert.equal(disabled.setup.projectNumber,"123");
   assert.equal(f.calls.length,2);
   await b.disconnectCloud();assert.equal((await b.summary()).baselineKnown,false);
@@ -104,6 +105,7 @@ function setup(){
   await assert.rejects(b.getMonitor().beginProjectSelection(b),/Cloud Resource Manager API.*꺼져 있습니다/);
   const guide=f.returnPages.at(-1);
   assert.match(guide,/Google Cloud 콘솔 열기/);
+  assert.match(guide,/<code>SERVICE_DISABLED<\/code>/);
   assert.match(guide,/console\.cloud\.google\.com\/apis\/library\/cloudresourcemanager\.googleapis\.com\?project=123456/);
   assert.match(guide,/프로젝트 관리자에게 요청/);
   assert.doesNotMatch(guide,/example\.invalid|raw server message|code=once|monitor-secret|setTimeout\(/);
@@ -113,6 +115,26 @@ function setup(){
   assert.match(f.returnPages.at(-1),/Google 연결 설정 파일을 만든 프로젝트/);
   assert.doesNotMatch(f.returnPages.at(-1),/project=123|<img>/);
   b.dispose();
+  f=setup();b=f.budget;await b.getMonitor().beginProjectSelection(b);
+  f.setResponse({status:403,json:{error:{
+    status:"PERMISSION_DENIED",message:"Raw private account name and access token",
+    details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",domain:"monitoring.googleapis.com",reason:"USER_PROJECT_DENIED",
+      metadata:{consumer:"projects/987654321",permission:"private-metadata",token:"private-token"}}]
+  }}});
+  await assert.rejects(b.getMonitor().connectProject(project,b),e=>{
+    assert.equal(e.googleErrorCode,"USER_PROJECT_DENIED");assert.match(e.message,/Google 오류 코드: USER_PROJECT_DENIED/);
+    assert.doesNotMatch(e.message,/Raw|private|987654321/);return true;
+  });
+  assert.equal(f.secrets.size,1);assert.equal((await b.summary()).baselineKnown,false);b.dispose();
+  const legacy=f.c.cloudError({status:403,json:{error:{status:"PERMISSION_DENIED",errors:[{reason:"forbidden"},{reason:"insufficientPermissions"}]}}},"Cloud 사용량","monitoring.googleapis.com");
+  assert.equal(legacy.googleErrorCode,"insufficientPermissions");
+  const onlyStatus=f.c.cloudError({status:403,json:{error:{status:"PERMISSION_DENIED",message:"Raw hidden message",
+    details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",domain:"googleapis.com",reason:"SENTINEL://PRIVATE-CREDENTIAL"}],errors:[{reason:"token/hidden"}]
+  }}},"Cloud 사용량","monitoring.googleapis.com");
+  assert.equal(onlyStatus.googleErrorCode,"");assert.match(onlyStatus.message,/Google 상태 코드: PERMISSION_DENIED \(세부 코드 없음\)/);
+  assert.doesNotMatch(onlyStatus.message,/SENTINEL|hidden|PRIVATE/);
+  const noDetails=f.c.cloudError({status:403,get json(){throw Error("Malformed private body")}},"Cloud 사용량","monitoring.googleapis.com");
+  assert.match(noDetails.message,/Google이 상세 오류 코드를 반환하지 않았습니다/);assert.doesNotMatch(noDetails.message,/private body/);
   f=setup();
   b=f.budget;await b.setBaseline(19,"2026-11");await b.getMonitor().beginProjectSelection(b);
   f.setQuotas([{...f.quota,displayName:"Custom model characters per day"}]);
