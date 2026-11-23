@@ -14,6 +14,7 @@ See the [2.20.0 patch notes](releases/2.20.0.md) for setup instructions and coun
 - Confirm the initial untracked usage once (enter 0 to count from installation onward). Each target-language request reserves its Unicode codepoint count, including whitespace, before dispatch. Cached translations do not count; failed or uncertain requests remain counted conservatively.
 - A request exceeding the remaining allowance is blocked before sending and shows a notification. Ticket synchronization and existing translations are preserved. The month resets at 00:00 Asia/Seoul on the first day, when the next usage check runs.
 - Usage and limits persist in private `translation-usage.json` beside the plugin, without translation text. Do not delete this file or its `.initialized` marker to reset usage. Corrupt/unwritable/missing initialized storage blocks translation rather than silently resetting the counter. Separate devices are not coordinated.
+- If an earlier build was connected to Google Cloud usage, the local counts and settings are retained. The last Cloud total is shown only as a reference for confirming the current month's starting usage, so it is not counted twice. No Google account or CSV is needed for ongoing local counting.
 
 ## 2.19.0: Jira editing, incidents and reliable refresh
 

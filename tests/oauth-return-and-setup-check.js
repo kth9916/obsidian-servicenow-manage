@@ -14,7 +14,7 @@ const fixture = (authorizationScope=scopes.full) => {
     Notice:class { constructor(message){notices.push(message)} },
     http:{createServer:cb=>server={cb,once(){},close(){this.closed=true},listen(port,address,done){assert.equal(port,42814);assert.equal(address,"127.0.0.1");done()}}},
     shell:{openExternal:async value=>{opened.push(new URL(value))}},
-    translationMonitorRequest:async options=>{
+    googleDriveVerificationRequest:async options=>{
       requests.push(options);
       if(options.url.endsWith("/token"))return {status:200,json:{access_token:"new-access",refresh_token:"new-refresh",expires_in:3600,scope:authorizationScope}};
       return new Promise(resolve=>{finishDrive=resolve});

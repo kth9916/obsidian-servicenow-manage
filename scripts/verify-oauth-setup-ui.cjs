@@ -40,7 +40,7 @@ const between=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
   assert.deepEqual(errors,[]);
 
   const ctx=vm.createContext({crypto});vm.runInContext(between("// BEGIN OAUTH RETURN UI","// END OAUTH RETURN UI"),ctx);
-  let content,headers;ctx.sendOAuthReturn({writeHead(_,h){headers=h},end(html){content=html}},"Google Cloud 사용량","error","프로젝트 목록 조회를 Google이 거부했습니다 (403).");
+  let content,headers;ctx.sendOAuthReturn({writeHead(_,h){headers=h},end(html){content=html}},"Google Drive","error","Google Drive 권한을 확인하지 못했습니다.");
   await page.route("http://127.0.0.1:42899/**",route=>route.fulfill({status:200,headers,body:content}));
   await page.goto("http://127.0.0.1:42899/oauth/callback?code=synthetic");
   await page.getByRole("heading",{name:"연결 확인 필요",exact:true}).waitFor();
@@ -52,28 +52,6 @@ const between=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
   }
   await page.setViewportSize({width:480,height:650});await page.screenshot({path:path.join(out,"browser-return.png")});
   assert.match(content, /setTimeout\(closeTab,12000\)/, "ordinary callback keeps its close timer");
-  ctx.sendOAuthReturn({writeHead(_,h){headers=h},end(html){content=html}}, "Google Cloud 사용량", "error", "Disabled API", 200, {
-    service:"cloudresourcemanager.googleapis.com", projectNumber:"123456789"
-  });
-  await page.goto("http://127.0.0.1:42899/oauth/callback?code=synthetic-guide");
-  await page.getByRole("heading",{name:"연결하려면 API를 켜 주세요"}).waitFor();
-  assert.equal(new URL(page.url()).search,"","guide also clears callback data from the address bar");
-  const consoleLink=page.getByRole("link",{name:"Google Cloud 콘솔 열기"});
-  assert.equal(await consoleLink.getAttribute("href"),"https://console.cloud.google.com/apis/library/cloudresourcemanager.googleapis.com?project=123456789");
-  assert.equal(await consoleLink.getAttribute("target"),"_blank");
-  assert.equal(await page.locator(".setup-guide li").count(),3);
-  assert.equal(await page.getByRole("figure").locator("figcaption").count(),1);
-  assert.equal(await page.getByRole("link",{name:"Obsidian으로 돌아가기"}).count(),1);
-  assert.doesNotMatch(content, /setTimeout\(/, "guide must remain open");
-  for(const width of [320,480,1024]){
-    await page.setViewportSize({width,height:650});
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"guide has no horizontal overflow at "+width);
-  }
-  await page.setViewportSize({width:820,height:780});
-  await page.screenshot({path:path.join(out,"cloud-setup-guide.png"),fullPage:true});
-  await page.emulateMedia({colorScheme:"dark"});
-  await page.setViewportSize({width:320,height:650});
-  await page.screenshot({path:path.join(out,"cloud-setup-guide-dark-mobile.png"),fullPage:true});
   assert.deepEqual(errors,[]);
-  await browser.close();console.log("Setup and OAuth browser checks passed: wizard, return pages, Cloud API recovery guide, dark mode and 320/480/1024px layouts. "+out);
+  await browser.close();console.log("Setup and OAuth browser checks passed: wizard, Jira read/edit choice, Drive return page and 320/480/1024px layouts. "+out);
 })().catch(e=>{console.error(e);process.exit(1)});

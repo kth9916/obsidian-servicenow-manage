@@ -2593,13 +2593,3 @@ button.mod-warning:hover {
 .snm-translation-budget input[type=number] { max-width:100%; width:100%; box-sizing:border-box; }
 .snm-translation-budget-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .snm-translation-budget-confirm { display:flex; align-items:center; gap:8px; margin:12px 0; }
-.snm-cloud-link { display:grid; gap:12px; margin:16px 0; padding:16px; min-width:0; border:1px solid var(--background-modifier-border); border-radius:10px; background:var(--background-secondary); }
-.snm-cloud-link h4, .snm-cloud-link p { margin:0; }
-.snm-cloud-link-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.snm-cloud-link-actions button { white-space:normal; height:auto; min-height:32px; max-width:100%; }
-.snm-cloud-link-field { display:grid; gap:6px; margin-bottom:12px; min-width:0; }
-.snm-cloud-link-field select { width:100%; max-width:100%; min-height:34px; box-sizing:border-box; }
-.snm-cloud-link-message { font-size:var(--font-ui-small); color:var(--text-muted); overflow-wrap:anywhere; }
-.snm-cloud-link-message:empty { display:none; }
-.snm-cloud-link-actions:empty { display:none; }
-.snm-cloud-link-switch { margin:12px 0; }
