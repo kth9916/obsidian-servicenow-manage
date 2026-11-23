@@ -13,9 +13,10 @@ const response=(counts,labels={})=>({status:200,json:{timeSeries:[{
   metricKind:"DELTA",valueType:"INT64",points:counts.map(n=>({value:{int64Value:String(n)}}))
 }]}});
 function setup(){
-  const files=new Map(),secrets=new Map([["drive-token","untouched"]]),tokens=[],reads=[],calls=[],events=[];
+  const files=new Map(),secrets=new Map([["drive-token","untouched"]]),tokens=[],reads=[],calls=[],events=[],returnPages=[];
   const discovered=[],projectRow={projectId:project,projectNumber:"123456",name:"Translation team",lifecycleState:"ACTIVE"};
   const quota={metric,displayName:"v2 and v3 general model characters",consumerQuotaLimits:[{unit:"1/d/{project}"}]};
+  let projectError;
   let time=now,cloudResponse=response([40,30]),grant=`${discovery} ${scope}`,quotas=[quota],server,handler,serverClosed=false;
   const api={canTranslate:true,settings:{translation_service:"google_translate"},translate:async text=>{calls.push(text);return {status_code:200,translation:text}}};
   const plugin={manifest:{dir:"test"},app:{vault:{adapter:{exists:async key=>files.has(key),read:async key=>files.get(key),write:async(key,v)=>files.set(key,v)}}},
@@ -26,6 +27,7 @@ function setup(){
     if(u.origin===oauthHost){tokens.push(new URLSearchParams(o.body));return {status:200,json:{scope:grant,access_token:"read-token",refresh_token:"monitor-secret",expires_in:3600}};}
     if(u.origin==="https://cloudresourcemanager.googleapis.com"){
       assert.equal(o.headers.Authorization,"Bearer read-token");assert.equal(o.method,undefined);discovered.push(u);
+      if(projectError)return projectError;
       return u.searchParams.has("pageToken")?{status:200,json:{projects:[projectRow]}}:{status:200,json:{projects:[{...projectRow,lifecycleState:"DELETE_REQUESTED"}],nextPageToken:"next"}};
     }
     if(u.origin==="https://serviceusage.googleapis.com"){
@@ -36,7 +38,7 @@ function setup(){
     assert.equal(u.origin,monitorHost);assert.equal(o.headers.Authorization,"Bearer read-token");reads.push(u);
     return cloudResponse;
   };
-  const res=()=>({writeHead(status){events.push(status)},end(){}});
+  const res=()=>({writeHead(status){events.push(status)},end(page){returnPages.push(page)}});
   const http={createServer:fn=>{handler=fn;return server={on(){},listen(port,host,fn){assert.equal(port,0);assert.equal(host,"127.0.0.1");fn()},address:()=>({port:42900}),close(){serverClosed=true}}}};
   const shell={openExternal:async url=>{
     const u=new URL(url),state=u.searchParams.get("state"),redirect=new URL(u.searchParams.get("redirect_uri"));
@@ -47,7 +49,7 @@ function setup(){
   const c=vm.createContext({Date,Intl,crypto,http,shell,requestUrl,URLSearchParams,URL,setTimeout,clearTimeout,Notice:class{}});
   vm.runInContext(returnUI+src+"\nthis.Budget=TranslationBudget;this.read=readTranslationMonitor;this.pick=pickTranslationCloudMetric;this.cloudError=translationCloudReadError;",c);
   const create=()=>new c.Budget(plugin,()=>new Date(time),()=>{}),budget=create();
-  return {c,budget,create,api,files,secrets,tokens,reads,calls,events,discovered,quota,advance:ms=>time+=ms,move:ms=>time=ms,setResponse:v=>cloudResponse=v,setGrant:v=>grant=v,setQuotas:v=>quotas=v,closed:()=>serverClosed};
+  return {c,budget,create,api,files,secrets,tokens,reads,calls,events,returnPages,discovered,quota,advance:ms=>time+=ms,move:ms=>time=ms,setResponse:v=>cloudResponse=v,setGrant:v=>grant=v,setQuotas:v=>quotas=v,setProjectError:v=>projectError=v,closed:()=>serverClosed};
 }
 (async()=>{
   let f=setup(),b=f.budget;
@@ -86,6 +88,7 @@ function setup(){
   await assert.rejects(b.translate(f.api,"a","auto","ko"),e=>/Cloud 사용량 조회를 Google이 거부/.test(e.message)&&!/secret/.test(e.message));
   const disabled=f.c.cloudError({status:403,json:{error:{message:"private",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",domain:"googleapis.com",reason:"SERVICE_DISABLED",metadata:{service:"cloudresourcemanager.googleapis.com",consumer:"projects/123",activationUrl:"https://bad.invalid"}}]}}},"프로젝트 목록","cloudresourcemanager.googleapis.com");
   assert.match(disabled.message,/꺼져 있습니다/);assert.equal(disabled.actionUrl,"https://console.cloud.google.com/apis/library/cloudresourcemanager.googleapis.com?project=123");assert(!disabled.message.includes("private"));
+  assert.equal(disabled.setup.projectNumber,"123");
   assert.equal(f.calls.length,2);
   await b.disconnectCloud();assert.equal((await b.summary()).baselineKnown,false);
   assert.equal(f.secrets.size,1);
@@ -93,6 +96,23 @@ function setup(){
   f=setup();b=f.budget;f.setGrant("https://www.googleapis.com/auth/drive.readonly");
   await assert.rejects(b.getMonitor().beginProjectSelection(b),/읽을 권한/);
   assert.equal(f.secrets.size,1);assert.equal(f.reads.length,0);b.dispose();
+  const disabledResponse=consumer=>({status:403,json:{error:{message:"Do not echo a raw server message",details:[{
+    "@type":"type.googleapis.com/google.rpc.ErrorInfo",domain:"googleapis.com",reason:"SERVICE_DISABLED",
+    metadata:{service:"cloudresourcemanager.googleapis.com",consumer,activationUrl:"https://example.invalid/untrusted"}
+  }]}}});
+  f=setup();b=f.budget;f.setProjectError(disabledResponse("projects/123456"));
+  await assert.rejects(b.getMonitor().beginProjectSelection(b),/Cloud Resource Manager API.*꺼져 있습니다/);
+  const guide=f.returnPages.at(-1);
+  assert.match(guide,/Google Cloud 콘솔 열기/);
+  assert.match(guide,/console\.cloud\.google\.com\/apis\/library\/cloudresourcemanager\.googleapis\.com\?project=123456/);
+  assert.match(guide,/프로젝트 관리자에게 요청/);
+  assert.doesNotMatch(guide,/example\.invalid|raw server message|code=once|monitor-secret|setTimeout\(/);
+  assert.equal(f.secrets.size,1);assert.equal(f.reads.length,0);b.dispose();
+  f=setup();b=f.budget;f.setProjectError(disabledResponse("projects/123\"><img>"));
+  await assert.rejects(b.getMonitor().beginProjectSelection(b),/꺼져 있습니다/);
+  assert.match(f.returnPages.at(-1),/Google 연결 설정 파일을 만든 프로젝트/);
+  assert.doesNotMatch(f.returnPages.at(-1),/project=123|<img>/);
+  b.dispose();
   f=setup();
   b=f.budget;await b.setBaseline(19,"2026-11");await b.getMonitor().beginProjectSelection(b);
   f.setQuotas([{...f.quota,displayName:"Custom model characters per day"}]);

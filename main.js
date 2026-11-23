@@ -312,14 +312,47 @@ const GOOGLE_ACCESS_TOKEN_KEY = `${PLUGIN_ID}-google-access-token`;
 const GOOGLE_REFRESH_TOKEN_KEY = `${PLUGIN_ID}-google-refresh-token`;
 const GOOGLE_CLIENT_SECRET_KEY = `${PLUGIN_ID}-google-client-secret`;
 // BEGIN OAUTH RETURN UI
-function sendOAuthReturn(res, service, kind, detail, status = 200) {
+const GOOGLE_CLOUD_SETUP_API_NAMES = Object.freeze({
+  "cloudresourcemanager.googleapis.com": "Cloud Resource Manager API",
+  "serviceusage.googleapis.com": "Service Usage API",
+  "monitoring.googleapis.com": "Cloud Monitoring API"
+});
+function googleCloudApiSetupGuide(service, projectNumber) {
+  if (!Object.hasOwn(GOOGLE_CLOUD_SETUP_API_NAMES, service)) return null;
+  const number = typeof projectNumber === "string" && /^\d{1,24}$/.test(projectNumber) ? projectNumber : "";
+  return {
+    service, apiName: GOOGLE_CLOUD_SETUP_API_NAMES[service], projectNumber: number,
+    url: "https://console.cloud.google.com/apis/library/" + service + (number ? "?project=" + number : "")
+  };
+}
+function sendOAuthReturn(res, service, kind, detail, status = 200, setup = null) {
   if (res.writableEnded || res.destroyed) return;
   const escape = value => String(value || "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
-  const title = kind === "success" ? "연결 확인 완료" : kind === "next" ? "Obsidian에서 계속하기" : "연결 확인 필요";
-  const closeScript = "history.replaceState(null,'',location.pathname);const closeTab=()=>{try{window.close()}catch(_){}};setTimeout(closeTab,12000);document.querySelector('a').addEventListener('click',()=>setTimeout(closeTab,1600));";
+  const guide = kind === "error" ? googleCloudApiSetupGuide(setup?.service, setup?.projectNumber) : null;
+  const title = guide ? "연결하려면 API를 켜 주세요" : kind === "success" ? "연결 확인 완료" : kind === "next" ? "Obsidian에서 계속하기" : "연결 확인 필요";
+  const description = guide ? "Google 계정 확인은 끝났지만, 사용량 연결에 필요한 API가 아직 꺼져 있습니다. 아래 순서대로 설정한 뒤 다시 연결해 주세요." : detail;
+  const closeScript = "history.replaceState(null,'',location.pathname);" + (guide ? "" :
+    "const closeTab=()=>{try{window.close()}catch(_){}};setTimeout(closeTab,12000);document.getElementById('oauth-return-to-obsidian').addEventListener('click',()=>setTimeout(closeTab,1600));");
   const scriptHash = crypto.createHash("sha256").update(closeScript).digest("base64");
   res.writeHead(status, { "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Connection":"close","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'; script-src 'sha256-"+scriptHash+"'" });
-  res.end('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><style>:root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif;--surface:#fff;--page:#f5f3fb;--text:#222036;--muted:#595467;--accent:#5b36b5}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--page);color:var(--text)}main{width:min(100%,460px);background:var(--surface);border-radius:20px;padding:clamp(24px,7vw,40px);box-shadow:0 16px 55px #261b4820}small{font-weight:650;letter-spacing:.02em;color:var(--accent)}h1{font-size:clamp(23px,6vw,30px);line-height:1.3;margin:10px 0 12px}p{margin:0 0 20px;overflow-wrap:anywhere}a{display:inline-block;border-radius:9px;padding:11px 17px;background:#5b36b5;color:#fff;font-weight:650;text-decoration:none}a:focus-visible{outline:3px solid #a78bfa;outline-offset:4px}footer{margin-top:14px;font-size:.82em;color:var(--muted)}@media(prefers-color-scheme:dark){:root{--surface:#282338;--page:#191622;--text:#f8f4ff;--muted:#d1cada;--accent:#c7afff}}</style><main><small>'+escape(service)+'</small><h1>'+escape(title)+'</h1><p>'+escape(detail)+'</p><a href="obsidian://snm-auth-return">Obsidian으로 돌아가기</a><footer>브라우저가 허용하면 이 탭은 약 12초 후 닫힙니다. 탭이 남아 있으면 직접 닫아 주세요.</footer></main><script>'+closeScript+'</script></html>');
+  const guideHtml = guide ? [
+    '<section class="setup-guide" aria-labelledby="setup-heading"><h2 id="setup-heading">처음 한 번만 설정해 주세요</h2><ol>',
+    '<li><strong>콘솔에서 프로젝트 확인</strong><p>' + (guide.projectNumber
+      ? '‘Google Cloud 콘솔 열기’를 누르면 대상 프로젝트의 API 화면이 열립니다. 상단에 선택된 프로젝트를 확인하세요. <span class="project">프로젝트 번호 <b>' + escape(guide.projectNumber) + '</b></span>'
+      : '‘Google Cloud 콘솔 열기’를 누르고, 상단에서 Google 연결 설정 파일을 만든 프로젝트를 선택하세요. 어느 프로젝트인지 모르면 파일을 제공한 관리자에게 확인하세요.') + '</p></li>',
+    '<li><strong>콘솔에서 ‘사용’ 누르기</strong><p><b>' + escape(guide.apiName) + '</b>에서 <b>사용</b>(또는 <b>사용 설정</b>)을 누르세요. <b>관리</b>가 보이면 이미 켜져 있는 상태입니다.</p>',
+    '<figure class="console-example"><figcaption>Google Cloud 콘솔 화면 예시 <span>' + (guide.projectNumber ? '프로젝트 ' + escape(guide.projectNumber) : '프로젝트 선택') + '</span></figcaption><div class="console-product"><strong>' + escape(guide.apiName) + '</strong><span class="console-button" aria-hidden="true">사용</span></div></figure></li>',
+    '<li><strong>Obsidian에서 다시 연결</strong><p><b>Google Cloud 사용량 연결 → Google 계정 연결</b>을 다시 누른 뒤, 목록에서 실제 번역에 사용하는 프로젝트를 선택하세요. 방금 API를 켠 프로젝트와 다를 수 있습니다.</p></li>',
+    '</ol><p class="setup-note">‘사용’ 버튼을 누를 수 없다면 해당 프로젝트 관리자에게 요청하세요. 건너뛰어도 기존 번역과 플러그인 자체 월 한도는 그대로 쓸 수 있습니다.</p></section>'
+  ].join("") : "";
+  const actions = '<div class="actions">' + (guide ? '<a href="' + escape(guide.url) + '" target="_blank" rel="noopener noreferrer">Google Cloud 콘솔 열기</a>' : "") +
+    '<a id="oauth-return-to-obsidian" class="' + (guide ? "secondary" : "") + '" href="obsidian://snm-auth-return">Obsidian으로 돌아가기</a></div>';
+  const footer = guide ? "설정을 확인하는 동안 이 탭은 자동으로 닫히지 않습니다."
+    : "브라우저가 허용하면 이 탭은 약 12초 후 닫힙니다. 탭이 남아 있으면 직접 닫아 주세요.";
+  res.end('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escape(title) + '</title><style>' +
+    ':root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif;--surface:#fff;--page:#f5f3fb;--text:#222036;--muted:#595467;--accent:#5b36b5;--line:#dfd8ea}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:clamp(12px,4vw,28px);background:var(--page);color:var(--text)}main{width:min(100%,460px);background:var(--surface);border-radius:20px;padding:clamp(20px,5vw,40px);box-shadow:0 16px 55px #261b4820}main.with-guide{width:min(100%,720px)}small{font-weight:650;letter-spacing:.02em;color:var(--accent)}h1{font-size:clamp(23px,5vw,30px);line-height:1.3;margin:10px 0 12px}p{margin:0 0 20px;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px}a{display:inline-block;border-radius:9px;padding:10px 15px;background:#5b36b5;color:#fff;font-weight:650;text-decoration:none}a.secondary{color:var(--accent);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}a:focus-visible{outline:3px solid #a78bfa;outline-offset:3px}footer{margin-top:14px;font-size:.82em;color:var(--muted)}' +
+    '.setup-guide{margin:22px 0;font-size:.94rem;border-top:1px solid var(--line);padding-top:16px}.setup-guide h2{font-size:1.12rem;margin:0 0 10px}.setup-guide ol{margin:0;padding-inline-start:25px}.setup-guide li{padding-inline-start:5px;margin-bottom:12px}.setup-guide li::marker{color:var(--accent);font-weight:750}.setup-guide li p{margin:3px 0;color:var(--muted)}.project{display:inline-block;border:1px solid var(--line);padding:0 8px;border-radius:6px}.console-example{margin:8px 0 4px;border-radius:9px;border:1px solid #dae2f0;overflow:hidden;color:#202124;background:#fff}.console-example figcaption{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;font-size:.8rem;padding:5px 10px;background:#eef3fb;color:#3c465a}.console-example figcaption span{border:1px solid #c9d5e8;border-radius:99px;padding:0 7px}.console-product{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:9px 10px}.console-button{background:#0757bb;color:#fff;border-radius:4px;padding:3px 11px;font-weight:650}.setup-note{border-radius:9px;background:var(--page);padding:9px 12px;margin:0;color:var(--muted)}' +
+    '.with-guide{word-break:keep-all;overflow-wrap:anywhere}@media(prefers-color-scheme:dark){:root{--surface:#282338;--page:#191622;--text:#f8f4ff;--muted:#d1cada;--accent:#c7afff;--line:#514663}}</style><main' + (guide ? ' class="with-guide"' : '') + '><small>' + escape(service) + '</small><h1>' + escape(title) + '</h1><p>' + escape(description) + '</p>' + actions + guideHtml + '<footer>' + footer + '</footer></main><script>' + closeScript + '</script></html>');
 }
 function readLocalOAuthCallback(req, expected, state){
   let url;try{url=new URL(req.url,expected);}catch(_){return {status:400};}
@@ -1755,15 +1788,15 @@ function translationCloudReadError(response, label, service) {
   if(response.status!==403)return Error(label+"을 불러오지 못했습니다 (HTTP "+(Number(response.status)||0)+").");
   let payload;try{payload=response.json?.error;}catch(_){/* raw response is not displayed */}
   const info=Array.isArray(payload?.details)?payload.details.find(d=>d?.["@type"]==="type.googleapis.com/google.rpc.ErrorInfo"&&d.domain==="googleapis.com"):null;
-  const reason=info?.reason, names={"cloudresourcemanager.googleapis.com":"Cloud Resource Manager API","serviceusage.googleapis.com":"Service Usage API","monitoring.googleapis.com":"Cloud Monitoring API"};
-  if(reason==="SERVICE_DISABLED"&&info.metadata?.service===service&&names[service]){
+  const reason=info?.reason;
+  if(reason==="SERVICE_DISABLED"&&info.metadata?.service===service){
     const project=String(info.metadata.consumer||"").match(/^projects\/(\d{1,24})$/)?.[1];
-    const actionUrl="https://console.cloud.google.com/apis/library/"+service+(project?"?project="+project:"");
-    return Object.assign(Error(names[service]+"가 Google 요청 프로젝트에서 꺼져 있습니다. 콘솔에서 사용 설정을 확인해 주세요."),{actionUrl});
+    const setup=googleCloudApiSetupGuide(service,project);
+    if(setup)return Object.assign(Error(setup.apiName+"가 Google 요청 프로젝트에서 꺼져 있습니다. 콘솔에서 사용 설정을 확인해 주세요."),{actionUrl:setup.url,setup});
   }
   if(reason==="ACCESS_TOKEN_SCOPE_INSUFFICIENT")return Error(label+"에 필요한 읽기 권한이 승인되지 않았습니다. 계정을 다시 연결해 주세요.");
   if(reason==="IAM_PERMISSION_DENIED"||reason==="ORG_RESTRICTION_VIOLATION"||reason==="SECURITY_POLICY_VIOLATED")return Error(label+" 조회가 계정 권한 또는 조직 정책으로 거부되었습니다 (403). 해당 프로젝트 관리자에게 확인해 주세요.");
-  return Error(label+" 조회를 Google이 거부했습니다 (403). "+(names[service]||"필요한 API")+"의 사용 설정과 계정 권한을 확인해 주세요.");
+  return Error(label+" 조회를 Google이 거부했습니다 (403). "+(googleCloudApiSetupGuide(service)?.apiName||"필요한 API")+"의 사용 설정과 계정 권한을 확인해 주세요.");
 }
 function validTranslationMonitorConfig(c) {
   return c && validTranslationProject(c.project) && validTranslationQuotaMetric(c.metric)
@@ -1884,7 +1917,7 @@ class TranslationMonitor {
       if(url.searchParams.has("error") || !code || url.searchParams.getAll("code").length!==1){
         sendOAuthReturn(res,"Google Cloud 사용량","error","Google 읽기 권한이 승인되지 않았습니다.",400);finish(Error("Google Cloud 권한이 승인되지 않았습니다."));return;
       }
-      finish(null,{code,verifier,redirectUri,complete:(kind,message)=>sendOAuthReturn(res,"Google Cloud 사용량",kind,message)});
+      finish(null,{code,verifier,redirectUri,complete:(kind,message,setup)=>sendOAuthReturn(res,"Google Cloud 사용량",kind,message,200,setup)});
     });
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>finish(Error("Google 연결 시간이 초과되었습니다.")),180000);
@@ -1922,7 +1955,7 @@ class TranslationMonitor {
       return projects;
     } catch(error){
       if(revision===this.selectionRevision)this.setupError=error;
-      pending?.complete?.("error",error.message);
+      pending?.complete?.("error",error.message,error.setup);
       throw error;
     } finally{this.connecting=false;}
   }
@@ -2122,6 +2155,7 @@ function renderTranslationCloudLink(parent,budget,plugin,onLinked,existing){
   };
   const setError=error=>{
     help.empty();message.setText(error?.message||"");
+    if(error?.setup)message.setText(error.message + " ‘사용’을 누른 뒤 돌아와 다시 시도하세요. 권한이 없으면 프로젝트 관리자에게 요청하세요.");
     if(error?.actionUrl)button(help,"Google Cloud 콘솔에서 확인",()=>void shell.openExternal(error.actionUrl));
   };
   async function login(){
