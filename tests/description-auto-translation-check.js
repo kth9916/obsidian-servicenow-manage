@@ -12,7 +12,7 @@ const Methods = new Function("console", "normalizeTicketId",
   range("const DESCRIPTION_TRANSLATION_LANGUAGES", "const DEFAULT_SETTINGS") +
   range("function protectUrls(", "function localIsoDateTime(") +
   "return class {" +
-  range("  queueTicketDescriptionTranslation(", "  async runCatchUpSync(") +
+  range("  async setDescriptionAutoTranslation(", "  async runCatchUpSync(") +
   range("  async syncTicketStatus(", "  async syncAllTicketStatuses(") +
   "};"
 )({ warn() {} }, value => value);
@@ -27,7 +27,7 @@ function fixture(language = "ko") {
   const calls = [], saves = [], refreshed = [];
   const p = Object.assign(new Methods(), {
     translating: new Set(), statusSyncing: new Set(),
-    settings: { defaultDescriptionLanguage: language },
+    settings: { defaultDescriptionLanguage: language, autoTranslateTicketDescription: true },
     data: { tickets: { [a]: sample(), [b]: sample() } },
     api: { canTranslate: true },
     async ensureTranslateApi() { return { api: this.api, reason: null }; },
@@ -47,6 +47,50 @@ function fixture(language = "ko") {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
+  for (const interfaceLanguage of ["ko", "en", "vi"]) {
+    const { p, calls } = fixture("ko");
+    p.settings.interfaceLanguage = interfaceLanguage;
+    delete p.settings.autoTranslateTicketDescription;
+    p.ensureTranslateApi = async () => { throw new Error("disabled mode must not validate the provider"); };
+    assert.equal(p.queueTicketDescriptionTranslation(a), undefined, "legacy language alone does not opt in");
+    assert.equal(calls.length, 0);
+    assert.equal(p.settings.defaultDescriptionLanguage, "ko");
+  }
+  {
+    const { p, calls } = fixture("vi");
+    delete p.settings.autoTranslateTicketDescription;
+    await p.setDescriptionAutoTranslation(true);
+    assert.equal(p.settings.defaultDescriptionLanguage, "vi");
+    assert.equal(calls.length, 0, "enabling does not start a bulk catch-up on its own");
+    await p.queueTicketDescriptionTranslation(a);
+    assert.deepEqual(calls.map(call => call.target), ["vi"]);
+    await p.setDescriptionAutoTranslation(false);
+    assert.equal(p.queueTicketDescriptionTranslation(b), undefined);
+    assert.equal(p.settings.defaultDescriptionLanguage, "vi");
+    assert(p.data.tickets[a].translations.description.vi, "previous translations survive switching off");
+    assert(await p.translateMissingTicketDescription(b, "vi", p.api), "manual translation remains available");
+  }
+  {
+    const { p, calls } = fixture();
+    let ready;
+    p.ensureTranslateApi = () => new Promise(resolve => { ready = resolve; });
+    const queued = p.queueTicketDescriptionTranslation(a);
+    void p.queueTicketDescriptionTranslation(b);
+    await tick();
+    await p.setDescriptionAutoTranslation(false);
+    ready({ api: p.api, reason: null });
+    await queued;
+    assert.equal(calls.length, 0, "switching off prevents queued requests even during validation");
+    assert.equal(p.descriptionTranslationQueue.size, 0);
+  }
+  {
+    const { p } = fixture("");
+    delete p.settings.autoTranslateTicketDescription;
+    p.savePluginData = async () => { throw new Error("no write"); };
+    await assert.rejects(p.setDescriptionAutoTranslation(true), /no write/);
+    assert.equal(p.settings.autoTranslateTicketDescription, undefined);
+    assert.equal(p.settings.defaultDescriptionLanguage, "");
+  }
   for (const target of ["ko", "vi", "en"]) {
     const { p, calls, saves, refreshed } = fixture(target);
     const first = p.queueTicketDescriptionTranslation(a);
@@ -151,6 +195,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   assert.match(range("  async runDailyStatusSyncIfDue(", "  async retryFailedTickets("), /this\.syncAllTickets\(/);
   assert.match(range("  async performTicketSync(", "  async updateWorkNotesFrontMatter("),
     /await this\.savePluginData\(\);\s*this\.refreshViews\(normalized\);\s*this\.queueTicketDescriptionTranslation\?\.\(normalized\)/);
+  assert.match(main, /autoTranslateTicketDescription: false/);
+  assert.match(main, /setName\("티켓 설명 자동 번역"\)/);
   assert.match(main, /setName\("티켓 설명 기본 번역 언어"\)/);
-  console.log("PASS description auto-translation: 3 languages, opt-out, URL/sync preservation, cache reuse, concurrency, quota, and failure isolation.");
+  console.log("PASS description auto-translation: explicit opt-in, legacy preferences, queue stopping, manual translation, three languages, cache and quota.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

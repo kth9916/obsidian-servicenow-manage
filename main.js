@@ -1955,6 +1955,10 @@ Google 계정 연결|Connect Google account|Kết nối tài khoản Google
 Translate 설정 열기|Open Translate settings|Mở cài đặt Translate
 Translate 설치하기|Install Translate|Cài đặt Translate
 티켓 설명 기본 번역 언어|Default translation language for ticket descriptions|Ngôn ngữ dịch mặc định cho mô tả phiếu
+티켓 설명 자동 번역|Translate ticket descriptions automatically|Tự động dịch mô tả phiếu
+기본은 꺼짐입니다. 켜면 티켓 등록·갱신 때 미번역 Description만 요청합니다. 전체·일일 갱신도 월 번역 사용량에 포함됩니다.|Off by default. Enable to translate only missing descriptions on ticket creation or refresh. Bulk and daily refreshes count toward monthly usage.|Mặc định tắt. Khi bật, chỉ dịch mô tả chưa dịch khi tạo hoặc cập nhật phiếu. Cập nhật hàng loạt và hằng ngày được tính vào mức sử dụng hằng tháng.
+화면의 기본 언어와 별개입니다. 위 자동 번역을 켠 경우에만 자동 갱신에 적용됩니다.|Separate from the interface language. Applies to automatic refreshes only when automatic translation above is enabled.|Độc lập với ngôn ngữ giao diện. Chỉ áp dụng khi đã bật tự động dịch ở trên.
+설명 자동 번역 설정을 저장하지 못했습니다.|Could not save the automatic description translation setting.|Không lưu được cài đặt tự động dịch mô tả.
 자동 번역 안 함|Do not translate automatically|Không tự động dịch
 월 번역 사용량 및 한도|Monthly translation usage and limit|Mức sử dụng và giới hạn dịch hằng tháng
 월 최대 문자 수|Monthly character limit|Giới hạn ký tự hằng tháng
@@ -2251,6 +2255,25 @@ function descriptionTranslationLanguage(value) {
   return Object.hasOwn(DESCRIPTION_TRANSLATION_LANGUAGES, value) ? value : "";
 }
 
+function automaticDescriptionTarget(settings) {
+  return settings?.autoTranslateTicketDescription === true ? descriptionTranslationLanguage(settings.defaultDescriptionLanguage) : "";
+}
+
+function renderDescriptionAutoTranslationToggle(container, plugin) {
+  new Setting(container)
+    .setName("티켓 설명 자동 번역")
+    .setDesc("기본은 꺼짐입니다. 켜면 티켓 등록·갱신 때 미번역 Description만 요청합니다. 전체·일일 갱신도 월 번역 사용량에 포함됩니다.")
+    .addToggle(toggle => toggle.setValue(plugin.settings.autoTranslateTicketDescription === true)
+      .onChange(async enabled => {
+        toggle.setDisabled(true);
+        try { await plugin.setDescriptionAutoTranslation(enabled); }
+        catch (_) {
+          toggle.setValue(plugin.settings.autoTranslateTicketDescription === true);
+          new Notice(plugin.uiCaption("설명 자동 번역 설정을 저장하지 못했습니다."));
+        } finally { toggle.setDisabled(false); }
+      }));
+}
+
 const DEFAULT_SETTINGS = {
   interfaceLanguage: "ko",
   setupWizardVersion: 0,
@@ -2281,7 +2304,8 @@ const DEFAULT_SETTINGS = {
   autoSync: false,
   syncAtTopOfHour: true,
   catchUpOnOpen: true,
-  defaultDescriptionLanguage: "",
+  autoTranslateTicketDescription: false,
+  defaultDescriptionLanguage: "ko",
   tokenExpiresAt: 0,
   connectedAt: "",
   googleAccountEmail: "",
@@ -7129,6 +7153,7 @@ class FirstRunSetupModal extends Modal {
 
   renderWelcome(contentEl) {
     renderInterfaceLanguageSetting(contentEl, this.plugin);
+    renderDescriptionAutoTranslationToggle(contentEl, this.plugin);
     contentEl.createEl("p", {
       text: "처음 사용하는 데 필요한 항목을 순서대로 확인합니다. 모든 항목은 나중에 설정 → ServiceNow Manage에서 다시 변경할 수 있습니다."
     });
@@ -7867,20 +7892,20 @@ class WorkNotesSettingTab extends PluginSettingTab {
       .setButtonText(translateApi ? "Translate 설정 열기" : "Translate 설치하기")
       .onClick(() => this.plugin.openTranslateSetup()));
 
+    renderDescriptionAutoTranslationToggle(containerEl, this.plugin);
     new Setting(containerEl)
       .setName("티켓 설명 기본 번역 언어")
-      .setDesc("선택하면 티켓 등록·갱신 후 미번역 Description만 Translate로 보냅니다. 원문은 보존하며 월 번역 한도가 적용됩니다. 워킹노트 전체는 자동 번역하지 않습니다.")
+      .setDesc("화면의 기본 언어와 별개입니다. 위 자동 번역을 켠 경우에만 자동 갱신에 적용됩니다.")
       .addDropdown(dropdown => {
-        dropdown.addOption("", "자동 번역 안 함");
         for (const [value, label] of Object.entries(DESCRIPTION_TRANSLATION_LANGUAGES)) dropdown.addOption(value, label);
-        dropdown.setValue(descriptionTranslationLanguage(this.plugin.settings.defaultDescriptionLanguage));
+        dropdown.setValue(descriptionTranslationLanguage(this.plugin.settings.defaultDescriptionLanguage) || "ko");
         dropdown.onChange(async value => {
           const previous = this.plugin.settings.defaultDescriptionLanguage;
           this.plugin.settings.defaultDescriptionLanguage = descriptionTranslationLanguage(value);
           try { await this.plugin.savePluginData(); }
           catch (_) {
             this.plugin.settings.defaultDescriptionLanguage = previous;
-            dropdown.setValue(descriptionTranslationLanguage(previous));
+            dropdown.setValue(descriptionTranslationLanguage(previous) || "ko");
             new Notice("기본 번역 언어를 저장하지 못했습니다.");
           }
         });
@@ -13410,8 +13435,23 @@ class CltServiceNowWorkNotes extends Plugin {
     return restoreUrls(output.translation, urls);
   }
 
+  async setDescriptionAutoTranslation(value) {
+    const previous = this.settings.autoTranslateTicketDescription;
+    const previousTarget = this.settings.defaultDescriptionLanguage;
+    const enabled = value === true;
+    this.settings.autoTranslateTicketDescription = enabled;
+    if (enabled && !descriptionTranslationLanguage(previousTarget)) this.settings.defaultDescriptionLanguage = "ko";
+    try { await this.savePluginData(); }
+    catch (error) {
+      this.settings.autoTranslateTicketDescription = previous;
+      this.settings.defaultDescriptionLanguage = previousTarget;
+      throw error;
+    }
+    if (!enabled && this.settings.autoTranslateTicketDescription !== true) this.descriptionTranslationQueue?.clear();
+  }
+
   queueTicketDescriptionTranslation(ticketId) {
-    const target = descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage);
+    const target = automaticDescriptionTarget(this.settings);
     const ticket = this.data.tickets[ticketId];
     if (this.syncDisposed || this.descriptionProviderRetryAt > Date.now()
         || !target || !String(ticket?.description || "").trim() || ticket.translations?.description?.[target]) return;
@@ -13429,14 +13469,15 @@ class CltServiceNowWorkNotes extends Plugin {
       while (!this.syncDisposed && queue.size) {
         const ticketId = queue.values().next().value;
         queue.delete(ticketId);
-        const target = descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage);
+        const target = automaticDescriptionTarget(this.settings);
         const ticket = this.data.tickets[ticketId];
         if (!target || !String(ticket?.description || "").trim() || ticket.translations?.description?.[target]) continue;
         try {
           translate ||= await this.ensureTranslateApi();
           if (!translate.api || translate.reason || !translate.api.canTranslate) { queue.clear(); break; }
-          if (this.syncDisposed || descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage) !== target) continue;
-          if (await this.translateMissingTicketDescription(ticketId, target, translate.api)) this.publishWorkNoteTranslation(ticketId, target);
+          const canStart = () => !this.syncDisposed && automaticDescriptionTarget(this.settings) === target;
+          if (!canStart()) continue;
+          if (await this.translateMissingTicketDescription(ticketId, target, translate.api, { canStart })) this.publishWorkNoteTranslation(ticketId, target);
         } catch (error) {
           // ServiceNow has already succeeded; retry missing translations on a later refresh.
           if (error.translationProviderBlocked) this.descriptionProviderRetryAt = Date.now() + 60_000;
@@ -13455,7 +13496,7 @@ class CltServiceNowWorkNotes extends Plugin {
     return this.descriptionTranslationWorker;
   }
 
-  async translateMissingTicketDescription(ticketId, target, api) {
+  async translateMissingTicketDescription(ticketId, target, api, { canStart = () => !this.syncDisposed } = {}) {
     const ticket = this.data.tickets[ticketId], source = ticket?.description;
     if (this.syncDisposed || !String(source || "").trim() || ticket.translations?.description?.[target]) return false;
     this.descriptionTranslationJobs ||= new Map();
@@ -13463,6 +13504,7 @@ class CltServiceNowWorkNotes extends Plugin {
     const key = `${ticketId}:${target}`, pending = jobs.get(key);
     if (pending?.source === source) return pending.job;
     const job = Promise.resolve().then(async () => {
+      if (!canStart()) return false;
       const { masked, urls } = protectUrls(source);
       const output = await this.translateWithBudget(api, masked, "auto", target);
       if (output?.status_code !== 200 || !String(output.translation || "").trim()) {
