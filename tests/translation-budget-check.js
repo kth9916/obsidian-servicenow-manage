@@ -39,7 +39,9 @@ async function ready(f, limit=10) {await f.budget.summary();await f.budget.setBa
   f.fail();await assert.rejects(f.budget.translate(f.api,'a','auto','ko'));assert.equal(f.calls(),0);
   f=fixture();await ready(f);f.files.set('plugin/translation-usage.json','broken');await assert.rejects(f.create().translate(f.api,'a','auto','ko'));assert.equal(f.calls(),0);
   f.files.delete('plugin/translation-usage.json');await assert.rejects(f.create().summary());
-  assert.equal((source.match(/await this\.translateWithBudget\(/g)||[]).length,3);
+  assert.match(source, /async translateMissingTicketDescription\([\s\S]*?await this\.translateWithBudget\(/,
+    'automatic and manual Description translation must share the budgeted route');
+  assert.equal((source.match(/await this\.translateWithBudget\(/g)||[]).length,4);
   assert.equal((source.match(/await api\.translate\(text,source,target\)/g)||[]).length,1);
   console.log('Translation budget: limits, concurrency, persistence, rollover, failures and routing passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

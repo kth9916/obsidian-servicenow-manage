@@ -1879,6 +1879,12 @@ function renderTranslationBudgetSettings(parent,plugin){
 }
 // END TRANSLATION BUDGET
 
+const DESCRIPTION_TRANSLATION_LANGUAGES = { en: "영어", ko: "한국어", vi: "베트남어" };
+
+function descriptionTranslationLanguage(value) {
+  return Object.hasOwn(DESCRIPTION_TRANSLATION_LANGUAGES, value) ? value : "";
+}
+
 const DEFAULT_SETTINGS = {
   setupWizardVersion: 0,
   popupWidthPercent: 75,
@@ -1908,6 +1914,7 @@ const DEFAULT_SETTINGS = {
   autoSync: false,
   syncAtTopOfHour: true,
   catchUpOnOpen: true,
+  defaultDescriptionLanguage: "",
   tokenExpiresAt: 0,
   connectedAt: "",
   googleAccountEmail: "",
@@ -5193,7 +5200,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
     const translate = actions.createEl("button", { cls: "clt-sn-translate-button", text: "선택 언어 번역" });
     translate.addEventListener("click", async () => {
       if (this.state.language === "original") {
-        new Notice("필터에서 한국어 또는 베트남어를 먼저 선택하세요.");
+        new Notice("필터에서 번역할 언어를 먼저 선택하세요.");
         return;
       }
       translate.disabled = true;
@@ -5287,7 +5294,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
     type.addEventListener("change", () => { this.state.type = type.value; this.renderEntries(container, allEntries); });
 
     const language = filters.createEl("select", { attr: { "aria-label": "워크노트 언어" } });
-    [["original", "원문"], ["ko", "한국어"], ["vi", "베트남어"]].forEach(([value, label]) => {
+    [["original", "원문"], ...Object.entries(DESCRIPTION_TRANSLATION_LANGUAGES)].forEach(([value, label]) => {
       const option = language.createEl("option", { value, text: label });
       option.selected = value === this.state.language;
     });
@@ -7426,11 +7433,30 @@ class WorkNotesSettingTab extends PluginSettingTab {
     const translationSetting = new Setting(containerEl)
       .setName("번역 연동")
       .setDesc(translateApi?.canTranslate
-        ? "Translate 플러그인이 연결되어 있습니다. 워킹노트 화면에서 한국어/베트남어 번역을 실행할 수 있습니다."
+        ? "Translate 플러그인이 연결되어 있습니다. 워킹노트 화면에서 영어·한국어·베트남어 번역을 실행할 수 있습니다."
         : "Community Plugins에서 Translate를 설치·설정하면 워킹노트 번역을 사용할 수 있습니다.");
     translationSetting.addButton((button) => button
       .setButtonText(translateApi ? "Translate 설정 열기" : "Translate 설치하기")
       .onClick(() => this.plugin.openTranslateSetup()));
+
+    new Setting(containerEl)
+      .setName("티켓 설명 기본 번역 언어")
+      .setDesc("선택하면 티켓 등록·갱신 후 미번역 Description만 Translate로 보냅니다. 원문은 보존하며 월 번역 한도가 적용됩니다. 워킹노트 전체는 자동 번역하지 않습니다.")
+      .addDropdown(dropdown => {
+        dropdown.addOption("", "자동 번역 안 함");
+        for (const [value, label] of Object.entries(DESCRIPTION_TRANSLATION_LANGUAGES)) dropdown.addOption(value, label);
+        dropdown.setValue(descriptionTranslationLanguage(this.plugin.settings.defaultDescriptionLanguage));
+        dropdown.onChange(async value => {
+          const previous = this.plugin.settings.defaultDescriptionLanguage;
+          this.plugin.settings.defaultDescriptionLanguage = descriptionTranslationLanguage(value);
+          try { await this.plugin.savePluginData(); }
+          catch (_) {
+            this.plugin.settings.defaultDescriptionLanguage = previous;
+            dropdown.setValue(descriptionTranslationLanguage(previous));
+            new Notice("기본 번역 언어를 저장하지 못했습니다.");
+          }
+        });
+      });
 
     renderTranslationBudgetSettings(containerEl,this.plugin);
 
@@ -10662,14 +10688,16 @@ class CltServiceNowWorkNotes extends Plugin {
         originalDescription.createEl("pre", { text: ticket.description });
       }
       const languages = new Set([
+        this.settings?.defaultDescriptionLanguage,
         ...Object.keys(ticket.translations?.shortDescription || {}),
         ...Object.keys(ticket.translations?.description || {})
       ]);
       for (const language of languages) {
+        if (!language) continue;
         const translatedShort = ticket.translations?.shortDescription?.[language] || "";
         const translatedDescription = ticket.translations?.description?.[language] || "";
         if (!translatedShort && !translatedDescription) continue;
-        const languageLabel = language === "ko" ? "한국어" : language === "vi" ? "베트남어" : language;
+        const languageLabel = language === "ko" ? "한국어" : language === "vi" ? "베트남어" : language === "en" ? "영어" : language;
         const translation = summary.createEl("details", { cls: "clt-ticket-translation-details" });
         translation.createEl("summary", { text: `${languageLabel} 번역 펼치기` });
         if (translatedShort) {
@@ -12538,7 +12566,9 @@ class CltServiceNowWorkNotes extends Plugin {
     const sysId = rawFieldValue(record.sys_id).trim();
     const state = fieldValue(record.state).trim();
     if (!state) throw new Error(`${ticketId} 상태를 확인할 수 없습니다.`);
-    return { state, sysId, table, ...extractTicketMetadata(record), ...(ticketCategory(ticketId)==="INC"?{incidentFields:incidentMetadata(record)}:{}) };
+    return { state, sysId, table, ...extractTicketMetadata(record),
+      ...(Object.hasOwn(record, "description") ? { description: fieldValue(record.description) } : {}),
+      ...(ticketCategory(ticketId)==="INC"?{incidentFields:incidentMetadata(record)}:{}) };
   }
 
   async fetchTicketStatus(ticketId) {
@@ -12605,12 +12635,18 @@ class CltServiceNowWorkNotes extends Plugin {
 
     this.statusSyncing.add(normalized);
     try {
+      const beforeLookup = this.data.tickets[normalized];
       const metadata = await this.fetchTicketMetadata(normalized);
       const metadataChanged = await this.updateTicketMetadata(normalized, metadata, file);
       const state = metadata.state;
       const result = await this.applyTicketState(normalized, state, file);
       result.metadataChanged = metadataChanged;
       const stored = this.data.tickets[normalized] || { ticketId: normalized, entries: [] };
+      // Leave the full sync's newer description in place if it completed during this lookup.
+      if (beforeLookup === this.data.tickets[normalized] && Object.hasOwn(metadata, "description") && stored.description !== metadata.description) {
+        stored.description = metadata.description;
+        if (stored.translations?.description) delete stored.translations.description;
+      }
       stored.state = state;
       stored.entries = (stored.entries || []).filter((entry) => entry.type !== "Field Change");
       stored.warnings = (stored.warnings || []).filter((warning) =>
@@ -12623,6 +12659,7 @@ class CltServiceNowWorkNotes extends Plugin {
       this.observeServerTicketActivity?.(normalized, stored);
       await this.savePluginData();
       this.refreshViews(normalized);
+      this.queueTicketDescriptionTranslation?.(normalized);
       const { previous, changed } = result;
       await this.jiraWorkspace?.queueSync(normalized);
       if (options.notify) {
@@ -12743,6 +12780,7 @@ class CltServiceNowWorkNotes extends Plugin {
       await this.updateWorkNotesFrontMatter(normalized, "Success", fresh.lastSyncedAt);
       await this.savePluginData();
       this.refreshViews(normalized);
+      this.queueTicketDescriptionTranslation?.(normalized);
       if (options.notify) {
         const warningText = fresh.warnings?.length ? `\n${fresh.warnings.join("\n")}` : "";
         new Notice(`${normalized} 워킹노트 갱신 완료 · ${fresh.entries.length}건${warningText}`, 8000);
@@ -12861,8 +12899,89 @@ class CltServiceNowWorkNotes extends Plugin {
     return restoreUrls(output.translation, urls);
   }
 
+  queueTicketDescriptionTranslation(ticketId) {
+    const target = descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage);
+    const ticket = this.data.tickets[ticketId];
+    if (this.syncDisposed || this.descriptionProviderRetryAt > Date.now()
+        || !target || !String(ticket?.description || "").trim() || ticket.translations?.description?.[target]) return;
+    this.descriptionTranslationQueue ||= new Set();
+    this.descriptionTranslationQueue.add(ticketId);
+    return this.drainTicketDescriptionTranslations();
+  }
+
+  drainTicketDescriptionTranslations() {
+    if (this.descriptionTranslationWorker) return this.descriptionTranslationWorker;
+    const queue = this.descriptionTranslationQueue;
+    if (this.syncDisposed || !queue?.size) return;
+    this.descriptionTranslationWorker = Promise.resolve().then(async () => {
+      let translate;
+      while (!this.syncDisposed && queue.size) {
+        const ticketId = queue.values().next().value;
+        queue.delete(ticketId);
+        const target = descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage);
+        const ticket = this.data.tickets[ticketId];
+        if (!target || !String(ticket?.description || "").trim() || ticket.translations?.description?.[target]) continue;
+        try {
+          translate ||= await this.ensureTranslateApi();
+          if (!translate.api || translate.reason || !translate.api.canTranslate) { queue.clear(); break; }
+          if (this.syncDisposed || descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage) !== target) continue;
+          if (await this.translateMissingTicketDescription(ticketId, target, translate.api)) this.refreshViews(ticketId);
+        } catch (error) {
+          // ServiceNow has already succeeded; retry missing translations on a later refresh.
+          if (error.translationProviderBlocked) this.descriptionProviderRetryAt = Date.now() + 60_000;
+          if (error.translationBudgetBlocked || error.translationProviderBlocked || !translate?.api?.canTranslate) { queue.clear(); break; }
+          console.warn("[ServiceNow Manage] 티켓 설명 자동 번역 실패");
+        }
+      }
+    }).catch(() => {
+      queue.clear();
+      console.warn("[ServiceNow Manage] 티켓 설명 자동 번역을 마치지 못했습니다.");
+    }).finally(() => {
+      this.descriptionTranslationWorker = null;
+      if (this.syncDisposed) queue.clear();
+      else if (queue.size) this.drainTicketDescriptionTranslations();
+    });
+    return this.descriptionTranslationWorker;
+  }
+
+  async translateMissingTicketDescription(ticketId, target, api) {
+    const ticket = this.data.tickets[ticketId], source = ticket?.description;
+    if (this.syncDisposed || !String(source || "").trim() || ticket.translations?.description?.[target]) return false;
+    this.descriptionTranslationJobs ||= new Map();
+    const jobs = this.descriptionTranslationJobs;
+    const key = `${ticketId}:${target}`, pending = jobs.get(key);
+    if (pending?.source === source) return pending.job;
+    const job = Promise.resolve().then(async () => {
+      const { masked, urls } = protectUrls(source);
+      const output = await this.translateWithBudget(api, masked, "auto", target);
+      if (output?.status_code !== 200 || !String(output.translation || "").trim()) {
+        const error = new Error(output?.message || `status ${output?.status_code || "unknown"}`);
+        error.translationProviderBlocked = [401, 403, 429].includes(Number(output?.status_code));
+        throw error;
+      }
+      const latest = this.data.tickets[ticketId];
+      if (this.syncDisposed || latest?.description !== source || latest.translations?.description?.[target]) return false;
+      latest.translations ||= {};
+      latest.translations.description ||= {};
+      const translated = restoreUrls(output.translation, urls);
+      latest.translations.description[target] = translated;
+      try { await this.savePluginData(); }
+      catch (error) {
+        const current = this.data.tickets[ticketId];
+        if (current?.description === source && current.translations?.description?.[target] === translated) {
+          delete current.translations.description[target];
+        }
+        throw error;
+      }
+      return true;
+    });
+    jobs.set(key, { source, job });
+    try { return await job; }
+    finally { if (jobs.get(key)?.job === job) jobs.delete(key); }
+  }
+
   async translateTicket(ticketId, language, options = {}) {
-    const target = language === "ko" ? "ko" : language === "vi" ? "vi" : "";
+    const target = descriptionTranslationLanguage(language);
     if (!target || this.translating.has(`${ticketId}:${target}`)) return;
     const translate = await this.ensureTranslateApi();
     const api = translate.api;
@@ -12903,13 +13022,17 @@ class CltServiceNowWorkNotes extends Plugin {
         }
         const { masked, urls } = protectUrls(content);
         try {
-          const output = await this.translateWithBudget(api, masked, "auto", target);
-          if (output?.status_code !== 200 || !output.translation) {
-            throw new Error(output?.message || `status ${output?.status_code || "unknown"}`);
+          if (field === "description") {
+            if (await this.translateMissingTicketDescription(ticketId, target, api)) completed++;
+          } else {
+            const output = await this.translateWithBudget(api, masked, "auto", target);
+            if (output?.status_code !== 200 || !output.translation) {
+              throw new Error(output?.message || `status ${output?.status_code || "unknown"}`);
+            }
+            ticket.translations[field] = ticket.translations[field] || {};
+            ticket.translations[field][target] = restoreUrls(output.translation, urls);
+            completed++;
           }
-          ticket.translations[field] = ticket.translations[field] || {};
-          ticket.translations[field][target] = restoreUrls(output.translation, urls);
-          completed++;
           consecutiveFailures = 0;
         } catch (error) {
           failures.push(`${label}: ${error.message}`);
@@ -12959,7 +13082,7 @@ class CltServiceNowWorkNotes extends Plugin {
       await this.savePluginData();
       this.refreshViews(ticketId);
       if (options.notify) {
-        const label = target === "ko" ? "한국어" : "베트남어";
+        const label = DESCRIPTION_TRANSLATION_LANGUAGES[target];
         const firstError = failures[0]?.replace(/^.*?:\s*/, "").slice(0, 180);
         const detail = firstError ? ` · ${firstError}` : "";
         new Notice(
