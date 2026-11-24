@@ -334,8 +334,19 @@ class JiraTicketWorkspace {
   }
   async archive(bundle) {
     if(bundle.site!==this.connection.prefs.site||!this.enabled())throw Error("연결이 변경되었습니다.");
-    const root=await this.rootFile(bundle.ticketId),base=normalizePath(`${this.plugin.ticketFolder(bundle.ticketId)}/${bundle.ticketId} Jira 댓글.md`);
-    const alternate=base.replace(/\.md$/," (자동).md");let path=[base,alternate].includes(bundle.notePath)?bundle.notePath:base,file=this.plugin.app.vault.getAbstractFileByPath(path);
+    const root=await this.rootFile(bundle.ticketId),folder=this.plugin.ticketFolder(bundle.ticketId);
+    const basenames=this.plugin.jiraCommentArchiveBasenames?.(bundle.ticketId)||[`${bundle.ticketId} Jira 댓글`];
+    const paths=basenames.map(name=>normalizePath(`${folder}/${name}.md`));
+    const variants=path=>[path,path.replace(/\.md$/," (자동).md")];
+    const known=paths.flatMap(variants);
+    let base=paths[0],existingManagedPath="";
+    // Reuse a managed archive from any supported language before creating a file.
+    if(paths.length>1)for(const candidate of [...new Set([...(known.includes(bundle.notePath)?[bundle.notePath]:[]),...known])]){
+      const file=this.plugin.app.vault.getAbstractFileByPath(candidate);
+      if(!file||!String(await this.plugin.app.vault.read(file)).includes("<!-- snm-jira-comments:start -->"))continue;
+      existingManagedPath=candidate;base=paths.find(path=>variants(path).includes(candidate));break;
+    }
+    const alternate=base.replace(/\.md$/," (자동).md");let path=existingManagedPath||([base,alternate].includes(bundle.notePath)?bundle.notePath:base),file=this.plugin.app.vault.getAbstractFileByPath(path);
     if(file && !String(await this.plugin.app.vault.read(file)).includes("<!-- snm-jira-comments:start -->")){path=base.replace(/\.md$/," (자동).md");file=this.plugin.app.vault.getAbstractFileByPath(path);if(file&&!String(await this.plugin.app.vault.read(file)).includes("<!-- snm-jira-comments:start -->"))throw Error("기존 Jira 댓글 노트의 수동 내용을 보호하기 위해 저장을 중단했습니다.")}
     const body=["<!-- snm-jira-comments:start -->",`# ${bundle.ticketId} Jira 댓글`, `조회 시각: ${bundle.syncedAt}${bundle.stale?" · 일부 저장본/최신 확인 필요":""}`, ...bundle.warnings.map(w=>`- ${jiraInline(w)}`), "", "## 이슈 구조",...bundle.issues.map(i=>`- [${i.key}](${i.url}) · ${jiraInline(i.type)} · 상위 ${i.parent||"원본"} · ${jiraInline(i.title)} · ${jiraInline(i.status)}`),"",...jiraTimeline(bundle,[],{includeRestricted:true}).map(c=>`## ${jiraInline(c.created||"날짜 미확인")} · ${c.issueKey} · ${jiraInline(c.author)}\n${jiraCommentRestricted(c)?"**내부/제한 댓글 — 외부 공유 전 확인**\n":""}${c.updated!==c.created?`수정: ${jiraInline(c.updated)}\n`:""}${c.parentId?`상위 댓글 ID: ${jiraInline(c.parentId)}\n`:""}${jiraMarkdown(c.text,bundle.assets)}\n\n[원본 댓글](${c.url})`),"", "## 이미지 첨부",...bundle.assets.map(a=>`### ${a.issueKey} · ${jiraInline(a.filename)}\n![[${a.localPath}]]`),"<!-- snm-jira-comments:end -->"].join("\n\n");
     if(file)await this.plugin.app.vault.process(file,text=>{if(bundle.site!==this.connection.prefs.site||!this.enabled())throw Error("연결이 변경되었습니다.");const start=text.indexOf("<!-- snm-jira-comments:start -->"),end=text.indexOf("<!-- snm-jira-comments:end -->");if(start<0||end<start)throw Error("Jira 댓글 관리 영역을 확인해 주세요.");return text.slice(0,start)+body+text.slice(end+"<!-- snm-jira-comments:end -->".length)});

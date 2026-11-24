@@ -1,7 +1,7 @@
 ﻿const {
   MarkdownRenderChild,
   MarkdownRenderer,
-  Modal,
+  Modal: ObsidianModal,
   Notice,
   Plugin,
   PluginSettingTab,
@@ -18,6 +18,21 @@ const http = require("http");
 const https = require("https");
 const zlib = require("zlib");
 const { shell } = require("electron");
+
+// Only modal instances created by this module are localized.
+class Modal extends ObsidianModal {
+  constructor(app) { super(app); this.interfaceLocaleApp = app; }
+  open() {
+    const plugins = this.interfaceLocaleApp?.plugins;
+    const plugin = plugins?.getPlugin?.("servicenow-manage") || plugins?.plugins?.["servicenow-manage"];
+    this.interfaceLocaleRelease ||= plugin?.mountInterfaceLocaleSurface?.(this.modalEl);
+    return super.open();
+  }
+  close() {
+    try { return super.close(); }
+    finally { this.interfaceLocaleRelease?.(); this.interfaceLocaleRelease = null; }
+  }
+}
 
 function isClientAuthCertificateError(error) {
   return /ERR_SSL_CLIENT_AUTH_CERT_NEEDED|SSL_CLIENT_AUTH_CERT_NEEDED/i.test(
@@ -1218,8 +1233,19 @@ class JiraTicketWorkspace {
   }
   async archive(bundle) {
     if(bundle.site!==this.connection.prefs.site||!this.enabled())throw Error("연결이 변경되었습니다.");
-    const root=await this.rootFile(bundle.ticketId),base=normalizePath(`${this.plugin.ticketFolder(bundle.ticketId)}/${bundle.ticketId} Jira 댓글.md`);
-    const alternate=base.replace(/\.md$/," (자동).md");let path=[base,alternate].includes(bundle.notePath)?bundle.notePath:base,file=this.plugin.app.vault.getAbstractFileByPath(path);
+    const root=await this.rootFile(bundle.ticketId),folder=this.plugin.ticketFolder(bundle.ticketId);
+    const basenames=this.plugin.jiraCommentArchiveBasenames?.(bundle.ticketId)||[`${bundle.ticketId} Jira 댓글`];
+    const paths=basenames.map(name=>normalizePath(`${folder}/${name}.md`));
+    const variants=path=>[path,path.replace(/\.md$/," (자동).md")];
+    const known=paths.flatMap(variants);
+    let base=paths[0],existingManagedPath="";
+    // Reuse a managed archive from any supported language before creating a file.
+    if(paths.length>1)for(const candidate of [...new Set([...(known.includes(bundle.notePath)?[bundle.notePath]:[]),...known])]){
+      const file=this.plugin.app.vault.getAbstractFileByPath(candidate);
+      if(!file||!String(await this.plugin.app.vault.read(file)).includes("<!-- snm-jira-comments:start -->"))continue;
+      existingManagedPath=candidate;base=paths.find(path=>variants(path).includes(candidate));break;
+    }
+    const alternate=base.replace(/\.md$/," (자동).md");let path=existingManagedPath||([base,alternate].includes(bundle.notePath)?bundle.notePath:base),file=this.plugin.app.vault.getAbstractFileByPath(path);
     if(file && !String(await this.plugin.app.vault.read(file)).includes("<!-- snm-jira-comments:start -->")){path=base.replace(/\.md$/," (자동).md");file=this.plugin.app.vault.getAbstractFileByPath(path);if(file&&!String(await this.plugin.app.vault.read(file)).includes("<!-- snm-jira-comments:start -->"))throw Error("기존 Jira 댓글 노트의 수동 내용을 보호하기 위해 저장을 중단했습니다.")}
     const body=["<!-- snm-jira-comments:start -->",`# ${bundle.ticketId} Jira 댓글`, `조회 시각: ${bundle.syncedAt}${bundle.stale?" · 일부 저장본/최신 확인 필요":""}`, ...bundle.warnings.map(w=>`- ${jiraInline(w)}`), "", "## 이슈 구조",...bundle.issues.map(i=>`- [${i.key}](${i.url}) · ${jiraInline(i.type)} · 상위 ${i.parent||"원본"} · ${jiraInline(i.title)} · ${jiraInline(i.status)}`),"",...jiraTimeline(bundle,[],{includeRestricted:true}).map(c=>`## ${jiraInline(c.created||"날짜 미확인")} · ${c.issueKey} · ${jiraInline(c.author)}\n${jiraCommentRestricted(c)?"**내부/제한 댓글 — 외부 공유 전 확인**\n":""}${c.updated!==c.created?`수정: ${jiraInline(c.updated)}\n`:""}${c.parentId?`상위 댓글 ID: ${jiraInline(c.parentId)}\n`:""}${jiraMarkdown(c.text,bundle.assets)}\n\n[원본 댓글](${c.url})`),"", "## 이미지 첨부",...bundle.assets.map(a=>`### ${a.issueKey} · ${jiraInline(a.filename)}\n![[${a.localPath}]]`),"<!-- snm-jira-comments:end -->"].join("\n\n");
     if(file)await this.plugin.app.vault.process(file,text=>{if(bundle.site!==this.connection.prefs.site||!this.enabled())throw Error("연결이 변경되었습니다.");const start=text.indexOf("<!-- snm-jira-comments:start -->"),end=text.indexOf("<!-- snm-jira-comments:end -->");if(start<0||end<start)throw Error("Jira 댓글 관리 영역을 확인해 주세요.");return text.slice(0,start)+body+text.slice(end+"<!-- snm-jira-comments:end -->".length)});
@@ -1879,6 +1905,346 @@ function renderTranslationBudgetSettings(parent,plugin){
 }
 // END TRANSLATION BUDGET
 
+const INTERFACE_LANGUAGES = { ko: "한국어", en: "English", vi: "Tiếng Việt" };
+const WORK_NOTE_NAMES = { ko: "워킹노트", en: "WorkingNote", vi: "Ghi chú công việc" };
+const JIRA_COMMENT_NOTE_NAMES = { ko: "Jira 댓글", en: "Jira Comments", vi: "Bình luận Jira" };
+const INTERFACE_LABELS = new Map(`
+기본 언어|Default language|Ngôn ngữ mặc định
+영어|English|Tiếng Anh
+한국어|Korean|Tiếng Hàn
+베트남어|Vietnamese|Tiếng Việt
+초기 설정|Initial setup|Thiết lập ban đầu
+시작하기|Getting started|Bắt đầu
+화면 설정|Display settings|Cài đặt hiển thị
+마무리|Finish setup|Hoàn tất thiết lập
+플러그인 메뉴와 새 파일 이름에 적용합니다. 기존 파일 이름과 Obsidian 자체 언어는 변경하지 않습니다.|Applies to plugin menus and new filenames. Existing files and the Obsidian language are not changed.|Áp dụng cho menu của plugin và tên tệp mới. Không đổi tên tệp hiện có hay ngôn ngữ của Obsidian.
+초기 설정 도우미|Setup wizard|Trình hướng dẫn thiết lập
+초기 설정 도우미 열기|Open setup wizard|Mở trình hướng dẫn thiết lập
+다시 열기|Reopen|Mở lại
+새 탭 기본 화면|Default new-tab view|Chế độ xem mặc định cho tab mới
+새 탭을 읽기 화면으로 열기|Open new tabs in reading view|Mở tab mới ở chế độ đọc
+모든 파일 형식 표시|Show all file types|Hiện mọi loại tệp
+읽기 화면|Reading view|Chế độ đọc
+편집 화면|Editing view|Chế độ chỉnh sửa
+팝업 너비 (전역)|Dialog width (global)|Chiều rộng hộp thoại (toàn bộ)
+루트 폴더|Root folder|Thư mục gốc
+활성·휴면·보관 정책 (전역)|Active, dormant and archived policy (global)|Chính sách hoạt động, tạm ngưng và lưu trữ (toàn bộ)
+활성·휴면·보관 전역 설정|Global activity settings|Cài đặt trạng thái hoạt động
+활성 업무|Active tickets|Phiếu đang hoạt động
+To-Do 상태 설정|To-do status settings|Cài đặt trạng thái việc cần làm
+업무가이드팩|Work guide pack|Gói hướng dẫn công việc
+업무가이드 기능 표시|Show work guides|Hiện hướng dẫn công việc
+업무가이드팩 파일 선택|Choose a work guide pack|Chọn gói hướng dẫn công việc
+업무가이드팩 교체|Replace work guide pack|Thay gói hướng dẫn công việc
+팩 제거|Remove pack|Xóa gói
+ServiceNow 주소|ServiceNow URL|Địa chỉ ServiceNow
+인증 방식|Authentication method|Phương thức xác thực
+ServiceNow 연결|Connect ServiceNow|Kết nối ServiceNow
+새 티켓 워킹노트 자동 생성|Create work notes for new tickets automatically|Tự tạo ghi chú công việc cho phiếu mới
+워킹노트 생성 폴더|Work-notes folder|Thư mục ghi chú công việc
+문서 자동화 사용|Enable document automation|Bật tự động hóa tài liệu
+새 티켓 문서 링크 자동 검색|Find document links for new tickets automatically|Tự tìm liên kết tài liệu cho phiếu mới
+Google OAuth 설정|Google OAuth settings|Cài đặt Google OAuth
+Google 계정|Google account|Tài khoản Google
+Google 계정 연결|Connect Google account|Kết nối tài khoản Google
+티켓 상태 하루 1회 자동 갱신|Refresh ticket status daily|Tự cập nhật trạng thái phiếu hằng ngày
+워킹노트 자동 갱신|Refresh work notes automatically|Tự cập nhật ghi chú công việc
+워킹노트 매 정각 갱신|Refresh work notes on the hour|Cập nhật ghi chú công việc đầu mỗi giờ
+실행 시 누락분 갱신|Catch up on startup|Cập nhật dữ liệu còn thiếu khi khởi động
+번역 연동|Translation integration|Tích hợp dịch thuật
+Translate 설정 열기|Open Translate settings|Mở cài đặt Translate
+Translate 설치하기|Install Translate|Cài đặt Translate
+티켓 설명 기본 번역 언어|Default translation language for ticket descriptions|Ngôn ngữ dịch mặc định cho mô tả phiếu
+자동 번역 안 함|Do not translate automatically|Không tự động dịch
+월 번역 사용량 및 한도|Monthly translation usage and limit|Mức sử dụng và giới hạn dịch hằng tháng
+월 최대 문자 수|Monthly character limit|Giới hạn ký tự hằng tháng
+사전 알림 (%)|Warning threshold (%)|Ngưỡng cảnh báo (%)
+한도 저장|Save limit|Lưu giới hạn
+사용량 새로고침|Refresh usage|Làm mới mức sử dụng
+이전 사용량 보정 (선택)|Adjust prior usage (optional)|Điều chỉnh mức sử dụng trước đó (tùy chọn)
+업무현황 필수 플러그인 · Dataview|Dashboard dependency · Dataview|Plugin cần cho bảng tổng quan · Dataview
+Dataview 설정 열기|Open Dataview settings|Mở cài đặt Dataview
+업무현황 대시보드 템플릿|Dashboard template|Mẫu bảng tổng quan
+공휴일|Public holidays|Ngày nghỉ lễ
+추가 공휴일|Additional holidays|Ngày nghỉ lễ bổ sung
+휴면 업무|Dormant tickets|Phiếu tạm ngưng
+보관 업무|Archived tickets|Phiếu đã lưu trữ
+표시 필드|Visible fields|Trường hiển thị
+필터|Filter|Bộ lọc
+전체 상태|All statuses|Tất cả trạng thái
+선택 초기화|Clear selection|Xóa lựa chọn
+전체 선택|Select all|Chọn tất cả
+선택 해제|Deselect|Bỏ chọn
+AI Wiki 사용|Enable AI Wiki|Bật AI Wiki
+AI Wiki 저장 폴더|AI Wiki folder|Thư mục AI Wiki
+AI의 Wiki 내부 기록 허용 안내|Guidance on letting AI write in the Wiki|Hướng dẫn cho phép AI ghi vào Wiki
+AI 연결 도우미|AI connection wizard|Trình hướng dẫn kết nối AI
+AI Wiki 열기 (선택 기능)|Open AI Wiki (optional)|Mở AI Wiki (tùy chọn)
+AI Wiki 시작·연결 안내|AI Wiki setup and connection guide|Hướng dẫn thiết lập và kết nối AI Wiki
+AI 시작·연결 안내|AI setup and connection guide|Hướng dẫn thiết lập và kết nối AI
+새 기록 서식|New record template|Mẫu bản ghi mới
+기록 형식 점검|Check record format|Kiểm tra định dạng bản ghi
+작업 일지에 요약 연결|Link summary to work log|Liên kết tóm tắt với nhật ký công việc
+새 CR/SR/INC 티켓 노트 만들기|Create CR/SR/INC ticket note|Tạo ghi chú phiếu CR/SR/INC
+티켓 상태 변경 (CR/SR/INC 자동 분류)|Change ticket status (CR/SR/INC)|Đổi trạng thái phiếu (CR/SR/INC)
+티켓 상태 변경|Change ticket status|Đổi trạng thái phiếu
+현재 티켓의 ServiceNow 워킹노트 열기/생성|Open or create ServiceNow work notes for the current ticket|Mở hoặc tạo ghi chú ServiceNow cho phiếu hiện tại
+현재 워킹노트 ServiceNow에서 갱신|Refresh current work notes from ServiceNow|Cập nhật ghi chú hiện tại từ ServiceNow
+ServiceNow 워킹노트 열기/생성|Open or create ServiceNow work notes|Mở hoặc tạo ghi chú công việc ServiceNow
+업무현황 대시보드를 최신 버전(v2.6.8)으로 갱신|Update dashboard template|Cập nhật mẫu bảng tổng quan
+업무 목록|Ticket list|Danh sách phiếu
+전체 업무 현황|All tickets|Tất cả phiếu
+업무현황|Dashboard|Bảng tổng quan
+전체 검색...|Search all…|Tìm kiếm tất cả…
+상태 전체 갱신|Refresh all ticket statuses|Cập nhật trạng thái tất cả phiếu
+To-Do 보드|To-do board|Bảng việc cần làm
+회의록|Meeting notes|Biên bản họp
+회의록 가져오기|Import meeting notes|Nhập biên bản họp
+회의록 목록 보기 및 등록|View and add meeting notes|Xem và thêm biên bản họp
+파일로 추가|Add from a file|Thêm từ tệp
+Drive에서 가져오기|Import from Drive|Nhập từ Drive
+티켓 연결|Link tickets|Liên kết phiếu
+티켓 없음|No ticket|Không có phiếu
+라벨 필터|Filter by label|Lọc theo nhãn
+Jira 용 Export|Export for Jira|Xuất cho Jira
+Jira 주간 보고 Export|Export weekly Jira report|Xuất báo cáo Jira hằng tuần
+Jira 표 복사|Copy Jira table|Sao chép bảng Jira
+티켓별로 구분|Group by ticket|Nhóm theo phiếu
+보드|Board|Bảng
+달력|Calendar|Lịch
+정렬|Sort|Sắp xếp
+업무 기록·댓글|Work history and comments|Nhật ký và bình luận
+워크노트·Jira 댓글 보기|View work notes and Jira comments|Xem ghi chú và bình luận Jira
+ServiceNow 워크노트|ServiceNow work notes|Ghi chú công việc ServiceNow
+ServiceNow 워킹노트|ServiceNow work notes|Ghi chú công việc ServiceNow
+워킹노트|Work notes|Ghi chú công việc
+Description|Description|Mô tả
+Short description|Short description|Mô tả ngắn
+Short Description|Short Description|Mô tả ngắn
+Work Note|Work Note|Ghi chú công việc
+Attachment|Attachment|Tệp đính kèm
+워킹노트 검색|Search work notes|Tìm ghi chú công việc
+워킹노트 언어|Work-notes language|Ngôn ngữ ghi chú công việc
+워크노트 언어|Work-notes language|Ngôn ngữ ghi chú công việc
+워크노트 검색|Search work notes|Tìm ghi chú công việc
+워킹노트 단어 또는 작성자 검색|Search work notes or authors|Tìm theo ghi chú hoặc tác giả
+Jira 댓글|Jira comments|Bình luận Jira
+Jira 댓글·업무 보기|View Jira comments and issues|Xem bình luận và công việc Jira
+Jira 댓글·작성|Jira comments and replies|Bình luận và phản hồi Jira
+새 댓글 작성|Write a new comment|Viết bình luận mới
+댓글 작성|Write a comment|Viết bình luận
+댓글 달기|Add a comment|Thêm bình luận
+대댓글 달기|Reply|Trả lời
+원본 댓글|Original comment|Bình luận gốc
+표시할 업무|Issues to show|Công việc hiển thị
+일정 생성|Create schedule|Tạo lịch
+상태·마감일 바꾸기|Change status and due date|Đổi trạng thái và hạn chót
+연결 관리|Manage connection|Quản lý kết nối
+연결 테스트|Test connection|Kiểm tra kết nối
+연결 해제|Disconnect|Ngắt kết nối
+연결됨|Connected|Đã kết nối
+다시 연결|Reconnect|Kết nối lại
+다시 불러오기|Reload|Tải lại
+최신 자료 가져오기|Fetch latest data|Lấy dữ liệu mới nhất
+상태·기본정보 갱신|Refresh status and details|Cập nhật trạng thái và thông tin
+원본 티켓 열기|Open original ticket|Mở phiếu gốc
+ServiceNow 열기|Open ServiceNow|Mở ServiceNow
+Jira 원본 열기|Open in Jira|Mở trong Jira
+댓글 노트 열기|Open comments note|Mở ghi chú bình luận
+작업 일지|Work log|Nhật ký công việc
+새 작업 추가|Add work-log entry|Thêm mục nhật ký
+최근 작업|Recent entries|Mục gần đây
+전체 작업|All entries|Tất cả mục
+할 일 추가|Add to-do|Thêm việc cần làm
+To-Do 추가|Add to-do|Thêm việc cần làm
+새 To-Do|New to-do|Việc cần làm mới
+상태 설정|Status settings|Cài đặt trạng thái
+상태|Status|Trạng thái
+진행 전|Not started|Chưa bắt đầu
+진행 중|In progress|Đang thực hiện
+완료|Done|Hoàn tất
+대기|Waiting|Đang chờ
+제목|Title|Tiêu đề
+상세 내용|Details|Chi tiết
+처리 내용|Outcome|Kết quả xử lý
+완료 예정일|Due date|Hạn hoàn thành
+등록일|Created|Ngày tạo
+완료일|Completed|Ngày hoàn thành
+배포일|Deployment date|Ngày triển khai
+마지막확인|Last checked|Kiểm tra gần nhất
+내용 복사|Copy content|Sao chép nội dung
+보이는 내용 복사|Copy visible content|Sao chép nội dung hiển thị
+지금 갱신|Refresh now|Cập nhật ngay
+갱신 중…|Refreshing…|Đang cập nhật…
+선택 언어 번역|Translate to selected language|Dịch sang ngôn ngữ đã chọn
+번역 중…|Translating…|Đang dịch…
+영어로 번역|Translate to English|Dịch sang tiếng Anh
+번역 다시 시도|Retry translation|Thử dịch lại
+번역 전 내용 복원|Restore text before translation|Khôi phục nội dung trước khi dịch
+표시 언어|Display language|Ngôn ngữ hiển thị
+원문|Original|Bản gốc
+원문 보기|Show original|Xem bản gốc
+원문 닫기|Hide original|Ẩn bản gốc
+내용 펼치기|Show details|Mở chi tiết
+내용 접기|Hide details|Thu gọn chi tiết
+최신순|Newest first|Mới nhất trước
+오래된순|Oldest first|Cũ nhất trước
+최신 순|Newest first|Mới nhất trước
+오래된 순|Oldest first|Cũ nhất trước
+대화 시간순|Conversation order|Thứ tự hội thoại
+최근 답글·댓글 순|Recent replies and comments|Phản hồi và bình luận gần đây
+전체 유형|All types|Tất cả loại
+전체|All|Tất cả
+시작일|Start date|Ngày bắt đầu
+종료일|End date|Ngày kết thúc
+기간 필터 (선택)|Date filter (optional)|Bộ lọc ngày (tùy chọn)
+기간 지우기|Clear period|Xóa khoảng ngày
+날짜 지우기|Clear dates|Xóa ngày
+현재 시간|Now|Thời điểm hiện tại
+연결 설정|Connection settings|Cài đặt kết nối
+Atlassian 연결 사용|Enable Atlassian connection|Bật kết nối Atlassian
+Jira 직접 편집 허용|Allow direct Jira editing|Cho phép chỉnh sửa trực tiếp trên Jira
+Jira 일정 시작일 필드|Jira schedule start-date field|Trường ngày bắt đầu lịch Jira
+갱신 시 Jira 원본 링크·댓글 가져오기|Fetch Jira links and comments on refresh|Lấy liên kết và bình luận Jira khi cập nhật
+설정|Settings|Cài đặt
+열기|Open|Mở
+닫기|Close|Đóng
+취소|Cancel|Hủy
+확인|Confirm|Xác nhận
+저장|Save|Lưu
+적용|Apply|Áp dụng
+삭제|Delete|Xóa
+수정|Edit|Chỉnh sửa
+추가|Add|Thêm
+이전|Back|Quay lại
+다음|Next|Tiếp theo
+완료하기|Finish|Hoàn tất
+나중에 설정|Set up later|Thiết lập sau
+새로고침|Refresh|Làm mới
+검색|Search|Tìm kiếm
+개인 메모|Personal notes|Ghi chú cá nhân
+이 영역은 자유롭게 작성할 수 있습니다. 플러그인이 덮어쓰지 않습니다.|You can write freely here. The plugin will not overwrite this section.|Bạn có thể ghi chú tự do ở đây. Plugin sẽ không ghi đè phần này.
+조건에 맞는 워킹노트가 없습니다.|No work notes match the filters.|Không có ghi chú công việc phù hợp.
+아직 번역되지 않은 항목입니다.|Not translated yet.|Chưa được dịch.
+티켓 설명 기본 번역 언어를 저장하지 못했습니다.|Could not save the default description translation language.|Không lưu được ngôn ngữ dịch mô tả mặc định.
+기본 언어를 저장하지 못했습니다.|Could not save the default language.|Không lưu được ngôn ngữ mặc định.
+`.trim().split("\n").map(line => { const [ko, en, vi] = line.split("|"); return [ko, { en, vi }]; }));
+
+function interfaceLanguage(value) {
+  return Object.hasOwn(INTERFACE_LANGUAGES, value) ? value : "ko";
+}
+
+function interfaceCaption(locale, value) {
+  if (interfaceLanguage(locale) === "ko" || typeof value !== "string") return value;
+  const match = value.match(/^(\s*)(.*?)(\s*)$/);
+  if (!match) return value;
+  let [, leading, label, trailing] = match;
+  const prefix = label.match(/^(?:(?:[＋+↻▶▼]|\p{Extended_Pictographic})\uFE0F?\s+|(?:CR|SR|INC)\d+\s+)/u)?.[0] || "";
+  if (prefix) label = label.slice(prefix.length);
+  const translation = label.match(/^(영어|한국어|베트남어) 번역 펼치기$/);
+  if (translation) {
+    const target = INTERFACE_LABELS.get(translation[1])[locale];
+    return leading + prefix + (locale === "en" ? `Show ${target} translation` : `Xem bản dịch ${target}`) + trailing;
+  }
+  const words = INTERFACE_LABELS.get(label)?.[locale];
+  return words ? leading + prefix + words + trailing : value;
+}
+
+function localizedWorkNoteBasename(ticketId, locale) {
+  return `${ticketId} ${WORK_NOTE_NAMES[interfaceLanguage(locale)]}`;
+}
+
+const INTERFACE_UI_ELEMENTS = [
+  "button", "option", "summary", "label", "h1", "h2", "h3", "h4", "p",
+  ".modal-title", ".setting-item-name", ".setting-item-description", ".opus-title",
+  ".opus-field-label", ".snm-jira-tab-title", "th", ".clt-sn-summary-label",
+  ".clt-meeting-label", ".clt-ticket-mini-column-heading", ".clt-sn-badge"
+].join(",");
+const INTERFACE_UI_ATTRIBUTES = ["aria-label", "placeholder", "title"];
+const INTERFACE_UI_SELECTOR = INTERFACE_UI_ELEMENTS + INTERFACE_UI_ATTRIBUTES.map(name => `,[${name}]`).join("");
+
+function createInterfaceLocaleSurface(root) {
+  const originals = new WeakMap(), attributes = new WeakMap();
+  let locale = "ko", observer = null;
+  const setLabel = el => {
+    const protectedBody = el.closest?.("pre,code,[contenteditable=true],[data-no-interface-locale],.markdown-embed");
+    if (protectedBody && root.contains(protectedBody)) return;
+    const update = (store, key, value, write) => {
+      const prior = store.get(key);
+      const original = prior?.rendered === value ? prior.original : value;
+      const rendered = interfaceCaption(locale, original);
+      if (prior || rendered !== original) store.set(key, { original, rendered });
+      if (rendered !== value) write(rendered);
+    };
+    if (!el.matches("input,textarea") && el.matches(INTERFACE_UI_ELEMENTS)) for (const node of el.childNodes) {
+      if (node.nodeType === 3) update(originals, node, node.nodeValue, value => {
+        // A native option without a value attribute uses its label as its value.
+        // Keep that programmatic key stable when only the label changes.
+        if (el.matches("option") && !el.hasAttribute("value")) el.setAttribute("value", el.value);
+        node.nodeValue = value;
+      });
+    }
+    let state = attributes.get(el);
+    for (const name of INTERFACE_UI_ATTRIBUTES) if (el.hasAttribute(name)) {
+      if (!state) { state = new Map(); attributes.set(el, state); }
+      update(state, name, el.getAttribute(name), value => el.setAttribute(name, value));
+    }
+  };
+  const apply = node => {
+    if (node?.nodeType !== 1 || (node !== root && !root.contains(node))) return;
+    if (node.matches(INTERFACE_UI_SELECTOR)) setLabel(node);
+    node.querySelectorAll(INTERFACE_UI_SELECTOR).forEach(setLabel);
+  };
+  return {
+    setLanguage(next) {
+      next = interfaceLanguage(next);
+      if (locale === next) return;
+      locale = next;
+      apply(root);
+      if (locale === "ko") { observer?.disconnect(); observer = null; return; }
+      if (observer) return;
+      const Observer = root.ownerDocument?.defaultView?.MutationObserver;
+      if (!Observer) return;
+      observer = new Observer(mutations => {
+        const targets = new Set(), descendants = new Set();
+        for (const mutation of mutations) {
+          const target = mutation.type === "characterData" ? mutation.target.parentElement : mutation.target;
+          if (target) targets.add(target);
+          for (const node of mutation.addedNodes || []) if (node.nodeType === 1) descendants.add(node);
+        }
+        for (const target of targets) if (root.contains(target) && target.matches(INTERFACE_UI_SELECTOR)) setLabel(target);
+        for (const added of descendants) apply(added);
+      });
+      observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: INTERFACE_UI_ATTRIBUTES });
+    },
+    dispose() { observer?.disconnect(); observer = null; }
+  };
+}
+
+class InterfaceLocaleRenderChild extends MarkdownRenderChild {
+  constructor(el, plugin) { super(el); this.plugin = plugin; }
+  onload() { this.release = this.plugin.mountInterfaceLocaleSurface(this.containerEl); }
+  onunload() { this.release?.(); }
+}
+
+function renderInterfaceLanguageSetting(container, plugin) {
+  new Setting(container)
+    .setName("기본 언어")
+    .setDesc("플러그인 메뉴와 새 파일 이름에 적용합니다. 기존 파일 이름과 Obsidian 자체 언어는 변경하지 않습니다.")
+    .addDropdown(dropdown => {
+      for (const [value, name] of Object.entries(INTERFACE_LANGUAGES)) dropdown.addOption(value, name);
+      dropdown.setValue(interfaceLanguage(plugin.settings.interfaceLanguage));
+      dropdown.onChange(async value => {
+        dropdown.setDisabled(true);
+        try { await plugin.setInterfaceLanguage(value); }
+        catch (_) {
+          dropdown.setValue(interfaceLanguage(plugin.settings.interfaceLanguage));
+          new Notice(plugin.uiCaption("기본 언어를 저장하지 못했습니다."));
+        } finally { dropdown.setDisabled(false); }
+      });
+    });
+}
+
 const DESCRIPTION_TRANSLATION_LANGUAGES = { en: "영어", ko: "한국어", vi: "베트남어" };
 
 function descriptionTranslationLanguage(value) {
@@ -1886,6 +2252,7 @@ function descriptionTranslationLanguage(value) {
 }
 
 const DEFAULT_SETTINGS = {
+  interfaceLanguage: "ko",
   setupWizardVersion: 0,
   popupWidthPercent: 75,
   todoSort: "smart",
@@ -2446,7 +2813,8 @@ function extractDescriptionLinks(description) {
   return candidates;
 }
 
-function defaultWorkNotesTemplate() {
+function defaultWorkNotesTemplate(locale = "ko") {
+  const title = interfaceCaption(locale, "워킹노트");
   return `---\n` +
     `id: "{{ticketId}}-WORKNOTES"\n` +
     `category: Work Notes\n` +
@@ -2455,12 +2823,12 @@ function defaultWorkNotesTemplate() {
     `last_synced:\n` +
     `sync_status: Not connected\n` +
     `---\n` +
-    `# {{ticketId}} 워킹노트\n\n` +
+    `# {{ticketId}} ${title}\n\n` +
     `\`\`\`servicenow-manage\n` +
     `ticket: {{ticketId}}\n` +
     `\`\`\`\n\n` +
-    `## 개인 메모\n\n` +
-    `이 영역은 자유롭게 작성할 수 있습니다. 플러그인이 덮어쓰지 않습니다.\n`;
+    `## ${interfaceCaption(locale, "개인 메모")}\n\n` +
+    `${interfaceCaption(locale, "이 영역은 자유롭게 작성할 수 있습니다. 플러그인이 덮어쓰지 않습니다.")}\n`;
 }
 
 function defaultAiPromptTemplate() {
@@ -6760,6 +7128,7 @@ class FirstRunSetupModal extends Modal {
   }
 
   renderWelcome(contentEl) {
+    renderInterfaceLanguageSetting(contentEl, this.plugin);
     contentEl.createEl("p", {
       text: "처음 사용하는 데 필요한 항목을 순서대로 확인합니다. 모든 항목은 나중에 설정 → ServiceNow Manage에서 다시 변경할 수 있습니다."
     });
@@ -7148,6 +7517,8 @@ class WorkNotesSettingTab extends PluginSettingTab {
     const restoreScroll = capturePluginSettingsScroll(containerEl);
     containerEl.empty();
     containerEl.addClass("snm-plugin-settings");
+    this.interfaceLocaleRelease ||= this.plugin.mountInterfaceLocaleSurface?.(containerEl);
+    renderInterfaceLanguageSetting(containerEl, this.plugin);
 
     new Setting(containerEl)
       .setName("초기 설정 도우미")
@@ -7801,6 +8172,10 @@ class CltServiceNowWorkNotes extends Plugin {
       this.renderRelatedNoteActions(el, ticketId, index.path);
     });
     this.registerMarkdownPostProcessor(async (el, ctx) => {
+      if (ctx.sourcePath === this.dashboardPath() && (el.matches(".block-language-dataviewjs, .opus-dashboard")
+          || el.querySelector(".block-language-dataviewjs, .opus-dashboard"))) {
+        ctx.addChild(new InterfaceLocaleRenderChild(el, this));
+      }
       const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
       const frontmatter = file instanceof TFile ? this.app.metadataCache.getFileCache(file)?.frontmatter || {} : {};
       this.decorateMeetingTicketLinks(el, file, ctx);
@@ -7946,6 +8321,8 @@ class CltServiceNowWorkNotes extends Plugin {
 
   onunload() {
     this.syncDisposed = true;
+    for (const { surface } of this.interfaceLocaleSurfaces?.values() || []) surface.dispose();
+    this.interfaceLocaleSurfaces?.clear();
     this.atlassianSettingsUnsubscribe?.();
     this.ticketAiPromptStates?.clear();
     this.jiraWorkspace?.dispose();
@@ -8597,13 +8974,73 @@ class CltServiceNowWorkNotes extends Plugin {
     }
   }
 
+  uiCaption(value) {
+    return interfaceCaption(this.settings?.interfaceLanguage, value);
+  }
+
+  jiraCommentArchiveBasenames(ticketId) {
+    const primary = interfaceLanguage(this.settings.interfaceLanguage);
+    return [primary, ...Object.keys(JIRA_COMMENT_NOTE_NAMES).filter(locale => locale !== primary)]
+      .map(locale => `${ticketId} ${JIRA_COMMENT_NOTE_NAMES[locale]}`);
+  }
+
+  addCommand(command) {
+    const registered = super.addCommand({ ...command, name: this.uiCaption(command.name) });
+    if (registered) (this.interfaceLocaleCommands ||= new Map()).set(registered, command.name);
+    return registered;
+  }
+
+  addRibbonIcon(icon, title, callback) {
+    const element = super.addRibbonIcon(icon, this.uiCaption(title), callback);
+    if (element) (this.interfaceLocaleRibbons ||= new Map()).set(element, title);
+    return element;
+  }
+
+  mountInterfaceLocaleSurface(root) {
+    if (!root) return;
+    const surfaces = this.interfaceLocaleSurfaces ||= new Map();
+    let entry = surfaces.get(root);
+    if (!entry) {
+      entry = { surface: createInterfaceLocaleSurface(root), references: 0 };
+      surfaces.set(root, entry);
+    }
+    entry.references++;
+    entry.surface.setLanguage(this.settings?.interfaceLanguage);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--entry.references) return;
+      entry.surface.dispose();
+      surfaces.delete(root);
+    };
+  }
+
+  async setInterfaceLanguage(value) {
+    const next = interfaceLanguage(value);
+    const previous = this.settings.interfaceLanguage;
+    if (next === interfaceLanguage(previous)) return;
+    this.settings.interfaceLanguage = next;
+    try { await this.savePluginData(); }
+    catch (error) { this.settings.interfaceLanguage = previous; throw error; }
+    for (const { surface } of this.interfaceLocaleSurfaces?.values() || []) surface.setLanguage(next);
+    for (const [command, label] of this.interfaceLocaleCommands || []) command.name = this.uiCaption(label);
+    for (const [element, label] of this.interfaceLocaleRibbons || []) {
+      element.setAttribute("aria-label", this.uiCaption(label));
+      if (element.hasAttribute("title")) element.setAttribute("title", this.uiCaption(label));
+    }
+  }
+
   registerView(ticketId, view) {
     if (!this.views.has(ticketId)) this.views.set(ticketId, new Set());
     this.views.get(ticketId).add(view);
+    view.interfaceLocaleRelease ||= this.mountInterfaceLocaleSurface?.(view.containerEl);
   }
 
   unregisterView(ticketId, view) {
     this.views.get(ticketId)?.delete(view);
+    view.interfaceLocaleRelease?.();
+    view.interfaceLocaleRelease = null;
   }
 
   refreshViews(ticketId) {
@@ -9373,9 +9810,17 @@ class CltServiceNowWorkNotes extends Plugin {
 
   async resolveExistingWorkNotes(parentFile, frontmatter) {
     const linkPath = parseWikiLink(frontmatter?.["워킹노트"]);
-    if (!linkPath) return null;
-    const resolved = this.app.metadataCache.getFirstLinkpathDest(linkPath, parentFile.path);
-    return resolved instanceof TFile ? resolved : null;
+    const resolved = linkPath ? this.app.metadataCache.getFirstLinkpathDest(linkPath, parentFile.path) : null;
+    if (resolved instanceof TFile) return resolved;
+    const ticketId = normalizeTicketId(frontmatter?.ticket || frontmatter?.id || parentFile.basename);
+    if (!ticketId) return null;
+    const folders = new Set([parentFile.parent?.path || "", this.settings.workNotesFolder || parentFile.parent?.path || ""]);
+    for (const folder of folders) for (const locale of Object.keys(INTERFACE_LANGUAGES)) {
+      const path = normalizePath(`${folder ? `${folder}/` : ""}${localizedWorkNoteBasename(ticketId, locale)}.md`);
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (file instanceof TFile) return file;
+    }
+    return null;
   }
 
   rootTicketIdFromFile(file) {
@@ -9908,6 +10353,7 @@ class CltServiceNowWorkNotes extends Plugin {
       else this.openTicketTodoEntry(file, ticketId);
     });
     const controls = [button, configure].filter(Boolean);
+    const localeReleases = controls.map(control => this.mountInterfaceLocaleSurface?.(control));
     let mountedHeading = null;
     const restore = () => {
       if (mountedHeading) {
@@ -9943,6 +10389,7 @@ class CltServiceNowWorkNotes extends Plugin {
     schedulePlace();
     return { button, configure, unmount() {
       observer?.disconnect();
+      localeReleases.forEach(release => release?.());
       if (frame !== null) window.cancelAnimationFrame(frame);
       restore();
       controls.forEach(control => control.remove());
@@ -11113,6 +11560,13 @@ class CltServiceNowWorkNotes extends Plugin {
     return fresh;
   }
 
+  async readNewWorkNotesTemplate() {
+    const builtIn = defaultWorkNotesTemplate();
+    const template = await this.readTemplate(this.workNotesTemplatePath(), builtIn);
+    return template.replace(/\r\n/g, "\n").trimEnd() === builtIn.trimEnd()
+      ? defaultWorkNotesTemplate(this.settings.interfaceLanguage) : template;
+  }
+
   async openOrCreateWorkNotes(parentFile, options = {}) {
     const ticketId = normalizeTicketId(options.ticketId || this.ticketIdFromFile(parentFile));
     if (!ticketId) {
@@ -11126,12 +11580,12 @@ class CltServiceNowWorkNotes extends Plugin {
         ? normalizePath(this.settings.workNotesFolder)
         : parentFile.parent?.path || "";
       await this.ensureFolder(folder);
-      const targetPath = normalizePath(`${folder ? `${folder}/` : ""}${ticketId} 워킹노트.md`);
+      const targetPath = normalizePath(`${folder ? `${folder}/` : ""}${localizedWorkNoteBasename(ticketId, this.settings.interfaceLanguage)}.md`);
       const existing = this.app.vault.getAbstractFileByPath(targetPath);
       if (existing instanceof TFile) {
         target = existing;
       } else {
-        const template = await this.readTemplate(this.workNotesTemplatePath(), defaultWorkNotesTemplate());
+        const template = await this.readNewWorkNotesTemplate();
         target = await this.app.vault.create(targetPath, fillTemplate(template, {
           ticketId,
           parentName: parentFile.basename
@@ -11140,7 +11594,7 @@ class CltServiceNowWorkNotes extends Plugin {
     }
 
     if (target.stat.size === 0) {
-      const template = await this.readTemplate(this.workNotesTemplatePath(), defaultWorkNotesTemplate());
+      const template = await this.readNewWorkNotesTemplate();
       await this.app.vault.process(target, () => fillTemplate(template, {
         ticketId,
         parentName: parentFile.basename
