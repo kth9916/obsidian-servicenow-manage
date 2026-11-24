@@ -10,8 +10,8 @@ assert.match(source, /scheduleViewRefresh\(this\.ticketId, "root"\)/,
   "Opening the root ticket view should schedule a status/basic-info refresh.");
 assert.match(source, /if \(kind === "work-notes"\) void this\.syncTicket\(normalized\);\s+else void this\.syncTicketStatus\(normalized\);/,
   "View refresh must keep document downloads manual and use the correct refresh scope.");
-assert.match(source, /if \(selectedLanguage !== "original"\) \{\s+void this\.plugin\.translateTicket\(this\.ticketId, selectedLanguage, \{ notify: true \}\);/,
-  "Selecting a translated language should start translation automatically.");
+assert.match(source, /if \(selectedLanguage !== "original"\) \{\s+void this\.plugin\.translateTicket\(this\.ticketId, selectedLanguage, \{ notify: true, \.\.\.priorities \}\);/,
+  "Selecting a translated language should start translation with visible-card priorities.");
 assert(source.includes('const result = await this.syncAllTickets({ activeOnly: true });'),
   "Daily automation must refresh active tickets only, including Work Notes.");
 assert(source.includes('for (const file of this.activeRootTicketFiles()) await this.syncTicket(this.rootTicketIdFromFile(file));'),

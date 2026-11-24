@@ -36,7 +36,8 @@ function fixture(language = "ko") {
       return { status_code: 200, translation: "Translated __SNM_URL_0__" };
     },
     async savePluginData() { saves.push(JSON.parse(JSON.stringify(this.data))); },
-    refreshViews(id) { refreshed.push(id); },
+    refreshViews() {},
+    publishWorkNoteTranslation(id) { refreshed.push(id); },
     rootTicketFile() { return {}; },
     async fetchTicketMetadata() { return { state: "Open", description: "New source" }; },
     async updateTicketMetadata() { return true; },

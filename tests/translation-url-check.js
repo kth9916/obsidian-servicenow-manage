@@ -26,7 +26,7 @@ if ((helpers.restoreUrls(repaired, urls).match(/https:\/\//g) || []).length !== 
   throw new Error("Existing source URL was duplicated during cache repair");
 }
 
-if (!main.includes("const repaired = restoreUrls(existing, protectUrls(entry.content).urls)")) {
+if (!main.includes("value = restoreUrls(existing, urls)")) {
   throw new Error("Existing work-note translation caches are not repaired");
 }
 

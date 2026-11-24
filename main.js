@@ -5152,6 +5152,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
   }
 
   onunload() {
+    this.workNoteBodies?.clear();
     this.plugin.unregisterView(this.ticketId, this);
   }
 
@@ -5205,7 +5206,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       }
       translate.disabled = true;
       translate.setText("번역 중…");
-      try { await this.plugin.translateTicket(this.ticketId, this.state.language, { notify: true }); }
+      try { await this.plugin.translateTicket(this.ticketId, this.state.language, { notify: true, ...this.workNoteTranslationOptions() }); }
       finally { translate.disabled = false; translate.setText("선택 언어 번역"); }
     });
 
@@ -5217,7 +5218,16 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       return;
     }
 
+    this.renderSummary(container, ticket);
+    this.renderFilters(container, ticket.entries || []);
+    this.renderEntries(container, ticket.entries || []);
+  }
+
+  renderSummary(container, ticket) {
+    const previous = container.querySelector(".clt-sn-summary");
+    const descriptionOpen = previous?.querySelector(".clt-sn-description-body")?.style.display === "block";
     const summary = container.createDiv({ cls: "clt-sn-summary" });
+    if (previous) previous.replaceWith(summary);
     const selectedLanguage = this.state.language === "original" ? "" : this.state.language;
     const translatedShortDescription = selectedLanguage
       ? ticket.translations?.shortDescription?.[selectedLanguage] || ""
@@ -5242,9 +5252,9 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       const descriptionSection = summary.createDiv({ cls: "clt-sn-summary-section clt-sn-description-section" });
       const descriptionHeader = descriptionSection.createDiv({ cls: "clt-sn-description-header" });
       descriptionHeader.createDiv({ cls: "clt-sn-summary-label", text: "Description" });
-      const toggleDescription = descriptionHeader.createEl("button", { cls: "clt-sn-collapse-button", text: "내용 펼치기" });
+      const toggleDescription = descriptionHeader.createEl("button", { cls: "clt-sn-collapse-button", text: descriptionOpen ? "내용 접기" : "내용 펼치기" });
       const descriptionBody = descriptionSection.createDiv({ cls: "clt-sn-description-body" });
-      descriptionBody.style.display = "none";
+      descriptionBody.style.display = descriptionOpen ? "block" : "none";
       toggleDescription.addEventListener("click", () => {
         const isOpen = descriptionBody.style.display !== "none";
         descriptionBody.style.display = isOpen ? "none" : "block";
@@ -5267,9 +5277,6 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
         descriptionBody.createDiv({ cls: "clt-sn-translation-missing", text: "Description이 아직 번역되지 않았습니다." });
       }
     }
-
-    this.renderFilters(container, ticket.entries || []);
-    this.renderEntries(container, ticket.entries || []);
   }
 
   renderFilters(container, allEntries) {
@@ -5300,10 +5307,19 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
     });
     language.addEventListener("change", () => {
       const selectedLanguage = language.value;
+      // Read the actual viewport before changing text or recalculating filters.
+      const priorities = this.workNoteTranslationOptions();
       this.state.language = selectedLanguage;
-      this.render();
+      const ticket = this.plugin.data.tickets[this.ticketId];
+      const currentEntries = ticket?.entries || allEntries;
+      if (ticket && container.querySelector(".clt-sn-summary")) this.renderSummary(container, ticket);
+      if (this.state.query.trim()) this.renderEntries(container, currentEntries);
+      else for (const entry of currentEntries) {
+        const row = this.workNoteBodies?.get(entry.id);
+        if (row?.content === entry.content && row?.body.isConnected) this.renderWorkNoteContent(row.body, entry);
+      }
       if (selectedLanguage !== "original") {
-        void this.plugin.translateTicket(this.ticketId, selectedLanguage, { notify: true });
+        void this.plugin.translateTicket(this.ticketId, selectedLanguage, { notify: true, ...priorities });
       }
     });
 
@@ -5345,9 +5361,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       new Notice("현재 화면 조건에 맞는 워킹노트가 없습니다.");
       return;
     }
-    const languageLabel = this.state.language === "ko"
-      ? "한국어"
-      : this.state.language === "vi" ? "베트남어" : "원문";
+    const languageLabel = DESCRIPTION_TRANSLATION_LANGUAGES[this.state.language] || "원문";
     const selectedLanguage = this.state.language === "original" ? "" : this.state.language;
     const shortDescription = selectedLanguage
       ? ticket.translations?.shortDescription?.[selectedLanguage] || ticket.shortDescription
@@ -5388,6 +5402,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
 
   renderEntries(container, allEntries) {
     container.querySelector(".clt-sn-results")?.remove();
+    this.workNoteBodies = new Map();
     const results = container.createDiv({ cls: "clt-sn-results" });
     const entries = this.filteredEntries(allEntries);
     results.createDiv({ cls: "clt-sn-count", text: `${entries.length} / ${allEntries.length}건` });
@@ -5404,20 +5419,62 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       if (entry.url) {
         this.renderAttachment(card, entry);
       } else {
-        const translated = this.state.language === "original" ? "" : entry.translations?.[this.state.language] || "";
-        if (translated) {
-          card.createEl("pre", { cls: "clt-sn-content clt-sn-translation", text: translated });
-          const original = card.createEl("details", { cls: "clt-sn-original" });
-          original.createEl("summary", { text: "원문 보기" });
-          original.createEl("pre", { cls: "clt-sn-content", text: entry.content || "" });
-        } else {
-          card.createEl("pre", { cls: "clt-sn-content", text: entry.content || "" });
-          if (this.state.language !== "original") {
-            card.createDiv({ cls: "clt-sn-translation-missing", text: "아직 번역되지 않은 항목입니다." });
-          }
-        }
+        const body = card.createDiv({ cls: "clt-sn-card-text" });
+        if (entry.id && entry.type !== "Attachment") this.workNoteBodies.set(entry.id, { card, body, content: entry.content });
+        this.renderWorkNoteContent(body, entry);
       }
     });
+  }
+
+  renderWorkNoteContent(body, entry) {
+    const originalOpen = body.querySelector(".clt-sn-original")?.open || false;
+    body.empty();
+    const translated = this.state.language === "original" ? "" : entry.translations?.[this.state.language] || "";
+    body.createEl("pre", { cls: translated ? "clt-sn-content clt-sn-translation" : "clt-sn-content", text: translated || entry.content || "" });
+    if (translated) {
+      const original = body.createEl("details", { cls: "clt-sn-original" });
+      original.open = originalOpen;
+      original.createEl("summary", { text: "원문 보기" });
+      original.createEl("pre", { cls: "clt-sn-content", text: entry.content || "" });
+    } else if (this.state.language !== "original") {
+      body.createDiv({ cls: "clt-sn-translation-missing", text: "아직 번역되지 않은 항목입니다." });
+    }
+  }
+
+  workNoteTranslationOptions() {
+    const renderedEntryIds = [...(this.workNoteBodies?.keys() || [])];
+    const priorityEntryIds = [];
+    const viewport = this.containerEl.ownerDocument?.defaultView;
+    if (viewport && renderedEntryIds.length) {
+      let top = 0, bottom = viewport.innerHeight;
+      for (let el = this.containerEl; el; el = el.parentElement) {
+        if (!/^(?:auto|scroll|hidden|clip|overlay)$/.test(viewport.getComputedStyle(el).overflowY)) continue;
+        const rect = el.getBoundingClientRect();
+        top = Math.max(top, rect.top);
+        bottom = Math.min(bottom, rect.bottom);
+      }
+      if (top < bottom) for (const [id, { card }] of this.workNoteBodies) {
+        const rect = card.getBoundingClientRect();
+        if (rect.bottom > rect.top && rect.bottom > top && rect.top < bottom) priorityEntryIds.push(id);
+      }
+    }
+    return { priorityEntryIds, renderedEntryIds };
+  }
+
+  updateWorkNoteTranslation(target, entry) {
+    if (!this.containerEl.isConnected || this.state.language !== target) return;
+    if (!entry) {
+      const ticket = this.plugin.data.tickets[this.ticketId];
+      if (ticket && this.containerEl.querySelector(".clt-sn-summary")) this.renderSummary(this.containerEl, ticket);
+      return;
+    }
+    const row = this.workNoteBodies?.get(entry.id);
+    if (row?.body.isConnected && row.content === entry.content) {
+      this.renderWorkNoteContent(row.body, entry);
+    } else if (!row && this.state.query.trim() && this.filteredEntries([entry]).length) {
+      // A search can start matching as soon as the translation is available.
+      this.renderEntries(this.containerEl, this.plugin.data.tickets[this.ticketId]?.entries || []);
+    }
   }
 
   renderAttachment(card, entry) {
@@ -12925,7 +12982,7 @@ class CltServiceNowWorkNotes extends Plugin {
           translate ||= await this.ensureTranslateApi();
           if (!translate.api || translate.reason || !translate.api.canTranslate) { queue.clear(); break; }
           if (this.syncDisposed || descriptionTranslationLanguage(this.settings.defaultDescriptionLanguage) !== target) continue;
-          if (await this.translateMissingTicketDescription(ticketId, target, translate.api)) this.refreshViews(ticketId);
+          if (await this.translateMissingTicketDescription(ticketId, target, translate.api)) this.publishWorkNoteTranslation(ticketId, target);
         } catch (error) {
           // ServiceNow has already succeeded; retry missing translations on a later refresh.
           if (error.translationProviderBlocked) this.descriptionProviderRetryAt = Date.now() + 60_000;
@@ -12980,116 +13037,134 @@ class CltServiceNowWorkNotes extends Plugin {
     finally { if (jobs.get(key)?.job === job) jobs.delete(key); }
   }
 
+  publishWorkNoteTranslation(ticketId, target, entry = null) {
+    for (const view of this.views.get(ticketId) || []) {
+      try {
+        if (view.updateWorkNoteTranslation) view.updateWorkNoteTranslation(target, entry);
+        else if (!entry && view instanceof TicketStatusRenderChild) view.render();
+      } catch (_) {
+        console.warn("[ServiceNow Manage] 워킹노트 번역 화면 갱신 실패");
+      }
+    }
+  }
+
   async translateTicket(ticketId, language, options = {}) {
     const target = descriptionTranslationLanguage(language);
-    if (!target || this.translating.has(`${ticketId}:${target}`)) return;
-    const translate = await this.ensureTranslateApi();
-    const api = translate.api;
-    if (!api || translate.reason) {
-      if (options.notify) {
-        const message = translate.reason === "missing"
-          ? "Translate 플러그인이 설치되어 있지 않거나 비활성화되어 있습니다."
-          : `Translate 플러그인은 설치되어 있지만 번역 서비스가 준비되지 않았습니다. ${translate.message || ""}`;
-        new Notice(message.trim(), 9000);
-      }
-      return;
-    }
-    const ticket = this.data.tickets[ticketId];
-    if (!ticket) return;
     const key = `${ticketId}:${target}`;
+    const ticket = this.data.tickets[ticketId];
+    if (!target || !ticket || this.syncDisposed || this.translating.has(key)) return;
+    // Reserve the ticket/language before provider validation can yield.
     this.translating.add(key);
     let completed = 0;
+    let unsaved = 0;
     let consecutiveFailures = 0;
-    let stoppedEarly = false;
     const failures = [];
+    let translate, stoppedReason = "";
     try {
-      ticket.translations = ticket.translations || {};
-      const summaryFields = [
-        ["shortDescription", "Short description"],
-        ["description", "Description"]
-      ];
-      for (const [field, label] of summaryFields) {
-        const content = ticket[field];
-        if (!content) continue;
-        const existing = ticket.translations[field]?.[target];
-        if (existing) {
-          const repaired = restoreUrls(existing, protectUrls(content).urls);
-          if (repaired !== existing) {
-            ticket.translations[field][target] = repaired;
-            completed++;
-          }
-          continue;
+      const entries = new Map((ticket.entries || [])
+        .filter(entry => entry.type !== "Attachment" && !entry.url && String(entry.content || "").trim())
+        .map(entry => [entry.id, entry]));
+      const units = [];
+      const addEntries = ids => {
+        for (const id of ids || []) if (entries.has(id)) {
+          units.push({ id });
+          entries.delete(id);
         }
-        const { masked, urls } = protectUrls(content);
+      };
+      addEntries(options.priorityEntryIds?.length ? options.priorityEntryIds : options.renderedEntryIds?.slice(0, 1));
+      units.push({ field: "shortDescription", label: "Short description" }, { field: "description", label: "Description" });
+      addEntries(options.renderedEntryIds);
+      addEntries(entries.keys());
+
+      let entryList, entryIndex;
+      const resolveUnit = unit => {
+        const current = this.data.tickets[ticketId];
+        if (unit.field) return current;
+        if (!entryIndex || entryList !== current?.entries) {
+          entryList = current?.entries;
+          entryIndex = new Map((entryList || []).map(entry => [entry.id, entry]));
+        }
+        return entryIndex.get(unit.id);
+      };
+      const cached = (record, field) => field ? record?.translations?.[field]?.[target] : record?.translations?.[target];
+      const storeTranslation = (record, field, value) => {
+        record.translations ||= {};
+        if (field) (record.translations[field] ||= {})[target] = value;
+        else record.translations[target] = value;
+      };
+      for (const unit of units) {
+        if (this.syncDisposed) break;
+        const { field } = unit;
+        const record = resolveUnit(unit);
+        const source = record?.[field || "content"];
+        if (!String(source || "").trim()) continue;
         try {
-          if (field === "description") {
-            if (await this.translateMissingTicketDescription(ticketId, target, api)) completed++;
-          } else {
-            const output = await this.translateWithBudget(api, masked, "auto", target);
-            if (output?.status_code !== 200 || !output.translation) {
-              throw new Error(output?.message || `status ${output?.status_code || "unknown"}`);
+          const existing = cached(record, field);
+          if (!existing) {
+            translate ||= await this.ensureTranslateApi();
+            if (!translate.api || translate.reason) {
+              stoppedReason = translate.reason === "missing"
+                ? "Translate 플러그인이 설치되어 있지 않거나 비활성화되어 있습니다."
+                : `번역 서비스가 준비되지 않았습니다. ${translate.message || ""}`.trim();
+              break;
             }
-            ticket.translations[field] = ticket.translations[field] || {};
-            ticket.translations[field][target] = restoreUrls(output.translation, urls);
-            completed++;
+            if (this.syncDisposed) break;
           }
-          consecutiveFailures = 0;
+          if (field === "description" && !existing) {
+            if (await this.translateMissingTicketDescription(ticketId, target, translate.api)) {
+              completed++;
+              this.publishWorkNoteTranslation(ticketId, target);
+            }
+            consecutiveFailures = 0;
+            continue;
+          }
+          const { masked, urls } = protectUrls(source);
+          let value;
+          if (existing) {
+            // Reuse cache without contacting the provider; repair only older URL placeholders.
+            value = restoreUrls(existing, urls);
+            if (value === existing) continue;
+          } else {
+            const output = await this.translateWithBudget(translate.api, masked, "auto", target);
+            if (output?.status_code !== 200 || !String(output.translation || "").trim()) {
+              const error = new Error(output?.message || `status ${output?.status_code || "unknown"}`);
+              error.translationProviderBlocked = [401, 403, 429].includes(Number(output?.status_code));
+              throw error;
+            }
+            value = restoreUrls(output.translation, urls);
+            consecutiveFailures = 0;
+          }
+          const latest = resolveUnit(unit);
+          if (this.syncDisposed || latest?.[field || "content"] !== source || cached(latest, field) !== existing) continue;
+          storeTranslation(latest, field, value);
+          completed++;
+          unsaved++;
+          this.publishWorkNoteTranslation(ticketId, target, field ? null : latest);
         } catch (error) {
-          failures.push(`${label}: ${error.message}`);
+          failures.push(String(error.message || error).slice(0, 180));
           consecutiveFailures++;
-          if (error.translationBudgetBlocked || !api.canTranslate || consecutiveFailures >= 3) {
-            stoppedEarly = true;
+          if (error.translationBudgetBlocked || error.translationProviderBlocked || !translate?.api?.canTranslate || consecutiveFailures >= 3) {
+            stoppedReason = error.translationBudgetBlocked ? "월 번역 한도에서 중단" : "번역 서비스 오류로 중단";
             break;
           }
         }
-      }
-      if (!stoppedEarly) {
-        for (const entry of ticket.entries || []) {
-          if (entry.type === "Attachment" || !entry.content) continue;
-          const existing = entry.translations?.[target];
-          if (existing) {
-            const repaired = restoreUrls(existing, protectUrls(entry.content).urls);
-            if (repaired !== existing) {
-              entry.translations[target] = repaired;
-              completed++;
-            }
-            continue;
-          }
-          const { masked, urls } = protectUrls(entry.content);
-          try {
-            const output = await this.translateWithBudget(api, masked, "auto", target);
-            if (output?.status_code !== 200 || !output.translation) {
-              throw new Error(output?.message || `status ${output?.status_code || "unknown"}`);
-            }
-            entry.translations = entry.translations || {};
-            entry.translations[target] = restoreUrls(output.translation, urls);
-            completed++;
-            consecutiveFailures = 0;
-            if (completed % 10 === 0) {
-              await this.savePluginData();
-              this.refreshViews(ticketId);
-            }
-          } catch (error) {
-            failures.push(`${entry.time}: ${error.message}`);
-            consecutiveFailures++;
-            if (error.translationBudgetBlocked || !api.canTranslate || consecutiveFailures >= 3) {
-              stoppedEarly = true;
-              break;
-            }
-          }
+        // Batch disk writes, never display updates.
+        if (unsaved >= 10) {
+          await this.savePluginData();
+          unsaved = 0;
         }
       }
-      await this.savePluginData();
-      this.refreshViews(ticketId);
-      if (options.notify) {
+      if (unsaved) await this.savePluginData();
+      if (options.notify && !this.syncDisposed) {
         const label = DESCRIPTION_TRANSLATION_LANGUAGES[target];
-        const firstError = failures[0]?.replace(/^.*?:\s*/, "").slice(0, 180);
-        const detail = firstError ? ` · ${firstError}` : "";
+        const detail = failures[0] ? ` · ${failures[0]}` : "";
         new Notice(
-          `${label} 번역 완료 · ${completed}건${failures.length ? ` · 실패 ${failures.length}건` : ""}${stoppedEarly ? " · 반복 실패로 중단" : ""}${detail}`,
+          `${label} 번역 · ${completed}건${failures.length ? ` · 실패 ${failures.length}건` : ""}${stoppedReason ? ` · ${stoppedReason}` : ""}${detail}`,
           10000
         );
       }
+    } catch (_) {
+      if (options.notify && !this.syncDisposed) new Notice("번역 결과를 저장하지 못했습니다.", 9000);
     } finally {
       this.translating.delete(key);
     }
