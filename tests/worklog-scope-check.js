@@ -71,6 +71,21 @@ check(rawHeading.cls.includes('source-hidden'),'a uniquely sourced dated heading
 const duplicateRaw=new Element('li','',doc);duplicateRaw.textContent=exact.textContent;
 plugin.decorateTicketWorkLogSource(duplicateRaw,{getSectionInfo:()=>null},fixture+'\n'+exact.textContent,entries,'CR0000000',file.path);
 check(!duplicateRaw.cls.includes('source-hidden'),'an exact but ambiguous copy remains visible');
+const pane=new Element('div','markdown-preview-view');
+const panelFragment=new Element('section','markdown-preview-section',pane),nativeFragment=new Element('section','markdown-preview-section',pane);
+const panePanel=new Element('div','clt-ticket-worklog-panel',panelFragment);
+panePanel.dataset.cltWorklogReady='true';panePanel.dataset.sourcePath=file.path;
+const oldSource=new Element('li','',new Element('ul','',nativeFragment));
+oldSource.textContent='2026-10-28 17:42 : Modern record Body formatted differently by the renderer';
+oldSource.childNodes=[{nodeType:3,textContent:'2026-10-28 17:42 : Modern record'},{nodeType:1,matches:s=>s.split(',').includes('ul'),textContent:'Body formatted differently'}];
+plugin.decorateTicketWorkLogSource(nativeFragment,{getSectionInfo:()=>null},fixture,entries,'CR0000000',file.path);
+check(oldSource.cls.includes('source-hidden'),'a uniquely dated raw row hides across separate reading fragments even when the body formatting differs');
+const duplicateHeaderNote=fixture+'\n- 2026-10-28 17:42 : Modern record\n  - Different manual material';
+const manualDuplicate=new Element('li','',nativeFragment);
+manualDuplicate.childNodes=oldSource.childNodes;
+manualDuplicate.textContent='2026-10-28 17:42 : Modern record Different manual material';
+plugin.decorateTicketWorkLogSource(nativeFragment,{getSectionInfo:()=>null},duplicateHeaderNote,entries,'CR0000000',file.path);
+check(!manualDuplicate.cls.includes('source-hidden'),'identical scoped heading in unrelated Markdown does not justify hiding manual material');
 const oldText=record('- 2026-01-02 09:05 : old\n\n### 2026-01-01 | legacy\n- detail'),oldRows=parse(oldText),oldDoc=new Element('div','markdown-rendered'),owner=new Element('ul','',oldDoc);const oldCtx={getSectionInfo:el=>el===owner?{lineStart:oldRows[0].startLine,lineEnd:oldRows[0].endLine-1}:null};
 plugin.renderTicketWorkLogCards=(list)=>{mounts++;new Element('div','clt-ticket-worklog-cards',oldDoc)};plugin.decorateTicketWorkLogSource(owner,oldCtx,oldText,oldRows,'CR0000000',file.path);check(mounts===1,'legacy notes without an action block mount only at the first record source');
 (async()=>{
@@ -92,5 +107,20 @@ plugin.renderTicketWorkLogCards=(list)=>{mounts++;new Element('div','clt-ticket-
  view.onunload();await view.render();check(!views.size&&view.headingActions.button.removed,'unload removes moved heading controls and the registered view');
  const failureView=new context.View(new Element(),{...componentPlugin,app:{vault:{on:()=>null,cachedRead:async()=>{if(fail)throw Error('read failure');return fixture}}}},file,'CR0000000');fail=true;failureView.onload();await new Promise(r=>setImmediate(r));const error=failureView.errorEl;fail=false;await failureView.render();check(error?.removed&&!failureView.errorEl,'read failures recover without leaving stale error blocks');failureView.onunload();
  const beforeDuplicate=renders.length,duplicateView=new context.View(new Element(),componentPlugin,file,'CR0000000',{getSectionInfo:()=>({lineStart:17,lineEnd:18})});duplicateView.onload();await new Promise(r=>setImmediate(r));check(renders.length===beforeDuplicate&&!duplicateView.sourceList,'a later copied action block cannot create another history owner');duplicateView.onunload();
+ const delayedPane=new Element('div','markdown-preview-view');
+ const ownerPart=new Element('section','markdown-preview-section',delayedPane);
+ const ownerPanel=new Element('div','clt-ticket-worklog-panel',ownerPart),latePart=new Element('section','markdown-preview-section',delayedPane);
+ let mutation, frame, disconnected=false;
+ const windowMock={MutationObserver:class{constructor(fn){mutation=fn}observe(){}disconnect(){disconnected=true}},
+  requestAnimationFrame:fn=>{frame=fn;return 1},cancelAnimationFrame:()=>{}};
+ delayedPane.ownerDocument={defaultView:windowMock};ownerPanel.ownerDocument=delayedPane.ownerDocument;
+ ownerPanel.dataset.cltWorklogReady='true';ownerPanel.dataset.sourcePath=file.path;
+ const delayed=new context.View(ownerPanel,{...plugin,unregisterView(){}},file,'CR0000000');
+ delayed.nativeSource={markdown:fixture,records:entries};
+ delayed.refreshNativeWorkLogSource();
+ const lateRecord=new Element('li','',latePart);lateRecord.textContent='placeholder';lateRecord.childNodes=oldSource.childNodes;
+ mutation([{addedNodes:[lateRecord],target:latePart}]);frame();
+ check(lateRecord.cls.includes('source-hidden'),'work-log owner rechecks a later-mounted native row in the reading pane');
+ delayed.onunload();check(disconnected,'pane observation is disconnected with its work-log owner');
  console.log('PASS work-log scope: '+checks+' checks; mixed legacy records, exact timestamps, fenced examples, shared dashboard, single owner, null ranges, async lifecycle and safe deletion. Memory-only writes.');
 })().catch(e=>{console.error(e);process.exit(1)});

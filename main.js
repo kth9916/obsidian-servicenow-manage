@@ -5941,7 +5941,7 @@ class TicketWorkLogSourceRenderChild extends MarkdownRenderChild {
     super(containerEl); this.plugin = plugin; this.file = file; this.ticketId = ticketId; this.context = context; this.revision = 0;
   }
   onload() {
-    this.root = this.containerEl.closest?.(".markdown-preview-section") || this.containerEl.closest?.(".markdown-rendered");
+    this.root = this.containerEl.closest?.(".markdown-preview-view") || this.containerEl.closest?.(".markdown-preview-section") || this.containerEl.closest?.(".markdown-rendered");
     if (this.root) this.registerDomEvent(this.root, "clt-worklog-ready", () => void this.render());
     void this.render();
   }
@@ -6007,9 +6007,34 @@ class TicketWorkLogRenderChild extends MarkdownRenderChild {
   }
   onunload() {
     this.closed = true; this.revision++;
+    this.nativeObserver?.disconnect();
+    this.containerEl.ownerDocument?.defaultView?.cancelAnimationFrame?.(this.nativeSweepFrame);
     if (this.headingActions?.unmount) this.headingActions.unmount();
     else { this.headingActions?.button?.remove(); this.headingActions?.configure?.remove(); }
     this.plugin.unregisterView(this.ticketId, this);
+  }
+  refreshNativeWorkLogSource() {
+    if (this.closed || !this.nativeSource) return;
+    const root = this.containerEl.closest?.(".markdown-preview-view") || this.containerEl.closest?.(".markdown-preview-section") || this.containerEl.closest?.(".markdown-rendered");
+    if (!root) return;
+    const { markdown, records } = this.nativeSource;
+    // This sweep is pane-wide; a code-block context cannot report accurate
+    // ranges for unrelated sibling fragments. Only use the identity path here.
+    this.plugin.decorateTicketWorkLogSource(root, { getSectionInfo: () => null }, markdown, records, this.ticketId, this.file.path);
+    if (this.nativeRoot === root) return;
+    this.nativeObserver?.disconnect();
+    this.nativeRoot = root;
+    const view = root.ownerDocument?.defaultView;
+    if (!view?.MutationObserver) return;
+    this.nativeObserver = new view.MutationObserver(changes => {
+      if (this.closed || this.nativeSweepFrame != null || !changes.some(change =>
+        change.addedNodes.length && !change.target.closest?.(".clt-ticket-worklog-panel, .clt-ticket-worklog-cards"))) return;
+      this.nativeSweepFrame = view.requestAnimationFrame(() => {
+        this.nativeSweepFrame = null;
+        this.refreshNativeWorkLogSource();
+      });
+    });
+    this.nativeObserver.observe(root, { childList: true, subtree: true });
   }
   async render() {
     const revision = ++this.revision;
@@ -6028,9 +6053,14 @@ class TicketWorkLogRenderChild extends MarkdownRenderChild {
       this.plugin.renderTicketWorkLogCards(this.sourceList, this.ticketId, records, this.file.path);
       this.containerEl.dataset.cltWorklogReady = "true";
       this.containerEl.dataset.sourcePath = this.file.path;
-      const root = this.containerEl.closest?.(".markdown-preview-section") || this.containerEl.closest?.(".markdown-rendered");
-      if (this.context && root) for (const node of root.children) this.plugin.decorateTicketWorkLogSource(node, this.context, markdown, records, this.ticketId, this.file.path);
-      root?.dispatchEvent?.(new Event("clt-worklog-ready"));
+      this.nativeSource = { markdown, records };
+      this.refreshNativeWorkLogSource();
+      this.nativeRoot?.dispatchEvent?.(new Event("clt-worklog-ready"));
+      const view = this.containerEl.ownerDocument?.defaultView;
+      if (!this.nativeRoot && view?.requestAnimationFrame) this.nativeSweepFrame = view.requestAnimationFrame(() => {
+        this.nativeSweepFrame = null;
+        this.refreshNativeWorkLogSource();
+      });
     } catch (_) { if (!this.closed && revision === this.revision && !this.errorEl) this.errorEl = this.containerEl.createDiv({ cls: "clt-sn-empty", text: "작업 일지를 읽지 못했습니다. 원본 노트를 확인해 주세요." }); }
   }
 }
@@ -10607,7 +10637,7 @@ class CltServiceNowWorkNotes extends Plugin {
       const owner = lists.find(list => { const info = ctx.getSectionInfo(list); return info && info.lineStart <= first.renderLine && info.lineEnd >= first.renderLine; });
       if (owner) this.renderTicketWorkLogCards(owner, ticketId, workLogs, sourcePath);
     }
-    const root = el.closest?.(".markdown-preview-section") || el.closest?.(".markdown-rendered");
+    const root = el.closest?.(".markdown-preview-view") || el.closest?.(".markdown-preview-section") || el.closest?.(".markdown-rendered");
     if (hasPanel && ![...(root?.querySelectorAll(".clt-ticket-worklog-panel") || [])].some(panel => panel.dataset.cltWorklogReady === "true" && (!panel.dataset.sourcePath || panel.dataset.sourcePath === sourcePath))) return;
     if (!hasPanel && !root?.querySelector(".clt-ticket-worklog-cards")) return;
     const workLogPlain = value => String(value || "").replace(/[\s\u200b\uFEFF]/gu, "").normalize("NFC");
@@ -10617,15 +10647,35 @@ class CltServiceNowWorkNotes extends Plugin {
       .replace(/!?\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g, (_, path, alias) => alias || path.split("/").at(-1))
       .replace(/!?\[([^\]\n]+)\]\([^\n]*?\)/g, "$1")
       .replace(/\*\*|__|~~|`/g, ""));
-    let identities, entireSource;
+    let identities, entireSource, uniqueListHeaders;
+    const listHeader = node => {
+      let text = "";
+      for (const part of node.childNodes || []) {
+        if (part.nodeType === 1 && part.matches?.("ul,ol,pre,blockquote,table,hr")) break;
+        if (part.nodeType === 1 && part.matches?.("p") && text.trim()) break;
+        text += part.textContent || "";
+      }
+      return workLogPlain(text);
+    };
     const matchesUniqueSource = node => {
       if (!node.matches?.("h3,h4,h5,h6,ul,ol,li") || node.closest?.(".callout,blockquote,.internal-embed,.markdown-embed")) return false;
       const candidate = workLogPlain(node.textContent);
-      if (candidate.length < 18) return false;
+      const isListItem = node.matches?.("li");
+      if (candidate.length < 18 && !isListItem) return false;
       if (!identities) {
         identities = new Set();
+        const headerCounts = new Map();
+        for (const line of lines) if (/^[-+*]\s+(?:\*\*|__|`)?20\d\d-\d\d-\d\d/.test(line)) {
+          const header = workLogMarkdown(line);
+          headerCounts.set(header, (headerCounts.get(header) || 0) + 1);
+        }
+        uniqueListHeaders = new Set();
         for (const entry of workLogs) {
           identities.add(workLogMarkdown(entry.sourceMarkdown));
+          if (entry.kind === "bullet") {
+            const header = workLogMarkdown(entry.sourceMarkdown.split("\n", 1)[0]);
+            if (headerCounts.get(header) === 1) uniqueListHeaders.add(header);
+          }
           if (entry.kind === "heading") {
             const endOfHeading = entry.sourceMarkdown.indexOf("\n");
             if (endOfHeading >= 0) {
@@ -10636,6 +10686,9 @@ class CltServiceNowWorkNotes extends Plugin {
         }
         entireSource = workLogMarkdown(markdown);
       }
+      // Obsidian can format a nested link/body differently from source text,
+      // but the top-level item opener still identifies a unique dated entry.
+      if (isListItem && uniqueListHeaders.has(listHeader(node))) return true;
       if (!identities.has(candidate)) return false;
       const at = entireSource.indexOf(candidate);
       return at >= 0 && entireSource.indexOf(candidate, at + 1) < 0;
