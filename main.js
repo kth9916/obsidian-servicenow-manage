@@ -98,12 +98,47 @@ function extractTicketWorkLogs(markdown) {
   // Only structural Markdown can start/end a record. Dates in code, YAML,
   // comments, quoted text and a record's body are not creation timestamps.
   let fence = null, comment = false, commentStart = -1, frontmatter = lines[0]?.trim() === "---";
-  const actionLines = [];
+  const actions = new Map(), managedBoundaries = new Set();
+  let managed = null;
   const structural = lines.map((line, index) => {
     if (frontmatter) { if (index && /^(?:---|\.\.\.)\s*$/.test(line)) frontmatter = false; return false; }
-    if (fence) { if (new RegExp(`^[ \\t]*${fence.char}{${fence.length},}\\s*$`).test(line)) fence = null; return false; }
+    if (managed && index === managed.end) {
+      managedBoundaries.add(index);
+      managed = null; fence = null; comment = false; commentStart = -1;
+      return false;
+    }
+    if (managed && index <= managed.marker) return false;
+    if (fence) {
+      if (new RegExp(`^[ \\t]*${fence.char}{${fence.length},}\\s*$`).test(line)) {
+        if (actions.has(fence.start)) {
+          actions.get(fence.start).end = index;
+          managedBoundaries.add(index);
+        }
+        fence = null;
+      }
+      return false;
+    }
     const fenced = line.match(/^[ \t]*(`{3,}|~{3,})/);
-    if (!comment && fenced) { fence = { char: fenced[1][0], length: fenced[1].length, start: index }; if (/^ {0,3}`{3}clt-ticket-worklog-actions\s*$/.test(line)) actionLines.push(index); return false; }
+    if (!comment && fenced) {
+      if (!managed && /^ {0,3}`{3,}clt-ticket-worklog-actions\s*$/.test(line)) {
+        const action = { start: index, end: -1, marker: -1 };
+        actions.set(index, action);
+        managedBoundaries.add(index);
+        if (fenced[1].length >= 4 && /^ticket:\s*(?:[A-Z]+\d+|\{\{ticketId\}\})\s*$/i.test(lines[index + 1] || "")
+            && lines[index + 2]?.trim() === "<!-- snm-worklog-data:v1 -->") {
+          const close = new RegExp(`^ {0,3}${fenced[1]}\\s*$`);
+          const end = lines.findIndex((value, i) => i > index + 2 && close.test(value));
+          if (end >= 0) {
+            action.end = end;
+            action.marker = index + 2;
+            managed = action;
+            return false;
+          }
+        }
+      }
+      fence = { char: fenced[1][0], length: fenced[1].length, start: index };
+      return false;
+    }
     const wasComment = comment;
     for (const token of line.matchAll(/<!--|-->/g)) { if (token[0] === "<!--" && !comment) { comment = true; commentStart = index; } else if (token[0] === "-->") { comment = false; commentStart = -1; } }
     // An inline ID/comment after a visible dated item does not turn that item
@@ -140,6 +175,9 @@ function extractTicketWorkLogs(markdown) {
   // rest of the note. The unconfirmed tail stays visible as native Markdown.
   for (const uncertain of [fence?.start, comment ? commentStart : -1]) if (Number.isInteger(uncertain) && uncertain > start) end = Math.min(end, uncertain);
   const entries = [];
+  const sectionActions = [...actions.values()].filter(action => action.start > start && action.start < end);
+  const action = sectionActions[0];
+  Object.defineProperty(entries, "workLogActions", { value: sectionActions });
   let current = null;
   let allowUndated = true;
   const finish = boundary => {
@@ -164,12 +202,14 @@ function extractTicketWorkLogs(markdown) {
     current.index = entries.length;
     current.sectionStartLine = start;
     current.sectionEndLine = end;
-    current.actionLine = actionLines.find(line => line > start && line < end) ?? -1;
+    current.actionLine = action?.start ?? -1;
+    current.managed = Boolean(action && action.marker >= 0 && current.startLine > action.marker && boundary <= action.end);
     delete current.first; delete current.prefix;
     entries.push(current); current = null;
   };
   for (let index = start + 1; index < end; index += 1) {
     const line = lines[index];
+    if (managedBoundaries.has(index)) { finish(index); continue; }
     if (!structural[index]) continue;
     const heading = line.match(/^(#{1,6})\s+(.+)$/), bullet = line.match(/^[-*+]\s+(.+)$/);
     const value = heading?.[2] || bullet?.[1], date = value ? dated(value) : null;
@@ -191,6 +231,52 @@ function extractTicketWorkLogs(markdown) {
   }
   finish(end);
   return entries;
+}
+
+function packTicketWorkLogs(markdown, entry = "") {
+  const source = String(markdown || "");
+  const records = extractTicketWorkLogs(source), actions = records.workLogActions || [];
+  if (actions.length !== 1 || actions[0].end < 0) throw new Error("작업 일지 저장 블록이 없거나 중복되었습니다.");
+  const action = actions[0], lines = source.split(/\r?\n/);
+  const ticketLine = lines[action.start + 1];
+  if (!/^ticket:\s*(?:[A-Z]+\d+|\{\{ticketId\}\})\s*$/i.test(ticketLine || "")) throw new Error("작업 일지의 티켓 번호를 확인해 주세요.");
+  const unmanaged = records.filter(record => !record.managed);
+  if (!entry && !unmanaged.length && action.marker >= 0) return source;
+  if (action.marker < 0 && lines.slice(action.start + 2, action.end).some(line => line.trim())) throw new Error("기존 작업 일지 블록의 추가 설정을 확인해 주세요.");
+  const body = lines.slice(action.marker >= 0 ? action.marker + 1 : action.end, action.end);
+  while (body.length && !body[body.length - 1].trim()) body.pop();
+  for (const record of unmanaged) {
+    // A bullet may have an unindented continuation in a legacy note.
+    // Preserve the original record and its Markdown, not a rendered copy.
+    const recordLines = record.sourceMarkdown.split("\n");
+    while (recordLines.length && !recordLines[recordLines.length - 1].trim()) recordLines.pop();
+    if (body.length) body.push("");
+    body.push(...recordLines);
+  }
+  if (entry) {
+    if (!/^- \d{4}-\d{2}-\d{2} \d{2}:\d{2}\s*:\s*\S/.test(entry)) throw new Error("작업 일지 날짜·제목 형식을 확인해 주세요.");
+    if (body.length) body.push("");
+    body.push(...entry.trimEnd().split(/\r?\n/));
+  }
+  const width = Math.max(4, ...body.map(line => (line.match(/^\s*(`+)/)?.[1].length || 0) + 1));
+  const fence = "`".repeat(width);
+  const edits = unmanaged.map(record => {
+    let end = record.endLine;
+    while (end > record.startLine && !lines[end - 1]?.trim()) end--;
+    return { start: record.startLine, end, replacement: [] };
+  });
+  edits.push({ start: action.start, end: action.end + 1,
+    replacement: [fence + "clt-ticket-worklog-actions", ticketLine, "<!-- snm-worklog-data:v1 -->", ...body, fence] });
+  for (const edit of edits.sort((a, b) => b.start - a.start)) lines.splice(edit.start, edit.end - edit.start, ...edit.replacement);
+  const result = lines.join(source.includes("\r\n") ? "\r\n" : "\n");
+  const saved = extractTicketWorkLogs(result);
+  const signature = record => record.sourceMarkdown.trimEnd();
+  const original = records.map(signature).sort();
+  if (entry) original.push(entry.trimEnd());
+  if (saved.some(record => !record.managed) || JSON.stringify(saved.map(signature).sort()) !== JSON.stringify(original.sort())) {
+    throw new Error("작업 일지 원문 보존 검증에 실패했습니다.");
+  }
+  return result;
 }
 
 function richInlineMarkdown(node) {
@@ -3330,9 +3416,10 @@ function defaultTicketTemplate() {
     `ticket: {{ticketId}}\n` +
     `\`\`\`\n\n` +
     `## 📝 작업 일지\n\n` +
-    `\`\`\`clt-ticket-worklog-actions\n` +
+    `\`\`\`\`clt-ticket-worklog-actions\n` +
     `ticket: {{ticketId}}\n` +
-    `\`\`\`\n\n` +
+    `<!-- snm-worklog-data:v1 -->\n` +
+    `\`\`\`\`\n\n` +
     `## 🗓️ 회의록\n\n` +
     `\`\`\`clt-ticket-meeting-actions\n` +
     `ticket: {{ticketId}}\n` +
@@ -3764,6 +3851,7 @@ function matchTodoHeading(line) {
 function appendEntryToMarkdownSection(markdown, headingText, entry) {
   const lines = String(markdown || "").split(/\r?\n/);
   const target = normalizedHeadingText(headingText);
+  if (target === "작업일지") return packTicketWorkLogs(markdown, entry);
   let headingIndex = -1;
   let headingLevel = 2;
   for (let index = 0; index < lines.length; index++) {
@@ -3789,11 +3877,8 @@ function ensureSectionActionBlock(markdown, ticketId, headingText, language) {
   if (new RegExp(`\`\`\`${language}\\b`).test(source)) return source;
   const lines = source.split(/\r?\n/);
   const target = normalizedHeadingText(headingText);
-  const block = [
-    `\`\`\`${language}`,
-    `ticket: ${ticketId}`,
-    "\`\`\`"
-  ];
+  const workLog = language === "clt-ticket-worklog-actions", delimiter = workLog ? "\`\`\`\`" : "\`\`\`";
+  const block = [delimiter + language, `ticket: ${ticketId}`, ...(workLog ? ["<!-- snm-worklog-data:v1 -->"] : []), delimiter];
   const headingIndex = lines.findIndex((line) => {
     const match = line.match(/^(#{1,6})\s+(.+)$/);
     return match && normalizedHeadingText(match[2]).includes(target);
@@ -6593,20 +6678,28 @@ function aiWikiRecordingRules(plugin) {
     "먼저 관련 Wiki의 제목·요약·티켓·주제·확인 날짜로 범위를 좁혀 필요한 노트만 읽는다. 과거 결론은 현재 소스·환경·브랜치·확인 날짜와 대조하고 낡거나 미검증이면 재사용 근거에서 제외한다.",
     "사람이 읽는 최종 지침·교육 자료는 기존 폴더에 유지한다. 상세 조사·시행착오·정정은 작업기록, 여러 작업에서 재사용할 검증된 내용은 지식에 기록한다. 기존 파일을 자동 이동하지 않는다.",
     "작업기록 하나에 요청 범위, 확인된 결과, 근거, 미확인·실패·정정, 다음 조치, 산출물 링크를 남긴다. 확인되지 않은 사실이나 미실행 테스트를 완료로 쓰지 않는다.",
-    "티켓 원본의 기록 위치는 기존 ‘작업 일지’ 섹션 하나로 고정한다. 원본 노트 끝에 ‘ITO 검토 기록’, ‘AI 분석 기록’, ‘조사 결과’ 같은 별도 최상위 제목을 만들거나 워킹노트를 대체 저장소로 사용하지 않는다. 플러그인 코드 블록과 수동 내용은 보존한다.",
+    "티켓에 남길 것은 요약과 상세 링크만이다. AI Wiki → 해당 티켓 → ‘작업 일지에 요약 연결’ 또는 관리자가 제공한 작업 일지 전용 기록 도구를 사용한다. 실제 저장 위치는 기존 ‘작업 일지’의 clt-ticket-worklog-actions 블록 안(snm-worklog-data:v1)이다. 제목 아래나 블록 뒤에 원본 Markdown을 직접 추가하거나 ‘ITO 검토 기록’, ‘AI 분석 기록’, ‘조사 결과’ 제목을 만들지 않는다. 워킹노트로 우회하지 않는다. 안전한 기록 경로를 사용할 수 없으면 Wiki에만 남기고 티켓에는 연결하지 못했다고 알린다.",
     "티켓 작업 일지 형식은 ‘- YYYY-MM-DD HH:mm : 작업 제목’ 한 줄과 네 칸 들여쓴 ‘요청: / 결과: / 근거: / 미확인: / 다음 조치: / 상세:’ 여섯 항목으로 통일한다. 원래 작업 시각을 모르면 과거 시각을 만들지 말고 현재 정리 시각과 원기록 날짜·시각 미확인을 구분한다. 상세에는 하나의 Wiki 기록 또는 기존 상세 산출물 링크를 쓴다.",
-    "Wiki가 비활성인 사용자는 기존 티켓 작업 일지에 같은 여섯 항목을 기록한다. Wiki 설정을 임의로 켜거나 새 Wiki 파일을 만들지 않는다. 티켓 없는 작업은 사용자가 지정한 작업기록 노트에 같은 형식을 사용하고 지침·교육 폴더에 임의 저장하지 않는다.",
+    "Wiki가 비활성이면 설정을 바꾸지 말고, 기존 티켓의 ‘새 작업 추가’ 또는 전용 기록 도구를 사용한다. 사용할 수 없으면 내용을 전달하고 저장하지 못했다고 알린다. 티켓 없는 작업은 사용자가 지정한 작업기록 노트를 사용한다.",
     "Templates/작업기록.md의 YAML 필드와 본문 형식을 사용한다. 요약(summary), 다음 조치(next_action), 미확인(unknowns)을 채운다. record_id는 새 고유 ID, chat_id와 task_id는 실제 접근 가능한 식별자를 사용한다. 알 수 없으면 빈 값과 미확인 사유를 남기며 임의로 만들어 실제 채팅 ID인 것처럼 쓰지 않는다.",
     "같은 chat_id + task_id 또는 record_id가 이미 있으면 새 중복 노트 대신 기존 기록에 정정·추가한다. 다른 기록이나 수동 내용은 덮어쓰지 않는다. 동시에 변경됐으면 최신 파일을 다시 읽고 병합한다.",
     `여러 티켓을 다룬 하나의 기록에는 tickets 배열과 ${plugin.ticketsFolder()}/<ID>/<ID>.md 링크를 사용한다. 티켓이 없어도 기록 가능하다. 티켓 본문 작업 일지에 날짜·요약·상세 기록 링크를 추가하는 것은 Wiki 안의 기록 허용과 별개이므로 승인 범위를 먼저 확인한다.`,
-    "저장 후 파일을 다시 읽어 ID·요약·링크·원본 보존을 확인한 뒤 실제 경로와 확인 결과를 보고한다. 저장 실패·권한 부족·접근 불가는 명확히 보고하고 저장했다고 말하지 않는다.",
+    "저장 후 파일을 다시 읽어 ID·요약·링크와 원본 보존을 확인한다. 티켓 연결은 작업 일지 카드 또는 전용 도구의 재검증으로 한 번만 인식되고 블록 밖에 같은 날짜·제목이 없는 경우에만 완료로 보고한다.",
     "ServiceNow/Jira/Confluence 변경, 외부 메시지, 코드·DB·설정 변경이나 기존 파일 삭제는 이 Wiki 설정으로 승인되지 않는다. 해당 작업의 별도 사용자 승인과 조직 규칙을 따른다.",
     "플러그인은 등록된 Wiki 파일만 표시한다. 모든 AI 채팅의 자동 수집이나 기록 누락 전수 검사를 수행한다고 주장하지 않는다."
   ].join("\n\n");
 }
 
 function aiWikiSkill(plugin) {
-  return `---\nname: ai-wiki-recorder\ndescription: Find and maintain evidence-backed work records in the user-configured Obsidian AI Wiki after related analysis, with scoped permission and read-back verification. Does not collect private chats or authorize external changes.\n---\n\n# Obsidian AI Wiki 기록\n\n이 스킬은 Wiki 안에서 제공하는 설치용 사본이며, 자동 설치되지 않는다. 사용자가 선택한 Wiki의 현재 기록 규칙과 서식 경로를 먼저 확인한다. 이 사본과 함께 제공된 규칙은 이 파일 기준 ../../기록 규칙.md, 서식은 ../../Templates/작업기록.md다. 다른 위치에 설치했다면 시작 프롬프트의 실제 Wiki 경로를 사용한다. 경로나 접근 권한을 추측하지 않는다.\n\n- 현재 기록 규칙을 읽고 사용자 요청·상위 지침·승인 범위를 확인한다. 스킬 자체는 쓰기나 외부 변경을 승인하지 않는다.\n- 관련 기록의 요약·티켓·주제·검증 날짜로 범위를 좁히고 필요한 근거만 읽는다. 과거 근거의 환경·브랜치·최신성을 재검증한다.\n- 실제 chat_id와 task_id 또는 record_id로 기존 기록을 찾아 중복을 방지한다. 모르는 식별자는 비워 두고 미확인으로 남긴다.\n- 승인된 범위에서 기존 수동 내용을 보존해 결과·근거·미확인·정정·다음 조치를 기록한다. 여러 티켓은 하나의 상세 기록을 공유하고 연결한다.\n- 저장 후 다시 읽어 ID·내용·링크를 검증하고 실제 경로와 실패·제약을 보고한다. 접근할 수 없는 채팅을 수집했다고 주장하지 않는다.\n`;
+  const ticketRule = "티켓 원본에 직접 Markdown을 추가하지 않는다. 상세는 Wiki에 하나만 남기고, 티켓에는 플러그인의 ‘작업 일지에 요약 연결’ 또는 관리자가 제공한 작업 일지 전용 도구로 요약만 연결한다. 작업 일지 블록 안에서 한 번만 인식되는지 검증한다. 안전한 도구가 없으면 Wiki만 저장하고 티켓은 연결하지 않았다고 알린다.";
+  return `---\nname: ai-wiki-recorder\ndescription: Find and maintain evidence-backed work records in the user-configured Obsidian AI Wiki after related analysis, with scoped permission and read-back verification. Does not collect private chats or authorize external changes.\n---\n\n# Obsidian AI Wiki 기록\n\n이 스킬은 Wiki 안에서 제공하는 설치용 사본이며, 자동 설치되지 않는다. 사용자가 선택한 Wiki의 현재 기록 규칙과 서식 경로를 먼저 확인한다. 이 사본과 함께 제공된 규칙은 이 파일 기준 ../../기록 규칙.md, 서식은 ../../Templates/작업기록.md다. 다른 위치에 설치했다면 시작 프롬프트의 실제 Wiki 경로를 사용한다. 경로나 접근 권한을 추측하지 않는다.\n\n- 현재 기록 규칙을 읽고 사용자 요청·상위 지침·승인 범위를 확인한다. 스킬 자체는 쓰기나 외부 변경을 승인하지 않는다.\n- 관련 기록의 요약·티켓·주제·검증 날짜로 범위를 좁히고 필요한 근거만 읽는다. 과거 근거의 환경·브랜치·최신성을 재검증한다.\n- 실제 chat_id와 task_id 또는 record_id로 기존 기록을 찾아 중복을 방지한다. 모르는 식별자는 비워 두고 미확인으로 남긴다.\n- 승인된 범위에서 기존 수동 내용을 보존해 결과·근거·미확인·정정·다음 조치를 기록한다. 여러 티켓은 하나의 상세 기록을 공유하고 연결한다.\n- ${ticketRule}\n- 저장 후 다시 읽어 ID·내용·링크를 검증하고 실제 경로와 실패·제약을 보고한다. 접근할 수 없는 채팅을 수집했다고 주장하지 않는다.\n`;
+}
+
+function updateAiWikiSkill(current, generated) {
+  const line = generated.split("\n").find(value => value.startsWith("- 티켓 원본에 직접 Markdown"));
+  const anchor = /^- 저장 후 다시 읽어 ID·내용·링크를 검증하고[^\r\n]*$/gm;
+  if (!line || current.includes(line) || [...current.matchAll(anchor)].length !== 1) return current;
+  return current.replace(anchor, previous => line + (current.includes("\r\n") ? "\r\n" : "\n") + previous);
 }
 
 function aiWikiFolderPreparationPrompt(plugin, provider, accessMode = "local") {
@@ -6645,7 +6738,9 @@ function aiWikiTicketWorkLog(markdown, record, timestamp) {
   if (!record.id || !/^[a-z0-9_.:-]{1,120}$/i.test(record.id) || !record.summary || !record.nextAction) throw new Error("기록 ID·요약·다음 조치를 먼저 채워 주세요.");
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(timestamp)) throw new Error("작업 일지 시각 형식 오류");
   const marker = `<!-- snm-ai-record:${record.id} -->`;
-  if (extractTicketWorkLogs(markdown).some(entry => entry.raw.includes(marker))) return markdown;
+  const previous = extractTicketWorkLogs(markdown).filter(entry => entry.raw.includes(marker));
+  if (previous.length > 1) throw new Error("같은 Wiki 기록이 작업 일지에 여러 번 연결되어 있습니다.");
+  if (previous.length) return previous[0].managed ? markdown : packTicketWorkLogs(markdown);
   const single = value => String(value || "").replace(/\r?\n/g, " ").trim();
   const content = [
     `- ${timestamp} : ${single(record.title)}`,
@@ -8671,7 +8766,12 @@ class CltServiceNowWorkNotes extends Plugin {
     }
     for (const [name, content] of [["Templates/작업기록.md", this.aiWikiRecordMarkdown("작업 제목")], ["스킬/ai-wiki-recorder/SKILL.md", aiWikiSkill(this)]]) {
       const path = `${folder}/${name}`;
-      if (!this.app.vault.getAbstractFileByPath(path)) await this.app.vault.create(path, content);
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (!file) await this.app.vault.create(path, content);
+      else if (name.endsWith("/SKILL.md") && file instanceof TFile) {
+        const current = await this.app.vault.read(file);
+        if (updateAiWikiSkill(current, content) !== current) await this.app.vault.process(file, latest => updateAiWikiSkill(latest, content));
+      }
     }
   }
 
@@ -8708,7 +8808,8 @@ class CltServiceNowWorkNotes extends Plugin {
         if (!(file instanceof TFile)) throw new Error("원본 노트 없음");
         await this.app.vault.process(file, markdown => aiWikiTicketWorkLog(markdown, latest, timestamp));
         const saved = await this.app.vault.read(file);
-        if (!extractTicketWorkLogs(saved).some(entry => entry.raw.includes(`<!-- snm-ai-record:${latest.id} -->`))) throw new Error("작업 일지 재확인 실패");
+        const linked = extractTicketWorkLogs(saved).filter(entry => entry.raw.includes(`<!-- snm-ai-record:${latest.id} -->`));
+        if (linked.length !== 1 || !linked[0].managed) throw new Error("작업 일지 재확인 실패");
         results.push(ticket); this.refreshViews(ticket);
       } catch (error) { failures.push(`${ticket}: ${error.message || error}`); }
     }
@@ -10627,6 +10728,7 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   decorateTicketWorkLogSource(el, ctx, markdown, workLogs, ticketId, sourcePath) {
+    workLogs = workLogs.filter(record => !record.managed);
     if (!workLogs.length || el.closest?.(".clt-ticket-worklog-panel, .clt-ticket-worklog-cards") || typeof ctx.getSectionInfo !== "function") return;
     const lines = String(markdown).split(/\r?\n/), first = workLogs[0];
     const hasPanel = first.actionLine >= 0;

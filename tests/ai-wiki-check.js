@@ -12,7 +12,7 @@ const context = vm.createContext({ Modal: class {}, TFile, crypto, process: { pl
   shell: { openPath: async value => { launches.push(value); return ""; } }
 });
 vm.runInContext(main.slice(main.indexOf("// BEGIN AI WIKI"), main.indexOf("// END AI WIKI")), context);
-for (const name of ["normalizedHeadingText", "stripWorkLogEntryPrefix", "extractTicketWorkLogs", "appendEntryToMarkdownSection"]) vm.runInContext(main.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], context);
+for (const name of ["normalizedHeadingText", "stripWorkLogEntryPrefix", "extractTicketWorkLogs", "packTicketWorkLogs", "appendEntryToMarkdownSection"]) vm.runInContext(main.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], context);
 function method(name) {
   const start = main.search(new RegExp(`^  (?:async )?${name}\\(`, "m")); assert(start >= 0, name);
   const rest = main.slice(start), end = rest.slice(1).search(/\n  (?:async )?\w+\(/);

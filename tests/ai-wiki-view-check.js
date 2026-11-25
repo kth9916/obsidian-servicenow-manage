@@ -23,7 +23,7 @@ const ctx = vm.createContext({ Modal, TFile, ConfirmActionModal, setTimeout, cle
   MarkdownRenderer: { render: async (app, markdown, target, sourcePath) => { rendered.push([markdown, sourcePath]); target.createEl("p", { text: markdown }); } }
 });
 vm.runInContext(source.slice(source.indexOf("// BEGIN AI WIKI"), source.indexOf("// END AI WIKI")), ctx);
-for (const name of ["normalizedHeadingText", "stripWorkLogEntryPrefix", "extractTicketWorkLogs", "appendEntryToMarkdownSection"]) vm.runInContext(source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], ctx);
+for (const name of ["normalizedHeadingText", "stripWorkLogEntryPrefix", "extractTicketWorkLogs", "packTicketWorkLogs", "appendEntryToMarkdownSection"]) vm.runInContext(source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], ctx);
 function method(name) {
   const start = source.search(new RegExp(`^  (?:async )?${name}\\(`, "m")), rest = source.slice(start), end = rest.slice(1).search(/\n  (?:async )?\w+\(/);
   assert(start >= 0); return rest.slice(0, end + 1).trim();
@@ -41,7 +41,7 @@ plugin.app = { metadataCache: events, workspace: { getLeaf: () => ({ openFile: a
 const add = (name, text) => { const file = new TFile(name); files.set(name, file); texts.set(name, text); return file; };
 const fields = { type: "ai-wiki-record", record_id: "record-1", chat_id: "chat-1", task_id: "task-1", title: "<img src=x onerror=alert(1)>", summary: "Result", next_action: "Next", unknowns: "Runtime not verified", created: "2026-10-28", updated: "2026-10-28 17:00", tickets: ["CR0000000"], topic: "Analysis", sources: ["evidence.md"], verification: "verified" };
 const recordFile = add("Team/Wiki/Records/Example.md", `---\n${JSON.stringify(fields)}\n---\n# Human note\n\n- First bullet\n- Second bullet\n`);
-const ticketFile = add("Team/Tickets/CR0000000.md", "# Ticket\n\n## 📝 작업 일지\n\n## To-Do\nKeep manual task\n");
+const ticketFile = add("Team/Tickets/CR0000000.md", "# Ticket\n\n## 📝 작업 일지\n\n```clt-ticket-worklog-actions\nticket: CR0000000\n```\n\n## To-Do\nKeep manual task\n");
 const plainFile = add("Team/Wiki/Knowledge/Plain.md", "# Plain\n\nHuman knowledge without frontmatter\n");
 plugin.aiWikiRecords = () => [ctx.aiWikiRecord(recordFile, fields), ctx.aiWikiRecord(plainFile, {})];
 const Wiki = vm.runInContext("AiWikiModal", ctx), Preview = vm.runInContext("AiWikiRecordModal", ctx);
