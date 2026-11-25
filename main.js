@@ -106,7 +106,9 @@ function extractTicketWorkLogs(markdown) {
     if (!comment && fenced) { fence = { char: fenced[1][0], length: fenced[1].length, start: index }; if (/^ {0,3}`{3}clt-ticket-worklog-actions\s*$/.test(line)) actionLines.push(index); return false; }
     const wasComment = comment;
     for (const token of line.matchAll(/<!--|-->/g)) { if (token[0] === "<!--" && !comment) { comment = true; commentStart = index; } else if (token[0] === "-->") { comment = false; commentStart = -1; } }
-    return !wasComment && !comment && !line.includes("<!--");
+    // An inline ID/comment after a visible dated item does not turn that item
+    // into a comment. The exact original line is still retained for deletion.
+    return !wasComment && !comment && (!line.includes("<!--") || Boolean(line.split("<!--", 1)[0].trim()));
   });
   const dated = value => {
     const match = String(value).match(/^(?:\*\*|__|`)?(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?(?=$|[\s:：|*`_–—-])/);
@@ -145,6 +147,17 @@ function extractTicketWorkLogs(markdown) {
     current.endLine = boundary;
     const sourceLines = lines.slice(current.startLine, boundary);
     current.sourceMarkdown = sourceLines.join("\n");
+    // A migration may have an original day but no defensible historical time.
+    // Keep the real normalization timestamp in the source while showing and
+    // comparing the original day in the work log and dashboard.
+    const originalDay = current.kind === "bullet" && sourceLines.slice(1)
+      .map(line => line.match(/^ {4}<!-- snm-worklog-original-date:(20\d{2}-\d{2}-\d{2}) -->\s*$/)?.[1])
+      .find(Boolean);
+    const verifiedDay = originalDay && dated(originalDay);
+    if (verifiedDay && current.dateTime && verifiedDay.dateTime <= current.dateTime.slice(0, 10)) {
+      current.recordedAt = current.dateTime;
+      current.dateTime = verifiedDay.dateTime;
+    }
     current.raw = [current.first, ...sourceLines.slice(1).map(line => current.kind === "bullet" ? line.replace(/^ {4}|^\t/, "") : line)].join("\n").trimEnd();
     current.contentMarkdown = stripWorkLogEntryPrefix(current.raw, current.prefix);
     if (current.kind === "heading") current.contentMarkdown = current.contentMarkdown.replace(/^\s*[|–—-]\s*/, "");
@@ -10597,17 +10610,49 @@ class CltServiceNowWorkNotes extends Plugin {
     const root = el.closest?.(".markdown-preview-section") || el.closest?.(".markdown-rendered");
     if (hasPanel && ![...(root?.querySelectorAll(".clt-ticket-worklog-panel") || [])].some(panel => panel.dataset.cltWorklogReady === "true" && (!panel.dataset.sourcePath || panel.dataset.sourcePath === sourcePath))) return;
     if (!hasPanel && !root?.querySelector(".clt-ticket-worklog-cards")) return;
-    for (const node of [el, ...el.children]) {
+    const workLogPlain = value => String(value || "").replace(/[\s\u200b\uFEFF]/gu, "").normalize("NFC");
+    const workLogMarkdown = value => workLogPlain(String(value || "")
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/^\s*(?:#{1,6}\s+|[-+*]\s+|\d+[.)]\s+)/gm, "")
+      .replace(/!?\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g, (_, path, alias) => alias || path.split("/").at(-1))
+      .replace(/!?\[([^\]\n]+)\]\([^\n]*?\)/g, "$1")
+      .replace(/\*\*|__|~~|`/g, ""));
+    let identities, entireSource;
+    const matchesUniqueSource = node => {
+      if (!node.matches?.("h3,h4,h5,h6,ul,ol,li") || node.closest?.(".callout,blockquote,.internal-embed,.markdown-embed")) return false;
+      const candidate = workLogPlain(node.textContent);
+      if (candidate.length < 18) return false;
+      if (!identities) {
+        identities = new Set();
+        for (const entry of workLogs) {
+          identities.add(workLogMarkdown(entry.sourceMarkdown));
+          if (entry.kind === "heading") {
+            const endOfHeading = entry.sourceMarkdown.indexOf("\n");
+            if (endOfHeading >= 0) {
+              identities.add(workLogMarkdown(entry.sourceMarkdown.slice(0, endOfHeading)));
+              identities.add(workLogMarkdown(entry.sourceMarkdown.slice(endOfHeading + 1)));
+            }
+          }
+        }
+        entireSource = workLogMarkdown(markdown);
+      }
+      if (!identities.has(candidate)) return false;
+      const at = entireSource.indexOf(candidate);
+      return at >= 0 && entireSource.indexOf(candidate, at + 1) < 0;
+    };
+    for (const node of new Set([el, ...el.children, ...el.querySelectorAll("h3,h4,h5,h6,ul,ol,li")])) {
+      if (node.closest?.(".clt-ticket-worklog-source-hidden")) continue;
       if (node.closest?.(".clt-ticket-worklog-panel, .clt-ticket-worklog-cards") || node.querySelector?.(".clt-ticket-worklog-panel")) continue;
       const info = ctx.getSectionInfo(node);
-      if (!info || !Number.isInteger(info.lineStart) || !Number.isInteger(info.lineEnd)) continue;
       // Every nonblank source line must belong to a parsed record. Preserve
-      // manual preambles, unrelated sections and unknown/null source ranges.
-      let covered = true;
-      for (let line = info.lineStart; line <= info.lineEnd; line++) {
+      // manual preambles and unrelated sections. When Obsidian only supplies
+      // the whole fragment (or null), suppress only uniquely identified text.
+      let covered = Number.isInteger(info?.lineStart) && Number.isInteger(info?.lineEnd)
+        && info.lineStart >= first.startLine && info.lineEnd < first.sectionEndLine && info.lineStart <= info.lineEnd;
+      if (covered) for (let line = info.lineStart; line <= info.lineEnd; line++) {
         if (lines[line]?.trim() && !workLogs.some(entry => line >= entry.startLine && line < entry.endLine)) { covered = false; break; }
       }
-      if (covered && info.lineStart >= first.startLine && info.lineEnd < first.sectionEndLine) node.addClass("clt-ticket-worklog-source-hidden");
+      if (covered || matchesUniqueSource(node)) node.addClass("clt-ticket-worklog-source-hidden");
     }
   }
 

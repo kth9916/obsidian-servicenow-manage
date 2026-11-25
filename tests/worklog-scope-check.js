@@ -17,6 +17,11 @@ check(parse(record('- 2026-01-02 : date only'))[0].dateTime==='2026-01-02','date
 check(parse(record('- 2026-01-02 9:05 : one-digit hour'))[0].dateTime==='2026-01-02 09:05','hours normalize for chronological comparison');
 check(parse(record('- 2026-01-02T09:05:30 : timestamp'))[0].dateTime==='2026-01-02 09:05:30','ISO timestamps preserve verified seconds');
 check(parse(record('- **2026-01-02 09:05** : bold timestamp'))[0].dateTime==='2026-01-02 09:05','legacy formatted timestamps remain supported');
+const inlineIds=parse(record('- 2026-01-02 09:05 : First entry\n    - Existing evidence\n- 2026-01-02 09:06 : Second entry <!-- local-record-id -->\n    - Separate evidence'));
+check(inlineIds.length===2&&inlineIds[1].dateTime==='2026-01-02 09:06','an inline tracking comment does not swallow later dated entries');
+check(!inlineIds[0].sourceMarkdown.includes('Second entry')&&inlineIds[1].sourceMarkdown.includes('<!-- local-record-id -->'),'source identity preserves inline ID without assigning it to the previous record');
+const originalDay=parse(record('- 2026-02-05 13:08 : Imported without historical time\n    <!-- snm-worklog-original-date:2026-01-01 -->'))[0];
+check(originalDay.dateTime==='2026-01-01'&&originalDay.recordedAt==='2026-02-05 13:08','historical date controls visible order without inventing time');
 check(parse(record('- 2026-02-31 : invalid day'))[0].dateTime==='','invalid calendar dates never become creation dates');
 check(parse(record('- 2026-01-02 25:05 : invalid hour'))[0].dateTime==='','invalid times never become creation dates');
 check(parse(record('- Reference date 2027-01-01\n- More context')).length===1&&parse(record('- Reference date 2027-01-01'))[0].dateTime==='','undated notes remain one undated record, not a fabricated timestamp');
@@ -38,7 +43,7 @@ class Element{
  constructor(tag='div',cls='',parent=null){this.tag=tag;this.cls=cls;this.children=[];this.parent=parent;this.dataset={};if(parent)parent.children.push(this);}
  createEl(tag,o={}){return new Element(tag,o.cls||'',this)}createDiv(o={}){return this.createEl('div',o)}
  addClass(c){this.cls+=' '+c}remove(){this.removed=true;if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this)}
- matches(s){return s==='ul'?this.tag==='ul':s.split(',').some(c=>this.cls.includes(c.trim().slice(1)))}
+ matches(s){return s.split(',').some(c=>c.trim().startsWith('.')?this.cls.split(/\s+/).includes(c.trim().slice(1)):this.tag===c.trim())}
  closest(s){for(let node=this;node;node=node.parent)if(node.matches(s))return node;return null}
  querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)])}
  querySelector(s){return this.querySelectorAll(s)[0]||null}
@@ -53,6 +58,19 @@ check(!manual.cls.includes('source-hidden')&&!todo.cls.includes('source-hidden')
 check(mounts===0,'multiple lists and repeated postprocessing never mount a second complete history');
 panel.dataset.cltWorklogReady='false';const unread=new Element('ul','',doc);spans.set(unread,spans.get(native));plugin.decorateTicketWorkLogSource(unread,ctx,fixture,entries,'CR0000000',file.path);check(!unread.cls.includes('source-hidden'),'a pending or failed history read cannot hide native records');panel.dataset.cltWorklogReady='true';
 const unknown=new Element('ul','',doc);plugin.decorateTicketWorkLogSource(unknown,{getSectionInfo:()=>null},fixture,entries,'CR0000000',file.path);check(!unknown.cls.includes('source-hidden'),'null source information preserves native content');
+const wholeNote={getSectionInfo:()=>({lineStart:0,lineEnd:fixture.split('\n').length-1})};
+const fallback=new Element('div','',doc),mixedList=new Element('ul','',fallback),exact=new Element('li','',mixedList),other=new Element('li','',mixedList);
+exact.textContent='2026-10-28 17:42 : Modern record Result: preserved';
+other.textContent='A manual note not part of a work log';
+mixedList.textContent=exact.textContent+' '+other.textContent;
+plugin.decorateTicketWorkLogSource(fallback,wholeNote,fixture,entries,'CR0000000',file.path);
+check(exact.cls.includes('source-hidden')&&!mixedList.cls.includes('source-hidden')&&!other.cls.includes('source-hidden'),'a mixed or coarse fragment hides only the exact work-log item');
+const rawHeading=new Element('h3','',doc);rawHeading.textContent='2026-10-26 | Legacy record';
+plugin.decorateTicketWorkLogSource(rawHeading,{getSectionInfo:()=>null},fixture,entries,'CR0000000',file.path);
+check(rawHeading.cls.includes('source-hidden'),'a uniquely sourced dated heading hides even when Obsidian supplies no range');
+const duplicateRaw=new Element('li','',doc);duplicateRaw.textContent=exact.textContent;
+plugin.decorateTicketWorkLogSource(duplicateRaw,{getSectionInfo:()=>null},fixture+'\n'+exact.textContent,entries,'CR0000000',file.path);
+check(!duplicateRaw.cls.includes('source-hidden'),'an exact but ambiguous copy remains visible');
 const oldText=record('- 2026-01-02 09:05 : old\n\n### 2026-01-01 | legacy\n- detail'),oldRows=parse(oldText),oldDoc=new Element('div','markdown-rendered'),owner=new Element('ul','',oldDoc);const oldCtx={getSectionInfo:el=>el===owner?{lineStart:oldRows[0].startLine,lineEnd:oldRows[0].endLine-1}:null};
 plugin.renderTicketWorkLogCards=(list)=>{mounts++;new Element('div','clt-ticket-worklog-cards',oldDoc)};plugin.decorateTicketWorkLogSource(owner,oldCtx,oldText,oldRows,'CR0000000',file.path);check(mounts===1,'legacy notes without an action block mount only at the first record source');
 (async()=>{
