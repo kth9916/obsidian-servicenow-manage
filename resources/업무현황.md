@@ -55,7 +55,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.0";
+const DASHBOARD_RUNTIME_VERSION = "2.11.1";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const editableDateColumns = new Set(["releaseDate", "scheduledDate", "lastChecked"]);
@@ -3867,6 +3867,14 @@ tr:last-child td {
 
 .opus-jira-export-preview-heading { flex-wrap: wrap; }
 .opus-jira-export-preview-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
+.opus-jira-weekly-archive { width: min(1040px, 94vw); max-height: 90vh; }
+.opus-jira-weekly-body { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; overflow: auto; min-height: 0; }
+.opus-jira-weekly-body > p { margin: 0 0 4px; color: var(--text-muted); }
+.opus-jira-weekly-list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 8px; }
+.opus-jira-weekly-list-row small { color: var(--text-muted); overflow-wrap: anywhere; }
+.opus-jira-weekly-toolbar, .opus-jira-weekly-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opus-jira-weekly-toolbar [aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
+.opus-jira-weekly-body .opus-jira-export-preview { max-height: 62vh; }
 .opus-jira-edit-help { color: var(--text-muted); flex: 0 0 auto; font-size: 11px; line-height: 1.5; margin: 4px 0 9px; }
 .opus-jira-export-preview td.is-editable { cursor: text; }
 .opus-jira-export-preview td.is-editable:hover,
@@ -9412,6 +9420,189 @@ async function copyJiraCellTextPayload(payload) {
     await navigator.clipboard.writeText(payload.text);
 }
 
+function restoreJiraExportFields(fields, saved) {
+    const keys = fields.map(field => field.key);
+    const valid = new Set(keys);
+    const order = [...new Set([...(Array.isArray(saved?.order) ? saved.order.filter(key => valid.has(key)) : []), ...keys])];
+    const selected = Array.isArray(saved?.selected) ? saved.selected.filter(key => valid.has(key)) : fields.filter(field => field.default).map(field => field.key);
+    return { order, selected };
+}
+
+function captureJiraWeeklyRows(tasks, originals, fields) {
+    const byKey = new Map(originals.map(task => [jiraExportRowKey(task), task]));
+    const raw = tasks.map(task => byKey.get(jiraExportRowKey(task)));
+    if (raw.some(task => !task)) throw new Error("미리보기가 바뀌었습니다. 보고를 다시 저장해 주세요.");
+    const rows = list => list.map((task, index) => fields.map(field => String(jiraExportValue(field, task, index) ?? "")));
+    return { original: rows(raw), current: rows(tasks) };
+}
+
+function buildSavedJiraReportPayload(report, format, language, start = 0, end = undefined) {
+    const fields = report.fields.map(field => ({ ...field, jiraLabel: field.label }));
+    const rows = language === "en" && report.english ? report.english : report.original;
+    const tasks = rows.slice(start, end).map(row => ({ jiraExportValues: Object.fromEntries(fields.map((field, index) => [field.key, row[index]])) }));
+    return format === "cellText" ? buildJiraCellTextPayload(tasks, fields)
+        : format === "json" ? buildJiraJsonPayload(tasks, fields) : buildJiraExportPayload(tasks, fields);
+}
+
+function jiraWeeklyPeriod(period) {
+    const labels = { activity: "업무 활동일", created: "To-Do 등록일", due: "완료 예정일", completed: "완료일" };
+    if (!period.start && !period.end) return "기간 제한 없음";
+    return `${labels[period.basis] || labels.activity} · ${period.start || "시작 제한 없음"} ~ ${period.end || "종료 제한 없음"}`;
+}
+
+function openJiraWeeklyReportArchive(opener) {
+    const plugin = app.plugins.getPlugin("servicenow-manage");
+    if (!plugin?.listJiraWeeklyReports || !plugin?.readJiraWeeklyReport) {
+        new Notice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
+        return;
+    }
+    const el = (tag, text, className) => {
+        const node = document.createElement(tag);
+        if (text) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    };
+    const button = (label, handler) => {
+        const node = el("button", label);
+        node.type = "button";
+        node.addEventListener("click", handler);
+        return node;
+    };
+    const overlay = el("div", "", "opus-modal-backdrop opus-jira-weekly-archive-backdrop");
+    const dialog = el("div", "", "opus-note-modal opus-jira-weekly-archive");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", "저장된 주간 보고");
+    const header = el("div", "", "opus-note-header");
+    const title = el("h4", "저장된 주간 보고", "opus-note-title");
+    const closeIcon = button("×", close);
+    closeIcon.className = "opus-note-close";
+    closeIcon.setAttribute("aria-label", "저장된 주간 보고 닫기");
+    header.append(title, closeIcon);
+    const body = el("div", "", "opus-jira-weekly-body");
+    const footer = el("div", "", "opus-todo-create-actions opus-jira-weekly-footer");
+    dialog.append(header, body, footer);
+    overlay.appendChild(dialog);
+    let closed = false, request = 0, listPage = 0;
+    const time = value => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }) + " KST";
+    const closeButton = button("닫기", close);
+    function handleKey(event) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            close();
+        } else if (event.key === "Tab") {
+            const controls = [...dialog.querySelectorAll("button:not([disabled]), select:not([disabled])")];
+            if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }
+            else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0]?.focus(); }
+        }
+    }
+    function close() {
+        closed = true;
+        document.removeEventListener("keydown", handleKey, true);
+        overlay.remove();
+        if (opener?.isConnected) opener.focus();
+    }
+    const status = (value) => {
+        const message = el("p", value, "opus-jira-export-empty");
+        message.setAttribute("role", "status");
+        return message;
+    };
+    async function list(page = 0) {
+        const version = ++request;
+        title.textContent = "저장된 주간 보고";
+        body.replaceChildren(status("저장된 보고를 불러오는 중입니다…"));
+        footer.replaceChildren(closeButton);
+        try {
+            const result = await plugin.listJiraWeeklyReports(page);
+            if (closed || version !== request) return;
+            listPage = result.page;
+            body.replaceChildren(el("p", "저장 버튼으로 보관한 보고만 표시합니다. 원래 업무가 바뀌어도 저장 당시 표는 바뀌지 않습니다."));
+            for (const item of result.items) {
+                const line = el("div", "", "opus-jira-weekly-list-row");
+                const details = el("div");
+                details.append(el("strong", `주간 보고 · ${time(item.createdAt)}`),
+                    el("div", `${jiraWeeklyPeriod(item.period)} · ${item.rowCount}행 · ${item.bilingual ? "원문 + 영어" : "원문"}`),
+                    el("small", item.fields.join(" · ")));
+                line.append(details, button("열기", () => open(item.id)));
+                body.appendChild(line);
+            }
+            if (!result.items.length) body.appendChild(status(result.unreadable ? "이 페이지에서 열 수 있는 보고가 없습니다." : "아직 저장된 주간 보고가 없습니다."));
+            if (result.unreadable) body.appendChild(status(`읽을 수 없는 저장 파일 ${result.unreadable}개를 건너뛰었습니다.`));
+            if (result.pages > 1) {
+                const prev = button("이전", () => list(listPage - 1)), next = button("다음", () => list(listPage + 1));
+                prev.disabled = listPage === 0; next.disabled = listPage + 1 >= result.pages;
+                footer.prepend(prev, el("span", `${listPage + 1} / ${result.pages}`), next);
+            }
+        } catch (error) {
+            if (!closed && version === request) body.replaceChildren(status(`저장 목록을 읽지 못했습니다: ${error.message || error}`));
+        }
+    }
+    async function open(id) {
+        const version = ++request;
+        const back = button("목록으로", () => list(listPage));
+        body.replaceChildren(status("보고를 여는 중입니다…"));
+        footer.replaceChildren(back, closeButton);
+        try {
+            const report = await plugin.readJiraWeeklyReport(id);
+            if (closed || version !== request) return;
+            title.textContent = `주간 보고 · ${time(report.createdAt)}`;
+            const toolbar = el("div", "", "opus-jira-weekly-toolbar");
+            const formats = el("select");
+            formats.setAttribute("aria-label", "저장 보고 표시 형식");
+            const formatLabels = { table: "Jira 표", cellText: "한 셀용 텍스트", json: "JSON" };
+            for (const [value, label] of Object.entries(formatLabels)) {
+                const option = el("option", label);
+                option.value = value;
+                formats.appendChild(option);
+            }
+            formats.value = report.format;
+            let language = report.displayLanguage, first = 0;
+            const original = button("원문", () => { language = "original"; render(); });
+            const english = button("영어", () => { language = "en"; render(); });
+            const preview = el("div", "", "opus-jira-export-preview");
+            const count = el("span");
+            const prev = button("이전 50행", () => { first -= 50; render(); });
+            const next = button("다음 50행", () => { first += 50; render(); });
+            const copy = button("", async () => {
+                try {
+                    const format = formats.value;
+                    const payload = buildSavedJiraReportPayload(report, format, language);
+                    await (format === "table" ? copyJiraExportPayload(payload) : copyJiraCellTextPayload(payload));
+                    new Notice(`저장된 보고 ${payload.rows.length}행을 복사했습니다.`);
+                } catch (error) { new Notice(`보고 복사 실패: ${error.message || error}`); }
+            });
+            copy.className = "mod-cta";
+            toolbar.append(formats);
+            if (report.english) toolbar.append(original, english);
+            body.replaceChildren(el("p", `${jiraWeeklyPeriod(report.period)} · ${report.original.length}행 · 저장 당시 내용`), toolbar, preview);
+            footer.replaceChildren(back, count, closeButton, copy);
+            if (report.original.length > 50) count.before(prev), count.after(next);
+            const render = () => {
+                original.setAttribute("aria-pressed", String(language === "original"));
+                english.setAttribute("aria-pressed", String(language === "en"));
+                const format = formats.value, end = Math.min(first + 50, report.original.length);
+                const payload = buildSavedJiraReportPayload(report, format, language, first, end);
+                if (format === "table") preview.innerHTML = payload.html;
+                else preview.replaceChildren(el("pre", payload.text, "opus-jira-export-cell-text"));
+                count.textContent = `${first + 1}–${end} / ${report.original.length}행`;
+                prev.disabled = first === 0; next.disabled = end >= report.original.length;
+                copy.textContent = `${formatLabels[format]} 복사`;
+            };
+            formats.addEventListener("change", render);
+            render();
+            formats.focus();
+        } catch (error) {
+            if (!closed && version === request) body.replaceChildren(status(`보고를 열지 못했습니다: ${error.message || error}`));
+        }
+    }
+    overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
+    document.addEventListener("keydown", handleKey, true);
+    document.body.appendChild(overlay);
+    closeIcon.focus();
+    void list();
+}
+
 function openJiraExportModal() {
     const JIRA_ENGLISH_LABEL_MAP = {
         "배포일": "Deploy Date",
@@ -9450,8 +9641,10 @@ function openJiraExportModal() {
     activeTodoStatuses();
     const exportStatusOptions = TODO_STATUSES.filter(state => state.enabled !== false || exportSourceTasks.some(task => task.status === state.key));
     const selectedTodoStatuses = new Set(exportStatusOptions.map(state => state.key));
-    const selectedFieldKeys = new Set(JIRA_EXPORT_FIELDS.filter(field => field.default).map(field => field.key));
-    let fieldOrder = JIRA_EXPORT_FIELDS.map(field => field.key);
+    const exportPlugin = app.plugins.getPlugin("servicenow-manage");
+    const fieldPreference = restoreJiraExportFields(JIRA_EXPORT_FIELDS, exportPlugin?.getJiraExportFields?.());
+    const selectedFieldKeys = new Set(fieldPreference.selected);
+    const fieldOrder = fieldPreference.order;
     let keyword = "";
     let startDate = "";
     let endDate = "";
@@ -9461,11 +9654,13 @@ function openJiraExportModal() {
     let translateTodoToEnglish = false;
     const jiraMemoValues = new Map();
     const jiraExportEdits = new Map();
+    const jiraEnglishEdits = new Map();
     let closeActiveExportEditor = null;
     let jiraSortKey = "";
     let jiraSortDirection = "asc";
     let exportFormat = "table";
     let translationWorking = false;
+    let savingWeekly = false, modalClosed = false;
     const jiraEnglishCache = new Map();
     const expandedTicketIds = new Set();
     const backdrop = document.createElement("div");
@@ -9643,10 +9838,20 @@ function openJiraExportModal() {
     const copyButton = document.createElement("button");
     copyButton.className = "mod-cta";
     copyButton.textContent = "Jira 표 복사";
-    actions.append(summary, cancelButton, copyButton);
+    const archiveButton = document.createElement("button");
+    archiveButton.textContent = "저장된 주간 보고";
+    archiveButton.addEventListener("click", () => openJiraWeeklyReportArchive(archiveButton));
+    const saveWeeklyButton = document.createElement("button");
+    saveWeeklyButton.textContent = "주간 보고 저장";
+    actions.append(summary, archiveButton, cancelButton, saveWeeklyButton, copyButton);
     modal.appendChild(actions);
 
     const orderedFields = () => fieldOrder.map(key => JIRA_EXPORT_FIELDS.find(field => field.key === key)).filter(field => field && selectedFieldKeys.has(field.key));
+    const persistFields = () => {
+        if (!exportPlugin?.saveJiraExportFields) { new Notice("필드 순서를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
+        void exportPlugin.saveJiraExportFields({ order: [...fieldOrder], selected: [...selectedFieldKeys] })
+            .catch(error => new Notice(`Export 필드 설정을 저장하지 못했습니다: ${error.message || error}`));
+    };
     function taskDate(task) {
         if (dateBasis === "created") return String(task.dateTime || "").slice(0, 10);
         if (dateBasis === "due") return String(task.dueDate || "").slice(0, 10);
@@ -9668,6 +9873,7 @@ function openJiraExportModal() {
     const needsTodoTranslation = () => selectedFieldKeys.has("todo") || selectedFieldKeys.has("todoDetails") || selectedFieldKeys.has("todoResult") || selectedFieldKeys.has("todoWaitingReason") || selectedFieldKeys.has("memo");
     const translatableFieldKeys = ["todo", "todoDetails", "todoResult", "todoWaitingReason", "memo"];
     const translationKey = (field, source) => JSON.stringify([field, source]);
+    const englishEditKey = (task, field, source) => JSON.stringify([jiraExportRowKey(task), field, source]);
     const sourceExportTasks = (withMemo = true) => {
         const tasks = selectedTasks().map(task => ({ ...task, jiraMemo: withMemo ? jiraMemoValues.get(memoKey(task)) || "" : "" }));
         return collapseSameTicket ? collapseJiraTasksByTicket(tasks) : tasks;
@@ -9678,18 +9884,23 @@ function openJiraExportModal() {
         if (jiraMemoValues.has(memoKey(task))) edited.push("memo");
         return { ...task, jiraExportValues: values, jiraEditedFields: edited };
     });
+    function withEnglishValues(task, index) {
+        const values = { ...task.jiraExportValues };
+        const sources = Object.create(null);
+        const edited = [...task.jiraEditedFields];
+        for (const key of translatableFieldKeys) {
+            if (!selectedFieldKeys.has(key)) continue;
+            const field = JIRA_EXPORT_FIELDS.find(item => item.key === key);
+            const source = sources[key] = jiraExportValue(field, task, index);
+            const edit = englishEditKey(task, key, source);
+            if (jiraEnglishEdits.has(edit)) edited.push(key);
+            values[key] = jiraEnglishEdits.get(edit) ?? jiraEnglishCache.get(translationKey(key, source)) ?? source;
+        }
+        return { ...task, jiraExportValues: values, jiraExportTranslationSources: sources, jiraEditedFields: edited };
+    }
     const exportTasks = () => {
-        const tasks = draftExportTasks().map((task, index) => {
-            if (!translateTodoToEnglish) return task;
-            const values = { ...task.jiraExportValues };
-            for (const key of translatableFieldKeys) {
-                if (!selectedFieldKeys.has(key)) continue;
-                const field = JIRA_EXPORT_FIELDS.find(item => item.key === key);
-                const source = jiraExportValue(field, task, index);
-                values[key] = jiraEnglishCache.get(translationKey(key, source)) ?? source;
-            }
-            return { ...task, jiraExportValues: values };
-        });
+        const drafts = draftExportTasks();
+        const tasks = translateTodoToEnglish ? drafts.map(withEnglishValues) : drafts;
         if (!jiraSortKey || jiraSortKey === "number") return tasks;
         const field = JIRA_EXPORT_FIELDS.find(item => item.key === jiraSortKey);
         if (!field) return tasks;
@@ -9701,6 +9912,10 @@ function openJiraExportModal() {
     };
     function writeExportField(task, key, value) {
         if (key === "number") return;
+        if (translateTodoToEnglish && Object.prototype.hasOwnProperty.call(task.jiraExportTranslationSources || {}, key)) {
+            jiraEnglishEdits.set(englishEditKey(task, key, task.jiraExportTranslationSources[key]), value);
+            return;
+        }
         if (key === "memo") { jiraMemoValues.set(memoKey(task), value); return; }
         const rowKey = jiraExportRowKey(task);
         jiraExportEdits.set(rowKey, { ...jiraExportEdits.get(rowKey), [key]: value });
@@ -9737,7 +9952,7 @@ function openJiraExportModal() {
             for (const [index, task] of draftExportTasks().entries()) {
                 const targets = translatableFieldKeys.map(key => [key, jiraExportValue(JIRA_EXPORT_FIELDS.find(field => field.key === key), task, index)]);
                 for (const [field, source] of targets) {
-                    if (!source || !selectedFieldKeys.has(field)) continue;
+                    if (!source || !selectedFieldKeys.has(field) || jiraEnglishEdits.has(englishEditKey(task, field, source))) continue;
                     const key = translationKey(field, source);
                     if (!jiraEnglishCache.has(key)) jiraEnglishCache.set(key, await plugin.translateTextForExport(source, "en"));
                 }
@@ -10057,7 +10272,9 @@ function openJiraExportModal() {
             : `선택 ${tasks.length}개 · 필드 ${fields.length}개`;
         if (selectedFieldKeys.has("memo")) summary.textContent += ` · 메모 ${memoCount}건`;
         if (editedCount) summary.textContent += ` · Export 수정 ${editedCount}칸`;
-        copyButton.disabled = translationWorking || !tasks.length || !fields.length;
+        copyButton.disabled = translationWorking || savingWeekly || !tasks.length || !fields.length;
+        saveWeeklyButton.disabled = copyButton.disabled;
+        saveWeeklyButton.textContent = savingWeekly ? "주간 보고 저장 중…" : "주간 보고 저장";
         editButton.disabled = translationWorking || !tasks.length || !fields.some(field => field.key !== "number");
         jsonEditButton.style.display = exportFormat === "json" ? "" : "none";
         jsonEditButton.disabled = editButton.disabled;
@@ -10120,6 +10337,7 @@ function openJiraExportModal() {
             checkbox.checked = selectedFieldKeys.has(key);
             checkbox.addEventListener("change", () => {
                 checkbox.checked ? selectedFieldKeys.add(key) : selectedFieldKeys.delete(key);
+                persistFields();
                 syncTranslationOption();
                 renderPreview();
             });
@@ -10131,8 +10349,10 @@ function openJiraExportModal() {
             const down = document.createElement("button");
             down.textContent = "↓";
             down.disabled = index === fieldOrder.length - 1;
-            up.addEventListener("click", () => { [fieldOrder[index - 1], fieldOrder[index]] = [fieldOrder[index], fieldOrder[index - 1]]; renderFields(); renderPreview(); });
-            down.addEventListener("click", () => { [fieldOrder[index], fieldOrder[index + 1]] = [fieldOrder[index + 1], fieldOrder[index]]; renderFields(); renderPreview(); });
+            up.setAttribute("aria-label", `${field.label} 위로 이동`);
+            down.setAttribute("aria-label", `${field.label} 아래로 이동`);
+            up.addEventListener("click", () => { [fieldOrder[index - 1], fieldOrder[index]] = [fieldOrder[index], fieldOrder[index - 1]]; persistFields(); renderFields(); renderPreview(); });
+            down.addEventListener("click", () => { [fieldOrder[index], fieldOrder[index + 1]] = [fieldOrder[index + 1], fieldOrder[index]]; persistFields(); renderFields(); renderPreview(); });
             row.append(checkbox, label, up, down);
             fieldsEl.appendChild(row);
         });
@@ -10221,6 +10441,7 @@ function openJiraExportModal() {
         if (!groups.size) taskList.innerHTML = '<div class="opus-jira-export-empty">검색 결과가 없습니다.</div>';
     }
     function close() {
+        modalClosed = true;
         closeActiveExportEditor?.();
         document.removeEventListener("keydown", keyHandler);
         document.querySelectorAll(".opus-jira-memo-backdrop").forEach(element => element.remove());
@@ -10256,6 +10477,44 @@ function openJiraExportModal() {
         else {
             translationHelp.textContent = "To-Do 제목·상세 내용 또는 임시 메모를 선택하면 Export 결과만 영어로 번역합니다. 원본 노트는 변경하지 않습니다.";
             renderPreview();
+        }
+    });
+    saveWeeklyButton.addEventListener("click", async () => {
+        if (savingWeekly || translationWorking) return;
+        if (!exportPlugin?.saveJiraWeeklyReport) { new Notice("주간 보고를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
+        savingWeekly = true;
+        renderPreview();
+        try {
+            const englishRequested = translateTodoToEnglish && needsTodoTranslation();
+            if (englishRequested && !await ensureEnglishTranslations()) return;
+            if (modalClosed) return;
+            const fields = orderedFields(), tasks = exportTasks(), originals = draftExportTasks();
+            if (!tasks.length || !fields.length) throw new Error("To-Do와 필드를 먼저 선택해 주세요.");
+            let hasEnglish = false, missingEnglish = false;
+            originals.forEach((task, index) => fields.forEach(field => {
+                if (!translatableFieldKeys.includes(field.key)) return;
+                const source = jiraExportValue(field, task, index);
+                if (jiraEnglishEdits.has(englishEditKey(task, field.key, source)) || jiraEnglishCache.has(translationKey(field.key, source))) hasEnglish = true;
+                else if (source) missingEnglish = true;
+            }));
+            if (englishRequested && (!translateTodoToEnglish || missingEnglish)) throw new Error("번역 중 보고 내용이 바뀌었습니다. 다시 저장해 주세요.");
+            // Reuse a translation the user already generated, without making a
+            // translation request if they switched back to the original.
+            const bilingual = englishRequested || (hasEnglish && !missingEnglish);
+            const englishTasks = bilingual && !englishRequested ? tasks.map(withEnglishValues) : tasks;
+            const rows = captureJiraWeeklyRows(englishTasks, originals, fields);
+            await exportPlugin.saveJiraWeeklyReport({
+                fields: fields.map(field => ({ key: field.key, label: field.jiraLabel || field.label })),
+                original: rows.original, english: bilingual ? rows.current : null,
+                displayLanguage: englishRequested ? "en" : "original", format: exportFormat,
+                period: { start: startDate, end: endDate, basis: dateBasis }
+            });
+            new Notice(`주간 보고 ${rows.original.length}행${bilingual ? " · 원문과 영어" : ""}을 저장했습니다. ‘저장된 주간 보고’에서 다시 열 수 있습니다.`);
+        } catch (error) {
+            new Notice(`주간 보고 저장 실패: ${error.message || error}`);
+        } finally {
+            savingWeekly = false;
+            if (!modalClosed) renderPreview();
         }
     });
     copyButton.addEventListener("click", async () => {
@@ -10616,6 +10875,12 @@ function renderTodoBoard() {
     exportButton.textContent = "Jira 용 Export";
     exportButton.addEventListener("click", openJiraExportModal);
     createActions.appendChild(exportButton);
+
+    const savedReportButton = document.createElement("button");
+    savedReportButton.className = "opus-todo-export-button";
+    savedReportButton.textContent = "저장된 주간 보고";
+    savedReportButton.addEventListener("click", () => openJiraWeeklyReportArchive(savedReportButton));
+    createActions.appendChild(savedReportButton);
 
     const groupToggle = document.createElement("label");
     groupToggle.className = "opus-todo-group-toggle";

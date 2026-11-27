@@ -4,6 +4,7 @@ coverage/
 .env.*
 data.json
 ticket-activity.json
+jira-weekly-reports/
 translation-usage.json
 translation-usage.json.initialized
 client_secret_*.json
