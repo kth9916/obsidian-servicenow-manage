@@ -55,7 +55,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.1";
+const DASHBOARD_RUNTIME_VERSION = "2.11.2";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const editableDateColumns = new Set(["releaseDate", "scheduledDate", "lastChecked"]);
@@ -3098,7 +3098,7 @@ tr:last-child td {
     border-radius: 8px;
     background: var(--background-primary);
     box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-    cursor: grab;
+    cursor: pointer;
 }
 
 .opus-todo-card:hover {
@@ -3106,11 +3106,8 @@ tr:last-child td {
     box-shadow: 0 3px 10px rgb(0 0 0 / 10%);
 }
 
-.opus-todo-card:active {
-    cursor: grabbing;
-}
-
 .opus-todo-card.dragging {
+    cursor: grabbing;
     opacity: 0.48;
 }
 
@@ -9019,7 +9016,6 @@ function createTodoCard(task, showTicket) {
     card.className = "opus-todo-card";
     const dueInfo = todoDueInfo(task);
     if (["overdue", "urgent", "soon", "done"].includes(dueInfo?.tone)) card.classList.add(dueInfo.tone);
-    card.draggable = true;
     card.dataset.todoId = task.id;
 
     if (showTicket && task.ticketId) {
@@ -9037,7 +9033,16 @@ function createTodoCard(task, showTicket) {
     const text = document.createElement("div");
     text.className = "opus-todo-card-text";
     text.textContent = task.text;
-    card.appendChild(text);
+    const heading = document.createElement("div");
+    heading.className = "clt-todo-draggable-heading";
+    const handle = document.createElement("span");
+    handle.className = "clt-todo-drag-handle";
+    handle.textContent = "⠿";
+    handle.title = "여기를 드래그하여 상태 이동";
+    handle.setAttribute("aria-hidden", "true");
+    handle.draggable = true;
+    heading.append(text, handle);
+    card.appendChild(heading);
     renderTodoWaitingInfo(card, task);
     if (task.details) {
         const detail = document.createElement("div");
@@ -9099,19 +9104,22 @@ function createTodoCard(task, showTicket) {
     footer.appendChild(select);
     card.appendChild(footer);
 
-    card.addEventListener("dragstart", event => {
+    handle.addEventListener("dragstart", event => {
         card.dataset.dragged = "true";
         card.classList.add("dragging");
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", task.id);
     });
-    card.addEventListener("dragend", () => {
+    handle.addEventListener("dragend", () => {
         card.classList.remove("dragging");
         window.setTimeout(() => { delete card.dataset.dragged; }, 0);
     });
     card.addEventListener("click", event => {
         if (card.dataset.dragged === "true") return;
-        if (event.target.closest("select, button, a")) return;
+        if (event.target.closest("select, button, a, .clt-todo-drag-handle")) return;
+        const selection = card.ownerDocument.getSelection?.();
+        if (selection && !selection.isCollapsed && String(selection).trim() &&
+            (card.contains(selection.anchorNode) || card.contains(selection.focusNode))) return;
         openTodoDetailModal(task);
     });
     return card;

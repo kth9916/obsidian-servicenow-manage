@@ -10,7 +10,8 @@ const renderer = main.slice(start, end);
 
 for (const marker of [
   'draggable: "true"',
-  'card.addEventListener("dragstart"',
+  'handle.addEventListener("dragstart"',
+  "hasSelectedTextWithin(card)",
   'column.addEventListener("dragover"',
   'column.addEventListener("drop"',
   'await this.updateTodoTaskDetails(task, { status })',

@@ -1423,6 +1423,28 @@
   transform: scale(0.98);
 }
 
+.clt-todo-draggable-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.clt-todo-drag-handle {
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 5px;
+  color: var(--text-muted);
+  cursor: grab;
+  text-align: center;
+  line-height: 24px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.clt-todo-drag-handle:hover { background: var(--background-modifier-hover); }
+.dragging .clt-todo-drag-handle { cursor: grabbing; }
+
 .clt-ticket-mini-card.overdue {
   border-color: var(--color-red);
   box-shadow: inset 3px 0 0 var(--color-red), 0 1px 2px rgb(0 0 0 / 8%);
@@ -1499,6 +1521,8 @@
 }
 
 .clt-ticket-mini-card-action {
+  background: transparent;
+  box-shadow: none;
   color: var(--interactive-accent);
   font-weight: 600;
   white-space: nowrap;
@@ -1991,6 +2015,25 @@ button.mod-warning:hover {
 .clt-worklog-markdown-form .clt-rich-markdown-editor { min-height: 150px; }
 .opus-add-log-input.clt-rich-markdown-editor { min-height: 120px; }
 .opus-work-log-text { user-select: text; }
+
+/* Obsidian and themes can turn selection off inside modal content. Restore
+   it only on plugin reading surfaces, not on controls or reorder handles. */
+:is(.clt-sn-root, .snm-jira-modal, .snm-jira-preview, .snm-jira-confirm,
+    .snm-ai-wiki-modal, .snm-ai-detail-modal, .clt-status-guide-modal, .snm-content-modal,
+    .clt-todo-entry-modal, .clt-todo-detail-modal, .clt-ticket-worklog-panel,
+    .clt-meeting-list-modal, .clt-meeting-analysis-modal, .clt-meeting-card-open,
+    .clt-ds-schedule-modal, .clt-ticket-mini-card, .opus-note-modal, .opus-todo-card, .opus-meeting-overview-card),
+:is(.clt-sn-root, .snm-jira-modal, .snm-jira-preview, .snm-jira-confirm,
+    .snm-ai-wiki-modal, .snm-ai-detail-modal, .clt-status-guide-modal, .snm-content-modal,
+    .clt-todo-entry-modal, .clt-todo-detail-modal, .clt-ticket-worklog-panel,
+    .clt-meeting-list-modal, .clt-meeting-analysis-modal, .clt-meeting-card-open,
+    .clt-ds-schedule-modal, .clt-ticket-mini-card, .opus-note-modal, .opus-todo-card, .opus-meeting-overview-card)
+  :is(.modal-content, .modal-title, .markdown-rendered, div, section, article, h2, h3, h4,
+      p, span, strong, em, pre, code, blockquote, ul, ol, li, a, table, th, td):not(:where(button *):not(.clt-meeting-card-open *)):not(.clt-todo-drag-handle),
+.opus-table td {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
 
 .opus-latest-worklog-cell {
   display: inline-flex;
