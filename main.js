@@ -2009,6 +2009,23 @@ const WORK_NOTE_NAMES = { ko: "워킹노트", en: "WorkingNote", vi: "Ghi chú c
 const JIRA_COMMENT_NOTE_NAMES = { ko: "Jira 댓글", en: "Jira Comments", vi: "Bình luận Jira" };
 const INTERFACE_LABELS = new Map(`
 기본 언어|Default language|Ngôn ngữ mặc định
+사용자 가이드|User Guide|Hướng dẫn sử dụng
+선택한 언어의 사용자 가이드를 엽니다. 기존 노트와 외부 문서는 원문을 유지합니다.|Open the user guide in the selected language. Existing notes and external documents stay in their original language.|Mở hướng dẫn theo ngôn ngữ đã chọn. Ghi chú cũ và tài liệu bên ngoài giữ nguyên ngôn ngữ gốc.
+주간 보고 저장|Save weekly report|Lưu báo cáo tuần
+저장된 주간 보고|Saved weekly reports|Báo cáo tuần đã lưu
+주간 보고 저장 중…|Saving weekly report…|Đang lưu báo cáo tuần…
+목록으로|Back to reports|Quay lại danh sách
+저장된 주간 보고 닫기|Close saved weekly reports|Đóng báo cáo tuần đã lưu
+저장 보고 표시 형식|Saved report format|Định dạng báo cáo đã lưu
+이전 50행|Previous 50 rows|50 dòng trước
+다음 50행|Next 50 rows|50 dòng tiếp
+선택한 To-Do와 임시 메모를 영어로 번역|Translate selected To-Dos and temporary memos into English|Dịch việc cần làm và ghi chú tạm đã chọn sang tiếng Anh
+일반적인 다음 단계|Typical next step|Bước tiếp theo thường gặp
+주 담당|Primary owner|Người phụ trách chính
+현재 단계에서 확인할 일|What to check at this stage|Những việc cần kiểm tra ở bước này
+Working Note 템플릿|Working note templates|Mẫu ghi chú công việc
+문구 복사|Copy text|Sao chép nội dung
+체크리스트 복사|Copy checklist|Sao chép danh sách kiểm tra
 영어|English|Tiếng Anh
 한국어|Korean|Tiếng Hàn
 베트남어|Vietnamese|Tiếng Việt
@@ -2237,6 +2254,49 @@ function interfaceLanguage(value) {
   return Object.hasOwn(INTERFACE_LANGUAGES, value) ? value : "ko";
 }
 
+function bundledUserGuide(locale) {
+  const guides = {
+    ko: [
+      ["시작하기", "Obsidian에서 ServiceNow Manage를 켜고 초기 설정 도우미를 엽니다. 업무 루트와 ServiceNow 연결을 설정하고, 업무현황에 필요한 Dataview의 JavaScript 쿼리를 활성화합니다."],
+      ["티켓 접수와 추적", "새 CR/SR/INC 티켓 노트에서 번호로 등록합니다. 업무현황에서 상태를 갱신하고, 원본 노트에서 작업 일지·To-Do·관련 문서를 관리합니다."],
+      ["업무 기록과 댓글", "티켓의 업무 기록·댓글에서 ServiceNow 워크노트와 Jira 댓글을 전환합니다. Jira는 연결과 접근 권한이 필요합니다. 언어를 선택해 원문 또는 번역을 보고 필요한 부분을 복사합니다."],
+      ["분석과 AI Wiki", "AI 티켓 분석 프롬프트를 검토한 뒤 승인된 AI 도구에 전달합니다. AI Wiki는 선택 기능이며, 연결 도우미로 폴더 접근을 확인합니다. 상세 근거는 Wiki에, 요약과 링크는 작업 일지에 남깁니다."],
+      ["주간 보고", "To-Do 보드의 Jira Export에서 행과 필드를 선택합니다. 주간 보고 저장을 누르면 당시 표를 보관하고, 저장된 주간 보고에서 다시 열거나 복사할 수 있습니다."],
+      ["언어와 권한", "기본 언어는 내장 가이드, 지원되는 메뉴와 새 워크노트·Jira 댓글 노트 이름에 적용됩니다. 기존 노트·조직 가이드·원격 댓글은 원문을 유지합니다. 본문 번역과 Jira 직접 편집은 별도 설정입니다."]
+    ],
+    en: [
+      ["Set up your workspace", "Enable ServiceNow Manage in Obsidian and open the setup wizard. Choose a work root and configure your ServiceNow connection. Enable Dataview JavaScript queries for the dashboard."],
+      ["Register and track tickets", "Create a ticket note by entering a CR, SR, or INC number. Refresh status in the dashboard. Keep a work log, To-Dos, and related documents in the ticket note."],
+      ["Read work notes and comments", "Open Work Records & Comments to switch between ServiceNow work notes and Jira comments. Jira requires a connection and access to the issue. Choose a display language to view or copy the original or translation."],
+      ["Analyze a ticket and build an AI Wiki", "Review the ticket analysis prompt before sharing it with an approved AI tool. AI Wiki is optional. Use its connection wizard to check folder access, save detailed evidence in the Wiki, and link a short summary in the work log."],
+      ["Save a weekly report", "From the To-Do board, open Jira Export and select rows and fields. Save weekly report keeps the current output; use Saved weekly reports to reopen or copy it."],
+      ["Language and permissions", "Default language changes this guide, supported interface labels, and new work-note and Jira-comment filenames. Existing notes, organization guides, and remote comments stay in their original language. Content translation and direct Jira editing are separate settings."]
+    ],
+    vi: [
+      ["Thiết lập không gian làm việc", "Bật ServiceNow Manage trong Obsidian và mở trình hướng dẫn thiết lập. Chọn thư mục công việc và cấu hình kết nối ServiceNow. Bật truy vấn JavaScript trong Dataview để dùng bảng tổng quan."],
+      ["Đăng ký và theo dõi phiếu", "Tạo ghi chú bằng số CR, SR hoặc INC. Cập nhật trạng thái trong bảng tổng quan. Quản lý nhật ký, việc cần làm và tài liệu liên quan trong ghi chú của phiếu."],
+      ["Đọc ghi chú và bình luận", "Mở mục ghi chú công việc và bình luận để chuyển giữa ServiceNow và Jira. Jira cần kết nối và quyền truy cập phiếu. Chọn ngôn ngữ hiển thị để xem hoặc sao chép bản gốc hay bản dịch."],
+      ["Phân tích phiếu và xây dựng AI Wiki", "Xem lại lời nhắc phân tích phiếu trước khi gửi cho công cụ AI được phê duyệt. AI Wiki là tùy chọn. Dùng trình hướng dẫn để kiểm tra quyền đọc thư mục, lưu bằng chứng chi tiết vào Wiki và liên kết bản tóm tắt trong nhật ký."],
+      ["Lưu báo cáo tuần", "Mở Jira Export từ bảng việc cần làm rồi chọn hàng và cột. Lưu báo cáo tuần để giữ kết quả hiện tại. Mở Báo cáo tuần đã lưu để xem lại hoặc sao chép."],
+      ["Ngôn ngữ và quyền truy cập", "Ngôn ngữ mặc định áp dụng cho hướng dẫn này, các mục giao diện được hỗ trợ và tên tệp ghi chú hay bình luận mới. Ghi chú cũ, hướng dẫn nội bộ và bình luận từ xa giữ nguyên bản gốc. Dịch nội dung và chỉnh sửa Jira là các tùy chọn riêng."]
+    ]
+  };
+  return guides[interfaceLanguage(locale)];
+}
+
+function openBundledUserGuide(plugin) {
+  const modal = new Modal(plugin.app);
+  modal.modalEl.addClass("snm-content-modal");
+  modal.titleEl.setText(plugin.uiCaption("사용자 가이드"));
+  for (const [title, content] of bundledUserGuide(plugin.settings.interfaceLanguage)) {
+    modal.contentEl.createEl("h3", { text: title });
+    modal.contentEl.createEl("p", { text: content, attr: { "data-no-interface-locale": "" } });
+  }
+  const footer = modal.contentEl.createDiv({ cls: "clt-sn-document-actions" });
+  footer.createEl("button", { text: plugin.uiCaption("닫기") }).addEventListener("click", () => modal.close());
+  modal.open();
+}
+
 function interfaceCaption(locale, value) {
   if (interfaceLanguage(locale) === "ko" || typeof value !== "string") return value;
   const match = value.match(/^(\s*)(.*?)(\s*)$/);
@@ -2346,6 +2406,10 @@ function renderInterfaceLanguageSetting(container, plugin) {
         } finally { dropdown.setDisabled(false); }
       });
     });
+  new Setting(container)
+    .setName("사용자 가이드")
+    .setDesc("선택한 언어의 사용자 가이드를 엽니다. 기존 노트와 외부 문서는 원문을 유지합니다.")
+    .addButton(button => button.setButtonText("사용자 가이드").onClick(() => openBundledUserGuide(plugin)));
 }
 
 const DESCRIPTION_TRANSLATION_LANGUAGES = { en: "영어", ko: "한국어", vi: "베트남어" };
@@ -8270,6 +8334,7 @@ class CltServiceNowWorkNotes extends Plugin {
     this.addCommand({ id: "ai-wiki-connect", name: "AI Wiki 시작·연결 안내", callback: () => this.openAiWikiConnect() });
 
     this.addSettingTab(new WorkNotesSettingTab(this.app, this));
+    this.addCommand({ id: "user-guide", name: "사용자 가이드", callback: () => openBundledUserGuide(this) });
     this.registerObsidianProtocolHandler("snm-auth-return", () => {
       (this.app.workspace?.activeWindow || window).focus?.();
     });
