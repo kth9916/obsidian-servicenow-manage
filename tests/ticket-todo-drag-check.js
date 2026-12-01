@@ -10,8 +10,8 @@ const renderer = main.slice(start, end);
 
 for (const marker of [
   'draggable: "true"',
-  'handle.addEventListener("dragstart"',
-  "hasSelectedTextWithin(card)",
+  'card.addEventListener("dragstart"',
+  'card.addEventListener("dragend"',
   'column.addEventListener("dragover"',
   'column.addEventListener("drop"',
   'await this.updateTodoTaskDetails(task, { status })',
@@ -21,6 +21,7 @@ for (const marker of [
 ]) {
   if (!renderer.includes(marker)) throw new Error(`Ticket To-Do drag marker is missing: ${marker}`);
 }
+if (renderer.includes("clt-todo-drag-handle")) throw new Error("Ticket To-Do dragging must start on the whole card");
 if (!styles.includes(".clt-ticket-mini-column.drag-over")) throw new Error("Ticket To-Do drop target styling is missing");
 if (!styles.includes(".clt-ticket-mini-card.dragging")) throw new Error("Ticket To-Do dragging styling is missing");
 if (!styles.includes(".clt-ticket-mini-add")) throw new Error("Ticket To-Do quick-add styling is missing");
