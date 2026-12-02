@@ -37,13 +37,13 @@ The plugin can connect to:
 - `mcp.atlassian.com` and `auth.atlassian.com`, for optional account login, tests, enabled Jira reads and explicitly confirmed Jira changes. The browser may use the organization's identity provider. Authentication uses official metadata discovery, a public client, PKCE and a temporary `127.0.0.1:42816` callback. No developer backend or pasted personal API token is involved. Default scopes are read/search; separate editing consent adds Jira write, not delete/manage or Confluence write access.
 - `api.media.atlassian.com`, to download supported Jira images from short-lived URLs returned by the authenticated attachment operation. Downloads receive no OAuth Authorization header, follow no redirect, and are limited by size, timeout, origin and image-byte checks. Signed URLs are not retained in notes or caches.
 - `date.nager.at`, to retrieve the Republic of Korea public holiday calendar when automatic holiday synchronization is enabled.
-- A translation provider selected in the separate Translate community plugin, when the user requests translation.
+- A translation provider selected in the separate Translate community plugin, or the provider used by an explicitly enabled local CLI. Codex CLI uses the user's ChatGPT sign-in and can include their global Codex instructions. Claude CLI requires a user-owned Anthropic API key configured in the CLI environment; the plugin does not collect it or use Claude subscription credentials. The selected CLI receives the text to translate, target language and matching personal glossary entries. The glossary is an ordinary local setting. Cached translations do not send a new request. If automatic description translation is enabled, it uses the same selected engine.
 
 The plugin does not send data to a ServiceNow Manage developer-operated server.
 
 ## Local file access
 
-The plugin reads and writes files in the active Obsidian vault. It uses the vault base path only when generating an AI prompt intended for a local CLI agent. It can open user-selected ServiceNow, Google Drive, Jira, or other document links in the system browser. It does not scan arbitrary folders outside the active vault.
+The plugin reads and writes files in the active Obsidian vault. It can open user-selected ServiceNow, Google Drive, Jira, or other document links in the system browser. Optional CLI translation checks standard executable locations outside the vault and runs in a temporary working directory without passing the vault path or reusing an existing chat. The plugin does not read the CLI's credential files.
 
 ## Accounts and permissions
 

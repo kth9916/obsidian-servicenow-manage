@@ -234,7 +234,13 @@ The built-in document rules are conventions, not universal ServiceNow behavior. 
 
 ## Translation
 
-Translation is optional and uses a compatible Obsidian translation plugin/provider configured by the user. Provider limits, billing, privacy, and retention are controlled by that provider.
+In Settings → **Translation engine**, use **Translate** (default), **Codex CLI**, or **Claude CLI**. This applies to content translation, not the interface language. Choose a CLI, confirm its connection, then explicitly enable it. Switching does not invalidate cached translations or reset the local monthly character cap. Enabled automatic description translation also uses the selected engine.
+
+- **Codex CLI** uses the local Codex installation and its ChatGPT sign-in. The plugin does not ask for an OpenAI API key. If the CLI has not signed in, use the sign-in button and finish in the browser. Codex runs a fresh, low-reasoning translation session without reusing a chat. The CLI can include its global Codex instructions; use the feature only for approved data.
+- **Claude CLI** uses a native Claude Code installation and a user-owned `ANTHROPIC_API_KEY` already available to Obsidian's process. The plugin does not ask for or store a key and does not use Claude subscription sign-in. It invokes Claude Code in minimal noninteractive mode with Haiku; requests bill the key owner's account. If you change your environment, restart Obsidian before checking the connection.
+- **My translation glossary** retains your preferred wording for new CLI translations. For example, add `IT` → `Integration Test`, with optional context `QA and test schedules`. Matching entries only are sent with the text. A contextual entry takes precedence when it fits. Use **Copy terms for AI chat** to share preferences in a separate chat manually. Neither an existing chat nor a cached translation changes automatically.
+
+Provider limits, billing, privacy, and retention are separate from the plugin's local monthly character cap.
 
 ## Data and removal
 
