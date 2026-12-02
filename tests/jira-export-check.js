@@ -11,7 +11,7 @@ if (!dateRangeRule?.includes("repeat(auto-fit, minmax(min(100%, 166px), 1fr))") 
 
 const required = [
   ".opus-jira-export-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; overflow-y: auto; }",
-  'const DASHBOARD_RUNTIME_VERSION = "2.11.3";',
+  'const DASHBOARD_RUNTIME_VERSION = "2.11.4";',
   'exportButton.textContent = "Jira 용 Export";',
   "function openJiraExportModal()",
   "function buildJiraExportPayload(tasks, fields)",
@@ -56,6 +56,7 @@ const required = [
   "function syncTranslationOption()",
   "async function ensureEnglishTranslations()",
   'plugin.translateTextForExport(source, "en")',
+  'await plugin.translateCliItems(entries.map(([, source]) => source), "en"',
   "function matchesExportFilters(task)",
   'excludeCompleted && task.status === "done"',
   '"text/html"',

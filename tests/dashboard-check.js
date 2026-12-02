@@ -55,7 +55,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.3";
+const DASHBOARD_RUNTIME_VERSION = "2.11.4";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const editableDateColumns = new Set(["releaseDate", "scheduledDate", "lastChecked"]);
@@ -9949,20 +9949,33 @@ function openJiraExportModal() {
         copyButton.disabled = true;
         translationHelp.textContent = "영어 번역 중입니다. 선택한 To-Do 수에 따라 시간이 걸릴 수 있습니다.";
         try {
+            const pending = new Map();
             for (const [index, task] of draftExportTasks().entries()) {
                 const targets = translatableFieldKeys.map(key => [key, jiraExportValue(JIRA_EXPORT_FIELDS.find(field => field.key === key), task, index)]);
                 for (const [field, source] of targets) {
                     if (!source || !selectedFieldKeys.has(field) || jiraEnglishEdits.has(englishEditKey(task, field, source))) continue;
                     const key = translationKey(field, source);
-                    if (!jiraEnglishCache.has(key)) jiraEnglishCache.set(key, await plugin.translateTextForExport(source, "en"));
+                    if (!jiraEnglishCache.has(key)) pending.set(key, source);
                 }
             }
+            if (pending.size && plugin.isCliTranslationEngine?.()) {
+                const entries = [...pending];
+                let incomplete = false;
+                await plugin.translateCliItems(entries.map(([, source]) => source), "en", { isCurrent: () => backdrop.isConnected,
+                    onBatch: rows => {
+                        for (const row of rows) {
+                            if (row.error) incomplete = true;
+                            else jiraEnglishCache.set(entries[row.index][0], row.value);
+                        }
+                    } });
+                if (incomplete || entries.some(([key]) => !jiraEnglishCache.has(key))) throw Error("일부 항목의 번역 결과가 없습니다. 확인된 번역은 유지했습니다.");
+            } else for (const [key, source] of pending) jiraEnglishCache.set(key, await plugin.translateTextForExport(source, "en"));
             translationHelp.textContent = "영어 번역이 적용되었습니다. 원본 To-Do는 변경되지 않습니다.";
             return true;
         } catch (error) {
             translateTodoToEnglish = false;
             translationCheckbox.checked = false;
-            translationHelp.textContent = "번역을 적용하지 못했습니다. Translate 설정을 확인해 주세요.";
+            translationHelp.textContent = "번역을 적용하지 못했습니다. 설정의 번역 엔진을 확인해 주세요.";
             new Notice(`Jira Export 영어 번역 실패: ${error.message || error}`, 9000);
             return false;
         } finally {

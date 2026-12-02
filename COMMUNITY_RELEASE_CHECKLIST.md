@@ -35,6 +35,7 @@
 ## GitHub release
 
 - [ ] Compare the last published release tag with the final commit and write versioned release notes under `releases/<version>.md`. Group actual changes into features, improvements/fixes, upgrade steps, and limitations; never use only a generic "fix bug" summary or repeat older features as new.
+- [ ] Verify the model list on the latest stable Codex CLI, and add one release-note line recommending a model and a supported effort for everyday translation (e.g. Low or Medium for faster turnaround). Include the CLI version reviewed. If not verified, label it as unverified; never change users' saved choices just to match the recommendation.
 - [ ] Commit and push the final source to the default branch.
 - [ ] Create a GitHub release whose tag exactly matches `manifest.json` version, without a `v` prefix. Example: `2.0.0`.
 - [ ] Upload `main.js`, `manifest.json`, and `styles.css` as individual release assets.

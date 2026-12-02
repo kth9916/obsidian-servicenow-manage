@@ -240,6 +240,10 @@ In Settings → **Translation engine**, use **Translate** (default), **Codex CLI
 - **Claude CLI** uses a native Claude Code installation and a user-owned `ANTHROPIC_API_KEY` already available to Obsidian's process. The plugin does not ask for or store a key and does not use Claude subscription sign-in. It invokes Claude Code in minimal noninteractive mode with Haiku; requests bill the key owner's account. If you change your environment, restart Obsidian before checking the connection.
 - **My translation glossary** retains your preferred wording for new CLI translations. For example, add `IT` → `Integration Test`, with optional context `QA and test schedules`. Matching entries only are sent with the text. A contextual entry takes precedence when it fits. Use **Copy terms for AI chat** to share preferences in a separate chat manually. Neither an existing chat nor a cached translation changes automatically.
 
+Once a CLI is connected, **Translation model** and **Reasoning effort** use the installed CLI's catalog. Settings are saved separately for Codex and Claude. Catalogs can be cached or depend on the account, and a listed model is not a guarantee of account entitlement or of current availability. **Refresh model list** reloads the catalog without requesting a translation. The displayed recommendation is informational; it does not overwrite a saved preference.
+
+For CLI translations, uncached work notes and ticket descriptions, the visible Jira comments, and the selected weekly export fields are grouped by operation, up to 24 items per request with a text-size limit. Responses are matched by item ID and validated before saving. Large groups are split, and missing results leave the source intact. The local cap counts the input text across the group, not the number of requests. Translate retains its existing behavior.
+
 Provider limits, billing, privacy, and retention are separate from the plugin's local monthly character cap.
 
 ## Data and removal

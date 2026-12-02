@@ -84,6 +84,28 @@ class Element {
 
 (async () => {
   {
+    const ticket = { shortDescription:"short", description:"long",
+      entries:[entry("cached","01","previous",{ko:"기존"}),entry("old","02"),entry("visible","03"),entry("missing","04")] };
+    const {p,calls,shown,saves}=fixture(ticket);
+    p.isCliTranslationEngine=()=>true;
+    p.translateCliItems=async (input,target,{onBatch})=>{
+      calls.push(input); assert.equal(target,"ko");
+      assert.deepEqual(input,["visible","short","long","old","missing"]);
+      ticket.entries[1].content="updated while translating";
+      await onBatch([{index:2,value:"새 긴 설명"},{index:0,value:"화면 항목"},{index:1,value:"짧은 설명"},
+        {index:3,value:"obsolete"},{index:4,error:"missing output"}]);
+    };
+    await p.translateTicket(id,"ko",{priorityEntryIds:["visible"],notify:true});
+    assert.equal(calls.length,1,"one set for the uncached work notes and descriptions");
+    assert.equal(saves.length,1,"commit the batch to disk once");
+    assert.equal(shown.length,3);
+    assert.equal(ticket.entries[0].translations.ko,"기존");
+    assert.equal(ticket.entries[1].translations,undefined);
+    assert.equal(ticket.entries[2].translations.ko,"화면 항목");
+    assert.equal(ticket.entries[3].translations,undefined);
+    assert.equal(ticket.translations.description.ko,"새 긴 설명");
+  }
+  {
     const ticket = {
       shortDescription: "short", description: "long",
       entries: [entry("hidden", "01"), entry("off", "02"), entry("live", "03"),
