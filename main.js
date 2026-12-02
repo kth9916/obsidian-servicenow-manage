@@ -20,7 +20,8 @@ const zlib = require("zlib");
 const { shell } = require("electron");
 
 // BEGIN CODEX TRANSLATION
-const CODEX_TRANSLATION_URL = "https://developers.openai.com/codex/cli";
+const CODEX_TRANSLATION_URL = "https://learn.chatgpt.com/docs/codex/cli";
+const CODEX_TRANSLATION_AUTH_HELP = "https://learn.chatgpt.com/docs/auth?surface=cli";
 const CLAUDE_TRANSLATION_URL = "https://code.claude.com/docs/en/authentication";
 const CODEX_TRANSLATION_MAX_INPUT = 64_000;
 const CODEX_TRANSLATION_CONFIG = ["-c", 'forced_login_method="chatgpt"'];
@@ -128,6 +129,18 @@ function validateCliTranslation(answer, source) {
   return answer;
 }
 
+function codexBrowserSignInUrl(line) {
+  // Only the official CLI's first authorization page, never a callback or a code.
+  let url;
+  try { url = new URL(line.trim()); } catch (_) { return ""; }
+  if (url.origin !== "https://auth.openai.com" || url.pathname !== "/oauth/authorize" || url.username || url.password || url.hash
+      || url.searchParams.get("response_type") !== "code" || !url.searchParams.get("state") || !url.searchParams.get("code_challenge")) return "";
+  let redirect;
+  try { redirect = new URL(url.searchParams.get("redirect_uri")); } catch (_) { return ""; }
+  return redirect.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(redirect.hostname)
+    && redirect.pathname === "/auth/callback" && redirect.port && !redirect.username && !redirect.password ? url.href : "";
+}
+
 class CodexTranslationProvider {
   constructor(runtime = null, engine = "codex") {
     this.runtime = runtime;
@@ -143,9 +156,10 @@ class CodexTranslationProvider {
       env: process.env, platform: process.platform
     };
   }
-  run(executable, args, timeout, input = null) {
+  run(executable, args, timeout, input = null, { onBrowserUrl, signal } = {}) {
     return new Promise(resolve => {
       if (this.disposed) return resolve({ code: null, stdout: "" });
+      if (signal?.aborted) return resolve({ code: null, reason: "cancelled" });
       const { fs, path, os, spawn, env } = this.system();
       let child, directory, timer, closed = false, stdout = "", stderr = "";
       const checkLogin = args.at(-1) === "status";
@@ -153,6 +167,7 @@ class CodexTranslationProvider {
         if (closed) return;
         closed = true;
         clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
         this.active.delete(cancel);
         if (directory) void fs.promises.rmdir(directory).catch(() => {});
         resolve({ code, stdout, stderr, reason });
@@ -161,14 +176,16 @@ class CodexTranslationProvider {
         try { child?.kill(); } catch (_) { /* already closed */ }
         finish(null, reason);
       };
+      const abort = () => cancel();
       try {
         directory = fs.mkdtempSync(path.join(os.tmpdir(), "snm-codex-translation-"));
-        child = spawn(executable, args, { cwd: directory, env: codexTranslationEnvironment(env, this.engine), shell: false, windowsHide: true, stdio: ["pipe", "pipe", checkLogin ? "pipe" : "ignore"] });
+        child = spawn(executable, args, { cwd: directory, env: codexTranslationEnvironment(env, this.engine), shell: false, windowsHide: true, stdio: ["pipe", "pipe", checkLogin || onBrowserUrl ? "pipe" : "ignore"] });
       } catch (_) { finish(null, "unavailable"); return; }
       this.active.add(cancel);
       timer = setTimeout(() => cancel("timeout"), timeout);
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", chunk => {
+        if (onBrowserUrl) return;
         stdout += chunk;
         if (stdout.length > 480_000) cancel("output-limit");
       });
@@ -176,9 +193,23 @@ class CodexTranslationProvider {
         child.stderr.setEncoding("utf8");
         child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-4096); });
       }
+      if (onBrowserUrl) {
+        child.stderr.setEncoding("utf8");
+        let line = "", sent = false;
+        child.stderr.on("data", chunk => {
+          if (closed || sent) return;
+          const lines = (line + chunk).split(/\r?\n/);
+          line = lines.pop().slice(-8192);
+          for (const candidate of lines) {
+            const link = codexBrowserSignInUrl(candidate);
+            if (link) { sent = true; line = ""; try { onBrowserUrl(link); } catch (_) {} break; }
+          }
+        });
+      }
       child.stdin.on("error", () => {});
       child.once("error", () => finish(null, "unavailable"));
       child.once("close", code => finish(code));
+      signal?.addEventListener("abort", abort, { once: true });
       child.stdin.end(input ?? undefined, "utf8");
     });
   }
@@ -203,20 +234,27 @@ class CodexTranslationProvider {
       const result = await this.run(executable, ["login", ...CODEX_TRANSLATION_CONFIG, "status"], 8_000);
       const report = `${result.stdout}\n${result.stderr}`;
       const state = result.code === 0 && /logged in using chatgpt/i.test(report) ? "ready"
+        : result.code === 0 ? "other-auth"
         : result.reason || /error loading configuration|failed to resolve/i.test(report) ? "unavailable" : "login";
       return { executable, state, at: Date.now() };
     })();
     try { return this.checked = await this.check; }
     finally { this.check = null; }
   }
-  async login() {
+  async login({ onBrowserUrl = () => {}, signal } = {}) {
     const { executable, state } = await this.status(true);
-    if (this.engine !== "codex" || !executable || state === "ready") return { state };
-    if (!this.signIn) {
-      this.signIn = this.run(executable, ["login", ...CODEX_TRANSLATION_CONFIG], 180_000).finally(() => { this.signIn = null; });
-    }
-    await this.signIn;
-    return this.status(true);
+    if (signal?.aborted) return { state: "cancelled" };
+    if (this.engine !== "codex" || !executable || state !== "login") return { state };
+    if (this.signIn) return { state: "busy" };
+    this.signIn = this.run(executable, ["login", ...CODEX_TRANSLATION_CONFIG], 180_000, null, { onBrowserUrl, signal });
+    try {
+      const attempt = await this.signIn;
+      if (signal?.aborted || attempt.reason === "cancelled") return { state: "cancelled" };
+      const verified = await this.status(true);
+      if (signal?.aborted) return { state: "cancelled" };
+      if (verified.state === "ready" || verified.state !== "login") return verified;
+      return { state: attempt.reason === "timeout" ? "timeout" : "sign-in-failed" };
+    } finally { this.signIn = null; }
   }
   translate(text, _source, target, enabled, rules = []) {
     const claude = this.engine === "claude", name = claude ? "Claude" : "Codex";
@@ -2310,6 +2348,18 @@ Codex로 번역 사용|Use Codex for translation|Dùng Codex để dịch
 Codex CLI 설치 안내|Codex CLI installation guide|Hướng dẫn cài đặt Codex CLI
 연결 다시 확인|Check connection again|Kiểm tra lại kết nối
 ChatGPT로 로그인|Sign in with ChatGPT|Đăng nhập bằng ChatGPT
+Codex 연결|Connect Codex|Kết nối Codex
+로그인 창 열기|Open sign-in page|Mở trang đăng nhập
+연결 취소|Cancel connection|Hủy kết nối
+Codex 로그인 안내|Codex sign-in guide|Hướng dẫn đăng nhập Codex
+연결됨 · Codex CLI로 번역합니다.|Connected · Using Codex CLI for translation.|Đã kết nối · Đang dùng Codex CLI để dịch.
+아직 연결되지 않았습니다. Codex 연결을 누르면 브라우저에서 ChatGPT 로그인이 열립니다.|Not connected yet. Select Connect Codex to sign in to ChatGPT in your browser.|Chưa kết nối. Chọn Kết nối Codex để đăng nhập ChatGPT trong trình duyệt.
+브라우저에서 로그인한 뒤 이 화면으로 돌아오세요. 완료되면 자동으로 연결됩니다.|Sign in in your browser, then return here. The connection is applied automatically.|Đăng nhập trong trình duyệt rồi quay lại đây. Kết nối sẽ tự động được áp dụng.
+연결을 취소했습니다. 다시 연결하거나 기존 번역 엔진을 사용할 수 있습니다.|Connection canceled. Try again or keep your existing translation engine.|Đã hủy kết nối. Thử lại hoặc giữ công cụ dịch hiện tại.
+로그인 시간이 초과됐습니다. Codex 연결을 눌러 다시 시도해 주세요.|Sign-in timed out. Select Connect Codex to retry.|Đã hết thời gian đăng nhập. Chọn Kết nối Codex để thử lại.
+Codex 로그인을 확인하지 못했습니다. 브라우저에서 완료됐는지 확인하고 다시 연결해 주세요.|Could not verify Codex sign-in. Check that it completed in your browser, then reconnect.|Không xác minh được đăng nhập Codex. Hãy kiểm tra trong trình duyệt rồi kết nối lại.
+다른 방식으로 Codex CLI에 로그인되어 있습니다. 기존 인증을 변경하지 않았습니다. ChatGPT 로그인으로 전환하려면 공식 안내를 확인해 주세요.|Codex CLI is signed in with another method. Its credentials were not changed. See the official guide to switch to ChatGPT sign-in.|Codex CLI đang dùng cách đăng nhập khác. Thông tin xác thực không bị thay đổi. Xem hướng dẫn để chuyển sang đăng nhập ChatGPT.
+다른 화면에서 Codex 로그인이 진행 중입니다. 완료 후 연결을 다시 확인해 주세요.|Codex sign-in is already in progress in another view. Check the connection again when it finishes.|Đang đăng nhập Codex ở màn hình khác. Hãy kiểm tra kết nối sau khi hoàn tất.
 ChatGPT 로그인 필요 · 기존 Codex 계정으로 연결하세요.|Sign-in required · Use your existing Codex account.|Cần đăng nhập · Dùng tài khoản Codex hiện có.
 Codex CLI 연결 확인 중…|Checking Codex CLI connection…|Đang kiểm tra kết nối Codex CLI…
 브라우저의 ChatGPT 로그인을 완료해 주세요…|Finish signing in to ChatGPT in your browser…|Hoàn tất đăng nhập ChatGPT trong trình duyệt…
@@ -2712,11 +2762,13 @@ function renderTranslationEngine(parent, plugin) {
   const status = box.createEl("p", { cls: "setting-item-description", attr: { role: "status", "aria-live": "polite" } });
   const controls = box.createDiv();
   const card = box.createDiv({ cls: "snm-setup-dependency-card" });
-  let choice = plugin.translationEngine(), revision = 0, select;
+  let choice = plugin.translationEngine(), revision = 0, select, loginController;
   new Setting(controls).setName("번역 엔진").setDesc("워크노트, Jira 댓글, 주간 보고서 번역에 공통으로 사용합니다.")
     .addDropdown(dropdown => {
       select = dropdown.addOption("translate", "Translate").addOption("codex", "Codex CLI").addOption("claude", "Claude CLI").setValue(choice);
       dropdown.onChange(async value => {
+        loginController?.abort();
+        revision++;
         choice = value;
         if (value === "translate") {
           select.setDisabled(true);
@@ -2745,21 +2797,49 @@ function renderTranslationEngine(parent, plugin) {
     const checking = claude ? "Claude CLI 연결 확인 중…" : "Codex CLI 연결 확인 중…";
     const result = card.createEl("p", { cls: "snm-translation-engine-state", attr: { role: "status", "aria-live": "polite" }, text: checking });
     const actions = card.createDiv({ cls: "snm-setup-inline-actions" });
-    const button = (text, run, primary = false) => {
+    const currentView = () => current === revision && box.isConnected;
+    const button = (text, run, primary = false, lock = true) => {
       const el = actions.createEl("button", { text, cls: primary ? "mod-cta" : undefined });
       el.addEventListener("click", async () => {
-        [...actions.children].forEach(child => child.disabled = true);
+        if (!currentView()) return;
+        if (lock) [...actions.children].forEach(child => child.disabled = true);
         try { await run(); }
-        catch (_) { if (current === revision) result.setText("번역 엔진을 설정하지 못했습니다. 다시 시도해 주세요."); }
-        finally { if (current === revision) [...actions.children].forEach(child => child.disabled = false); }
+        catch (_) { if (currentView()) result.setText("번역 엔진을 설정하지 못했습니다. 다시 시도해 주세요."); }
+        finally { if (lock && currentView()) [...actions.children].forEach(child => child.disabled = false); }
       });
     };
+    const activate = async (canApply = currentView) => {
+      if (!canApply()) return;
+      select.setDisabled(true);
+      try {
+        await plugin.setTranslationEngine(engine, canApply);
+        if (canApply()) draw();
+      } finally { select.setDisabled(false); }
+    };
+    const login = async () => {
+      const controller = new AbortController();
+      loginController = controller;
+      actions.empty();
+      result.setText("브라우저에서 로그인한 뒤 이 화면으로 돌아오세요. 완료되면 자동으로 연결됩니다.");
+      button("연결 취소", () => { controller.abort(); show("cancelled"); }, false, false);
+      try {
+        const { state } = await plugin.getCodexTranslation().login({ signal: controller.signal, onBrowserUrl: url => {
+          if (currentView() && !controller.signal.aborted) button("로그인 창 열기", () => shell.openExternal(url), true, false);
+        } });
+        if (!currentView() || controller.signal.aborted) return;
+        if (state === "ready") {
+          try { await activate(() => currentView() && !controller.signal.aborted); }
+          catch (error) { show("ready"); throw error; }
+        } else show(state);
+      } finally { if (loginController === controller) loginController = null; }
+    };
     const show = state => {
-      if (current !== revision) return;
+      if (!currentView()) return;
       actions.empty();
       if (state === "ready") {
-        result.setText(claude ? "연결됨 · Claude CLI가 API 키 설정을 인식했습니다." : "연결됨 · Codex CLI의 ChatGPT 로그인 확인");
-        if (plugin.translationEngine() !== engine) button(claude ? "Claude로 번역 사용" : "Codex로 번역 사용", async () => { await plugin.setTranslationEngine(engine); if (current === revision) draw(); }, true);
+        const active = plugin.translationEngine() === engine;
+        result.setText(claude ? "연결됨 · Claude CLI가 API 키 설정을 인식했습니다." : active ? "연결됨 · Codex CLI로 번역합니다." : "연결됨 · Codex CLI의 ChatGPT 로그인 확인");
+        if (!active) button(claude ? "Claude로 번역 사용" : "Codex로 번역 사용", () => activate(), true);
       } else if (state === "missing") {
         result.setText(claude ? "Claude CLI를 찾지 못했습니다. 설치 후 Obsidian을 다시 열고 확인해 주세요." : "Codex CLI를 찾지 못했습니다. 설치 후 Obsidian을 다시 열고 확인해 주세요.");
         button(claude ? "Claude CLI 설치 안내" : "Codex CLI 설치 안내", () => shell.openExternal(claude ? "https://code.claude.com/docs/en/quickstart" : CODEX_TRANSLATION_URL), true);
@@ -2767,12 +2847,17 @@ function renderTranslationEngine(parent, plugin) {
         result.setText("Claude CLI가 API 키를 인식하지 못했습니다. PC 환경에 ANTHROPIC_API_KEY를 설정한 뒤 Obsidian을 다시 열어 주세요.");
         button("Claude 연결 안내", () => shell.openExternal(CLAUDE_TRANSLATION_URL), true);
       } else {
-        result.setText(state === "login" ? "ChatGPT 로그인 필요 · 기존 Codex 계정으로 연결하세요." : "Codex CLI를 실행하지 못했습니다. 설치 상태를 확인해 주세요.");
-        if (state === "login") button("ChatGPT로 로그인", async () => {
-          result.setText("브라우저의 ChatGPT 로그인을 완료해 주세요…");
-          try { show((await plugin.getCodexTranslation().login()).state); }
-          catch (_) { show("unavailable"); }
-        }, true);
+        const messages = {
+          login: "아직 연결되지 않았습니다. Codex 연결을 누르면 브라우저에서 ChatGPT 로그인이 열립니다.",
+          cancelled: "연결을 취소했습니다. 다시 연결하거나 기존 번역 엔진을 사용할 수 있습니다.",
+          timeout: "로그인 시간이 초과됐습니다. Codex 연결을 눌러 다시 시도해 주세요.",
+          "sign-in-failed": "Codex 로그인을 확인하지 못했습니다. 브라우저에서 완료됐는지 확인하고 다시 연결해 주세요.",
+          "other-auth": "다른 방식으로 Codex CLI에 로그인되어 있습니다. 기존 인증을 변경하지 않았습니다. ChatGPT 로그인으로 전환하려면 공식 안내를 확인해 주세요.",
+          busy: "다른 화면에서 Codex 로그인이 진행 중입니다. 완료 후 연결을 다시 확인해 주세요."
+        };
+        result.setText(messages[state] || "Codex CLI를 실행하지 못했습니다. 설치 상태를 확인해 주세요.");
+        if (["login", "cancelled", "timeout", "sign-in-failed"].includes(state)) button("Codex 연결", login, true);
+        button("Codex 로그인 안내", () => shell.openExternal(CODEX_TRANSLATION_AUTH_HELP));
       }
       button("연결 다시 확인", check);
     };
@@ -14166,9 +14251,10 @@ class CltServiceNowWorkNotes extends Plugin {
 
   translationEngine() { return ["codex", "claude"].includes(this.settings?.translationEngine) ? this.settings.translationEngine : "translate"; }
 
-  async setTranslationEngine(engine) {
+  async setTranslationEngine(engine, shouldApply = () => true) {
     if (this.translationEngine() === engine || !["translate", "codex", "claude"].includes(engine)) return;
     if (engine !== "translate" && (await this.getCliTranslation(engine).status()).state !== "ready") throw new Error("CLI 연결을 확인해 주세요.");
+    if (!shouldApply()) return;
     const previous = this.settings.translationEngine;
     this.settings.translationEngine = engine;
     try { await this.savePluginData(); }
