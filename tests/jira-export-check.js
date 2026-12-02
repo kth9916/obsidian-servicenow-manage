@@ -11,7 +11,7 @@ if (!dateRangeRule?.includes("repeat(auto-fit, minmax(min(100%, 166px), 1fr))") 
 
 const required = [
   ".opus-jira-export-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; overflow-y: auto; }",
-  'const DASHBOARD_RUNTIME_VERSION = "2.11.4";',
+  'const DASHBOARD_RUNTIME_VERSION = "2.11.5";',
   'exportButton.textContent = "Jira 용 Export";',
   "function openJiraExportModal()",
   "function buildJiraExportPayload(tasks, fields)",
@@ -55,7 +55,7 @@ const required = [
   'document.createTextNode("선택한 To-Do와 임시 메모를 영어로 번역")',
   "function syncTranslationOption()",
   "async function ensureEnglishTranslations()",
-  'plugin.translateTextForExport(source, "en")',
+  'plugin.translateTextForExport(source, "en", { showProgress: false })',
   'await plugin.translateCliItems(entries.map(([, source]) => source), "en"',
   "function matchesExportFilters(task)",
   'excludeCompleted && task.status === "done"',
@@ -130,7 +130,7 @@ if (!dashboard.includes('.opus-jira-export-preview [data-jira-field="ticket"]'))
 if (!dashboard.includes("width: min(1580px, 98vw)")) throw new Error("Jira Export modal width was not expanded");
 
 const main = fs.readFileSync(path.join(root, "main.js"), "utf8");
-if (!main.includes('async translateTextForExport(content, target = "en")')
+if (!main.includes('async translateTextForExport(content, target = "en", { showProgress = true } = {})')
     || !main.includes('this.translateWithBudget(translate.api, masked, "auto", target)')) {
   throw new Error("Jira Export English translation bridge is missing");
 }

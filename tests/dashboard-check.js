@@ -55,7 +55,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.4";
+const DASHBOARD_RUNTIME_VERSION = "2.11.5";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const editableDateColumns = new Set(["releaseDate", "scheduledDate", "lastChecked"]);
@@ -9969,7 +9969,16 @@ function openJiraExportModal() {
                         }
                     } });
                 if (incomplete || entries.some(([key]) => !jiraEnglishCache.has(key))) throw Error("일부 항목의 번역 결과가 없습니다. 확인된 번역은 유지했습니다.");
-            } else for (const [key, source] of pending) jiraEnglishCache.set(key, await plugin.translateTextForExport(source, "en"));
+            } else if (pending.size) {
+                const progress = plugin.startTranslationProgress?.(pending.size);
+                try {
+                    for (const [key, source] of pending) {
+                        if (!backdrop.isConnected) return false;
+                        jiraEnglishCache.set(key, await plugin.translateTextForExport(source, "en", { showProgress: false }));
+                        progress?.advance();
+                    }
+                } finally { progress?.close(); }
+            }
             translationHelp.textContent = "영어 번역이 적용되었습니다. 원본 To-Do는 변경되지 않습니다.";
             return true;
         } catch (error) {

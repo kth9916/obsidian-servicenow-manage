@@ -113,6 +113,11 @@ class Element {
         { ...entry("asset", "05"), type: "Attachment", url: "https://example.test/file" }, entry("empty", "06", " ")]
     };
     const { p, calls, shown, saves, root } = fixture(ticket);
+    const progress = [];
+    p.startTranslationProgress = total => {
+      progress.push(total);
+      return { advance: () => progress.push("advance"), close: () => progress.push("closed") };
+    };
     let release;
     const send = p.translateWithBudget;
     p.translateWithBudget = async (...args) => {
@@ -126,6 +131,7 @@ class Element {
     await p.translateTicket(id, "ko", { priorityEntryIds: ["off"] });
     await tick();
     assert.deepEqual(calls, ["live"], "visible uncached card beats descriptions, filters and stored chronological order");
+    assert.deepEqual(progress, [5, "advance"], "count only uncached text and advance after each result");
     assert.deepEqual(shown, [["ko", "live", "한글 live"]]);
     assert.equal(saves.length, 0, "first card is displayed before any disk batch or later result");
     assert.equal(root.renders, undefined, "card-only updates do not redraw the ticket root");
@@ -137,9 +143,11 @@ class Element {
     assert.equal(saves.at(-1).tickets[id].entries[0].translations.ko, "한글 hidden");
     assert.equal(root.renders, 2, "only description changes repaint the root summary");
     assert.equal(p.translating.size, 0);
+    assert.deepEqual(progress, [5, ...Array(5).fill("advance"), "closed"]);
   }
   {
     const { p, calls, shown } = fixture({ entries: [entry("saved", "01", "source", { ko: "기존" })] });
+    p.startTranslationProgress = () => assert.fail("fully cached work notes must not open a notice");
     await p.translateTicket(id, "ko", { priorityEntryIds: ["saved"] });
     assert.deepEqual(calls, []);
     assert.deepEqual(shown, []);

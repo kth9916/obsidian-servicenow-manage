@@ -387,13 +387,23 @@ class JiraTicketWorkspace {
           if(changed.length){
             try{await this.save(newest)}catch(error){for(const [comment,value] of changed)if(comment.translations[language]===value)delete comment.translations[language];throw error;}
           }
+          return changed.length;
         }});
         if(incomplete&&fresh())throw Error("일부 댓글 번역 결과를 확인하지 못했습니다. 해당 댓글은 원문을 유지했습니다.");
       });
       this.translationTail=job.catch(()=>{});
       return job;
     }
-    for(const item of comments.slice()){
+    const snapshot=await this.read(ticket), seen=new Set();
+    const pending=comments.filter(item=>{
+      const found=snapshot?.comments.find(c=>c.issueId===item.issueId&&c.id===item.id&&c.hash===item.hash);
+      const id=JSON.stringify([item.issueId,item.id,item.hash]);
+      if(!found||seen.has(id)||!String(found.body||"").trim()||found.translations?.[language])return false;
+      seen.add(id);return true;
+    });
+    if(this.disposed||site!==this.connection.prefs.site||!isCurrent())return;
+    const progress=this.plugin.startTranslationProgress?.(pending.length);
+    try { for(const item of pending){
       if(this.disposed||site!==this.connection.prefs.site||!isCurrent())return;
       const saved=await this.read(ticket),found=saved?.comments.find(c=>c.issueId===item.issueId&&c.id===item.id&&c.hash===item.hash),source=found?{...found}:null;
       if(!source||!String(source.body||"").trim()||source.translations?.[language])continue;
@@ -402,15 +412,15 @@ class JiraTicketWorkspace {
         if(this.disposed||site!==this.connection.prefs.site)return;
         const images=[],prefix=`SNMJIRAMEDIA${jiraHash(source.body)}X`;
         const input=source.body.replace(/!\[\[([^\]]+)\]\]/g,embed=>{const token=`${prefix}${images.length}END`;images.push({token,embed});return token;});
-        let text=await this.plugin.translateTextForExport(input,language);if(!String(text||"").trim())throw Error("번역 결과가 비어 있습니다.");
+        let text=await this.plugin.translateTextForExport(input,language,{showProgress:false});if(!String(text||"").trim())throw Error("번역 결과가 비어 있습니다.");
         text=String(text);for(const {token,embed} of images){if(text.split(token).length!==2)throw Error("번역 결과에서 이미지 위치를 확인하지 못했습니다. 원문으로 표시합니다.");text=text.replace(token,()=>embed);}
         const syncing=this.inflight.get(identity);if(syncing)await syncing.catch(()=>{});
         if(this.disposed||site!==this.connection.prefs.site)return;
         const bundle=await this.read(ticket),current=bundle?.comments.find(c=>c.issueId===source.issueId&&c.id===source.id&&c.hash===source.hash);
-        if(current){current.translations||={};current.translations[language]=text;await this.save(bundle)}
+        if(current){current.translations||={};current.translations[language]=text;await this.save(bundle);return true;}
       }).finally(()=>{if(this.translationJobs.get(key)===job)this.translationJobs.delete(key)});this.translationJobs.set(key,job);this.translationTail=job.catch(()=>{});}
-      await job;
-    }
+      if(await job&&!this.disposed&&site===this.connection.prefs.site&&isCurrent())progress?.advance();
+    } } finally { progress?.close(); }
   }
   async transitions(key) {
     const values=await this.connection.readTool("listJiraIssueTransitions",{cloudId:this.connection.prefs.cloudId,issueIdOrKey:jiraKey(key),expand:"transitions.fields"});return values.find(v=>Array.isArray(v.transitions))?.transitions||[];

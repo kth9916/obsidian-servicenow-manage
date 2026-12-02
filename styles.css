@@ -2621,3 +2621,43 @@ button.mod-warning:hover {
 .snm-translation-budget input[type=number] { max-width:100%; width:100%; box-sizing:border-box; }
 .snm-translation-budget-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .snm-translation-budget-confirm { display:flex; align-items:center; gap:8px; margin:12px 0; }
+/* Foreground translation in Obsidian's notice area. */
+.snm-translation-notice {
+  display: grid;
+  gap: 7px;
+  min-inline-size: min(190px, 55vw);
+}
+.snm-translation-notice-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-weight: var(--font-semibold, 600);
+}
+.snm-translation-notice-count {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+}
+.snm-translation-notice progress {
+  display: block;
+  inline-size: 100%;
+  block-size: 5px;
+  accent-color: var(--interactive-accent);
+  border-radius: 4px;
+}
+.snm-translation-notice-spinner {
+  flex: none;
+  inline-size: 11px;
+  block-size: 11px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: snm-translation-spin 0.85s linear infinite;
+}
+@keyframes snm-translation-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .snm-translation-notice-spinner { animation: none; }
+  .snm-translation-notice progress:indeterminate { animation: none; }
+}
