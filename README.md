@@ -1,10 +1,12 @@
 # ServiceNow Manage
 
-### Optional Google Cloud translation usage
+## 2.21.0: CLI translation, localized guides, and reusable weekly reports
 
-- In the translation budget settings, select **Google 계정 연결**, approve Google's read-only consent, and select the project used by the translation API key by name. No ID entry is needed. The app uses the existing Desktop OAuth client and discovers the character quota automatically. It requests Cloud read-only project/quota discovery and Monitoring read access; it does not reuse Drive tokens.
-- Cloud Monitoring and the local monthly translation cap are separate. The settings display the project's confirmed monthly character count in KST and the local amount still pending or unconfirmed. A connected budget uses the Cloud count instead of the manual starting count and reserves outgoing characters before dispatch. Failed or uncertain local requests keep their reservation. Disconnecting restores the manual-budget workflow, without deleting counted requests.
-- Usage checks coalesce within one minute and run after translation, with a delayed follow-up for metric propagation. Monitoring is not instant; requests from other apps or devices can be missing until Google reports them. A configured connection with an unavailable or stale read blocks new plugin translations until the next successful check. This does not change Google quotas or billing and is not a provider-side, project-wide stop.
+See the [2.21.0 patch notes](releases/2.21.0.md) for the full changes and upgrade instructions.
+
+- Choose Translate, Codex CLI, or Claude CLI. The optional CLI engines support per-engine model and effort selection, a personal glossary, and batching of uncached items. The local monthly cap and existing translations are preserved; no Google Cloud usage connection is needed.
+- Use Korean, English, or Vietnamese for supported menus, the in-app guide, and newly generated work-note and Jira-comment filenames. Automatic description translation stays opt-in and separate from the interface language.
+- Preserve Jira Export field order and save, reopen, or copy weekly report snapshots. Jira comments retain table structure; ticket work logs remain in their managed panel; To-Do cards can be dragged from their title or body.
 
 ## 2.20.0: local monthly translation budget
 

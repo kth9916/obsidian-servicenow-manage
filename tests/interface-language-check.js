@@ -22,10 +22,10 @@ const api = new Function("TFile", "parseWikiLink", "normalizeTicketId", "normali
 
 assert.equal(api.interfaceLanguage("ru"), "ko");
 assert.equal(api.interfaceCaption("en", "✅ To-Do 보드"), "✅ To-do board");
-assert.equal(api.interfaceCaption("vi", "SR0000001 ServiceNow 워킹노트"), "SR0000001 Ghi chú công việc ServiceNow");
+assert.equal(api.interfaceCaption("vi", "SR0000000 ServiceNow 워킹노트"), "SR0000000 Ghi chú công việc ServiceNow");
 assert.equal(api.interfaceCaption("ko", "저장"), "저장");
 assert.equal(api.interfaceCaption("en", "Synthetic user prose"), "Synthetic user prose");
-const id = "SR0000001";
+const id = "SR0000000";
 assert.equal(api.localizedWorkNoteBasename(id, "ko"), id + " 워킹노트");
 assert.equal(api.localizedWorkNoteBasename(id, "en"), id + " WorkingNote");
 assert.equal(api.localizedWorkNoteBasename(id, "vi"), id + " Ghi chú công việc");

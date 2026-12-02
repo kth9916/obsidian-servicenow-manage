@@ -81,7 +81,7 @@ const plugin = {
   openTodoWorkflowSettings() { callbacks.push("settings"); },
   openTicketWorkLogEntry(...args) { callbacks.push(args); }
 };
-const attach = (block, type = "todo") => mount.call(plugin, block, file, "CR0000001", type);
+const attach = (block, type = "todo") => mount.call(plugin, block, file, "CR0000000", type);
 const hidden = block => block.classes.has("clt-ticket-heading-action-mounted");
 
 {
@@ -104,7 +104,7 @@ const hidden = block => block.classes.has("clt-ticket-heading-action-mounted");
   assert.equal(history.children.length, 0);
   button.handlers.click();
   configure.handlers.click();
-  assert.deepEqual(callbacks.splice(0), [[file, "CR0000001"], "settings"]);
+  assert.deepEqual(callbacks.splice(0), [[file, "CR0000000"], "settings"]);
 
   const wrapper = heading.parentElement;
   heading.remove();
@@ -175,7 +175,7 @@ function checkNote(markdown, label) {
 }
 
 for (const title of ["## To-Do", "## ✅ To-Do", "### To Do", "## To-Do]"]) {
-  checkNote(["## 작업 일지", "### 2026-01-01 | 이전 기록", title, "", "```clt-ticket-todo-actions", "ticket: CR0000001", "```"].join("\n"), title);
+  checkNote(["## 작업 일지", "### 2026-01-01 | 이전 기록", title, "", "```clt-ticket-todo-actions", "ticket: CR0000000", "```"].join("\n"), title);
 }
 for (const filePath of JSON.parse(process.env.SNM_TICKET_LAYOUT_FILES || "[]")) {
   const ticket = path.basename(filePath, ".md");

@@ -5,9 +5,9 @@ const snippets = ["normalizedHeadingText", "stripWorkLogEntryPrefix", "extractTi
 const { parse, pack } = new Function(snippets + "\nreturn { parse: extractTicketWorkLogs, pack: packTicketWorkLogs };")();
 const first = "- 2026-11-02 09:33 : Activity\n    - Result: [[Wiki/Details|Details]]\n    - Sample:\n    ```sql\n    select 1\n    ```";
 const last = "- 2026-11-25 09:33 : Latest\n    - Detail: [[Another note]]";
-const prefix = "---\nid: CR0000001\nstatus: In Progress\n---\n\n## 📝 작업 일지\n\n";
+const prefix = "---\nid: CR0000000\nstatus: In Progress\n---\n\n## 📝 작업 일지\n\n";
 const suffix = "\n## To-Do\n- [ ] 2026-11-20 : Do not move\n\n## 회의록\nManual text\n";
-const legacy = prefix + "```clt-ticket-worklog-actions\nticket: CR0000001\n```\n\n" + first + "\n\n" + last + "\n\n" + suffix;
+const legacy = prefix + "```clt-ticket-worklog-actions\nticket: CR0000000\n```\n\n" + first + "\n\n" + last + "\n\n" + suffix;
 const packed = pack(legacy);
 const logs = parse(packed);
 assert.equal(logs.length, 2);

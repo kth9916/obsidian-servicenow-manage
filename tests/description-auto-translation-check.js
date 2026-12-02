@@ -16,7 +16,7 @@ const Methods = new Function("console", "normalizeTicketId",
   range("  async syncTicketStatus(", "  async syncAllTicketStatuses(") +
   "};"
 )({ warn() {} }, value => value);
-const a = "CR0000001", b = "SR0000001";
+const a = "CR0000000", b = "SR0000000";
 const url = "https://example.com/test?q=1";
 const sample = () => ({
   description: "Description only " + url,
