@@ -540,11 +540,11 @@ class Notice extends ObsidianNotice {
 }
 
 function isWorkspaceRenameLinkNotice(value) {
-  const text = String(value || "").trim().replace(/\s+/g, " ");
+  const text = String(value || "").normalize("NFKC").replace(/\p{Cf}/gu, "").trim().replace(/\s+/g, " ");
   // Obsidian's dialogue.msg-updated-links success message, not warnings,
   // unrelated notices, or its confirmation dialogue.
   return /^Updated \d[\d,.]* links? in \d[\d,.]* files?[.!]?$/i.test(text)
-    || /^\d[\d,.]*\s*개 파일\s*(?:의|에서)\s*\d[\d,.]*\s*개(?: 링크)? 링크를 업데이트했습니다[.!]?$/.test(text)
+    || /^\d[\d,.]*\s*개\s*파일\s*(?:의|에서)\s*\d[\d,.]*\s*개(?:\s*링크)?\s*링크를\s*업데이트했습니다[.!]?$/.test(text)
     || /^Đã cập nhật \d[\d,.]* liên kết trong \d[\d,.]* (?:tập tin|tệp)[.!]?$/i.test(text);
 }
 
@@ -552,12 +552,13 @@ function watchWorkspaceRenameNotices(doc) {
   const Observer = doc?.defaultView?.MutationObserver;
   if (!Observer || !doc.body) return () => {};
   const selector = ".notice-container .notice";
-  const previous = new Set(doc.querySelectorAll(selector));
+  const previous = new WeakSet(doc.querySelectorAll(selector));
   const suppress = node => {
     const notice = node?.closest?.(selector);
     if (notice && !previous.has(notice) && isWorkspaceRenameLinkNotice(notice.textContent)) {
       notice.classList.add("snm-batched-link-notice");
       notice.setAttribute("aria-hidden", "true");
+      notice.hidden = true;
     }
   };
   const scan = records => {
@@ -566,12 +567,14 @@ function watchWorkspaceRenameNotices(doc) {
       for (const node of record.addedNodes || []) {
         if (node.nodeType !== 1) continue;
         suppress(node);
-        node.querySelectorAll?.(".notice").forEach(suppress);
+        if (node.childElementCount) node.querySelectorAll(selector).forEach(suppress);
       }
     }
   };
   const observer = new Observer(scan);
-  observer.observe(doc.querySelector(".notice-container") || doc.body, { subtree: true, childList: true, characterData: true });
+  // The app may have more than one notice container, or create a new one
+  // while the settings window is open. Observe them all for this batch.
+  observer.observe(doc.body, { subtree: true, childList: true, characterData: true });
   return () => { scan(observer.takeRecords()); observer.disconnect(); };
 }
 
@@ -598,6 +601,7 @@ function createWorkspaceLocaleNotice(doc, locale, notify = fragment => new Notic
   const notice = notify(fragment);
   let closed = false, done = 0, total = 0, timer;
   return {
+    ownerDocument: notice.noticeEl?.ownerDocument || card.ownerDocument,
     phase(text, count = 0) {
       if (closed) return;
       done = 0; total = count;
@@ -4739,7 +4743,7 @@ function renderInterfaceLanguageSetting(container, plugin) {
       dropdown.setValue(interfaceLanguage(plugin.settings.interfaceLanguage));
       dropdown.onChange(async value => {
         dropdown.setDisabled(true);
-        try { await plugin.setInterfaceLanguage(value); }
+        try { await plugin.setInterfaceLanguage(value, container.ownerDocument); }
         catch (_) {
           dropdown.setValue(interfaceLanguage(plugin.settings.interfaceLanguage));
           new Notice(plugin.uiCaption("기본 언어를 저장하지 못했습니다."));
@@ -11308,6 +11312,7 @@ class CltServiceNowWorkNotes extends Plugin {
       this.ensureDateTimeNowControls?.(doc);
       this.ensureDashboardInterfaceDialogs?.(doc);
     }
+    this.refreshWorkspaceLinkNotices?.();
   }
 
   ensureDashboardInterfaceDialogs(doc) {
@@ -11985,13 +11990,15 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   queueTicketChangeNotice({ kind = "other", ticketId = "", message = "", failed = false, duration = 7000 }) {
+    if (this.stopWorkspaceLinkNotices && kind === "worknotes" && !failed) return;
     this.ticketNoticeQueue.push({ kind, ticketId, message, failed, duration });
     if (this.ticketNoticeTimer) window.clearTimeout(this.ticketNoticeTimer);
     this.ticketNoticeTimer = window.setTimeout(() => this.flushTicketChangeNotices(), 7000);
   }
 
   flushTicketChangeNotices() {
-    const entries = this.ticketNoticeQueue.splice(0);
+    const entries = this.ticketNoticeQueue.splice(0)
+      .filter(entry => !this.stopWorkspaceLinkNotices || entry.kind !== "worknotes" || entry.failed);
     this.ticketNoticeTimer = null;
     if (!entries.length) return;
     if (entries.length < 3) {
@@ -12102,7 +12109,7 @@ class CltServiceNowWorkNotes extends Plugin {
     });
   }
 
-  async setInterfaceLanguage(value) {
+  async setInterfaceLanguage(value, sourceDocument) {
     const next = interfaceLanguage(value);
     const previous = this.settings.interfaceLanguage;
     if (next === interfaceLanguage(previous)) return;
@@ -12119,7 +12126,7 @@ class CltServiceNowWorkNotes extends Plugin {
     this.dateTimeNowDocuments?.forEach(dispose => dispose.refreshLanguage?.());
     this.refreshTodoWorkflowViews?.();
     this.app?.workspace?.trigger?.("servicenow-manage:interface-language-changed");
-    await this.reconcileWorkspaceLocale?.();
+    await this.reconcileWorkspaceLocale?.(sourceDocument);
     await this.ensurePinnedDashboardTab?.();
     if (this.settings.aiWikiEnabled && this.ensureAiWikiScaffold) {
       try { await this.ensureAiWikiScaffold(); }
@@ -12518,8 +12525,6 @@ class CltServiceNowWorkNotes extends Plugin {
     } catch (_) { return { ...result, pending: true }; }
     progress?.phase("파일 이름과 링크 변환 중…", candidates.length);
     this.workspaceLocaleRenames ||= new WeakSet();
-    const stopLinkNotices = this.startWorkspaceLinkNoticeBatch?.();
-    try {
     for (const item of candidates) {
       if (!current()) return { ...result, pending: true };
       const { file, from, to, mtime } = item;
@@ -12537,6 +12542,7 @@ class CltServiceNowWorkNotes extends Plugin {
         const dashboardPins = item.names === WORKSPACE_NOTE_NAMES.dashboard ? this.capturePinnedDashboardTabs?.(from) : null;
         this.workspaceLocaleRenames.add(file);
         try {
+          this.refreshWorkspaceLinkNotices?.();
           await fileManager.renameFile(file, to);
           if (file.path !== to) { result.pending = true; continue; }
           result.renamed++;
@@ -12552,32 +12558,51 @@ class CltServiceNowWorkNotes extends Plugin {
       } catch (_) { result.pending = true; }
       finally { progress?.advance(); }
     }
-    } finally { stopLinkNotices?.(); }
     return result;
   }
 
-  startWorkspaceLinkNoticeBatch() {
+  startWorkspaceLinkNoticeBatch(sourceDocument) {
     this.stopWorkspaceLinkNotices?.();
-    const stop = watchWorkspaceRenameNotices(document);
-    let timer;
+    const watchers = new Map();
+    let timer, closed = false;
+    const refresh = () => {
+      if (closed) return;
+      const docs = [globalThis.document, globalThis.activeDocument, sourceDocument, this.workspaceLocaleNotice?.ownerDocument,
+        this.workNotesSettingTab?.containerEl?.ownerDocument, this.setupWizardModal?.modalEl?.ownerDocument,
+        ...(this.popupLayoutDocuments?.keys() || [])];
+      for (const doc of docs) {
+        if (doc?.body && doc.defaultView && !doc.defaultView.closed && !watchers.has(doc)) {
+          watchers.set(doc, watchWorkspaceRenameNotices(doc));
+        }
+      }
+    };
     const close = () => {
+      if (closed) return;
+      closed = true;
       if (timer) window.clearTimeout(timer);
-      stop();
-      if (this.stopWorkspaceLinkNotices === close) this.stopWorkspaceLinkNotices = null;
+      for (const stop of watchers.values()) stop();
+      watchers.clear();
+      if (this.stopWorkspaceLinkNotices === close) {
+        this.stopWorkspaceLinkNotices = null;
+        this.refreshWorkspaceLinkNotices = null;
+      }
     };
     this.stopWorkspaceLinkNotices = close;
+    this.refreshWorkspaceLinkNotices = refresh;
+    refresh();
     return () => { if (this.stopWorkspaceLinkNotices === close) timer = window.setTimeout(close, 350); };
   }
 
-  showWorkspaceLocaleProgress(locale) {
+  showWorkspaceLocaleProgress(locale, sourceDocument) {
     this.workspaceLocaleNotice?.close();
-    this.workspaceLocaleNotice = createWorkspaceLocaleNotice(document, locale);
+    const doc = sourceDocument?.body && !sourceDocument.defaultView?.closed ? sourceDocument : globalThis.activeDocument || document;
+    this.workspaceLocaleNotice = createWorkspaceLocaleNotice(doc, locale);
     return this.workspaceLocaleNotice;
   }
 
-  async reconcileWorkspaceLocale() {
+  async reconcileWorkspaceLocale(sourceDocument) {
     const previous = this.workspaceLocaleWork || Promise.resolve();
-    let progress, finished = false;
+    let progress, stopLinkNotices, finished = false;
     const work = previous.catch(() => {}).then(async () => {
       if (this.syncDisposed) return;
       const root = this.rootFolder(), locale = interfaceLanguage(this.settings.interfaceLanguage);
@@ -12585,7 +12610,8 @@ class CltServiceNowWorkNotes extends Plugin {
       const states = this.data.workspaceLocaleUpgrades ||= {};
       const state = states[key] || {};
       if (state.propertyVersion === WORKSPACE_PROPERTY_VERSION && state.locale === locale) return;
-      progress = this.showWorkspaceLocaleProgress?.(locale);
+      progress = this.showWorkspaceLocaleProgress?.(locale, sourceDocument);
+      stopLinkNotices = this.startWorkspaceLinkNoticeBatch?.(sourceDocument);
       const current = () => !this.syncDisposed && this.rootFolder() === root && interfaceLanguage(this.settings.interfaceLanguage) === locale;
       const tickets = this.app.vault.getMarkdownFiles().filter(file => this.rootTicketIdFromPathStructure(file));
       const schemaCurrent = state.propertyVersion === WORKSPACE_PROPERTY_VERSION;
@@ -12616,6 +12642,7 @@ class CltServiceNowWorkNotes extends Plugin {
       if (progress) { progress.finish({ failed: true }); finished = true; }
       else new Notice("업무공간 자동 정리를 완료하지 못했습니다. 기존 파일을 사용하며 다음 실행 때 다시 확인합니다.", 6500);
     } finally {
+      stopLinkNotices?.();
       if (!finished) progress?.close();
       if (this.workspaceLocaleWork === work) this.workspaceLocaleWork = null;
     }
