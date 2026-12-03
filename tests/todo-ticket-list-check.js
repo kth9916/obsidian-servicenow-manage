@@ -35,7 +35,7 @@ const tableArea = { contains: target => target === button };
 const pages = [{ page: { id: "SR0000000", file: { name: "SR0000000" } }, todos: [] }];
 const notices = [];
 const handler = Function(
-  "tableArea", "pages", "openTicketTodoListModal", "Notice",
+  "tableArea", "pages", "openTicketTodoListModal", "dashboardNotice",
   `${dashboard.slice(start, end)}; return handleTodoListClick;`
 )(tableArea, pages, item => calls.push(item.page.id), function Notice(message) { notices.push(message); });
 

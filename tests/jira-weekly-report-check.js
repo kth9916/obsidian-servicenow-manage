@@ -53,7 +53,7 @@ async function checkArchiveUi(plugin, report) {
   }
   const document = { body: new Element("body"), createElement: tag => new Element(tag), addEventListener() {}, removeEventListener() {} };
   const renderArchive = new Function("document", "app", "Notice", "buildSavedJiraReportPayload", "copyJiraExportPayload", "copyJiraCellTextPayload",
-    fn(dashboard, "jiraWeeklyPeriod") + "\n" + fn(dashboard, "openJiraWeeklyReportArchive") + "\nreturn openJiraWeeklyReportArchive;"
+    fn(dashboard, "dashboardCaption") + "\n" + fn(dashboard, "dashboardNotice") + "\n" + fn(dashboard, "jiraWeeklyPeriod") + "\n" + fn(dashboard, "openJiraWeeklyReportArchive") + "\nreturn openJiraWeeklyReportArchive;"
   )(document, { plugins: { getPlugin: () => plugin } }, class { constructor(message) { notices.push(message); } },
     helpers.buildSavedJiraReportPayload, payload => copied.push(payload), payload => copied.push(payload));
   const opener = new Element("button");

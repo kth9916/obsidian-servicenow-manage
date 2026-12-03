@@ -1,0 +1,111 @@
+# Source caption	English	Vietnamese
+ChatGPT (웹 / 기타 환경)	ChatGPT (web or other environment)	ChatGPT (web hoặc môi trường khác)
+다른 AI	Other AI	AI khác
+AI Wiki 폴더는 업무 루트 아래의 일반 폴더명으로 입력하세요. 절대 경로·숨김 폴더·상위 경로는 사용할 수 없습니다.	Enter a regular folder name below your work root. Absolute paths, hidden folders, and parent paths are not allowed.	Nhập tên thư mục thường dưới thư mục công việc. Không dùng đường dẫn tuyệt đối, thư mục ẩn hoặc đường dẫn cha.
+기존 티켓·지침·문서 폴더와 분리된 Wiki 폴더를 지정하세요.	Choose a Wiki folder separate from existing ticket, guide, and document folders.	Chọn thư mục Wiki riêng với thư mục phiếu, hướng dẫn và tài liệu hiện có.
+기록 ID·요약·다음 조치를 먼저 채워 주세요.	Enter the record ID, summary, and next action first.	Nhập ID bản ghi, tóm tắt và bước tiếp theo trước.
+작업 일지 시각 형식 오류	Invalid work-log time format	Định dạng thời gian nhật ký không hợp lệ
+같은 Wiki 기록이 작업 일지에 여러 번 연결되어 있습니다.	The same Wiki record is linked more than once in the work log.	Cùng một bản ghi Wiki được liên kết nhiều lần trong nhật ký.
+AI Wiki 연결 도우미	AI Wiki connection wizard	Trình hướng dẫn kết nối AI Wiki
+AI 앱에서 폴더 접근 또는 파일 첨부 준비를 확인해 주세요.	Check that the AI app can access the folder or that the file attachments are ready.	Kiểm tra ứng dụng AI truy cập được thư mục hoặc tệp đính kèm đã sẵn sàng.
+시작 프롬프트를 AI에 보낸 뒤 하단의 ‘프롬프트 전달 완료 · 다음’을 눌러 확인하세요.	Send the start prompt to the AI, then select Prompt sent and Continue below.	Gửi lời nhắc bắt đầu cho AI rồi chọn Đã gửi lời nhắc và Tiếp tục.
+Wiki 폴더가 바뀌었습니다. 이전 단계에서 새 확인 요청을 준비하세요.	The Wiki folder changed. Go back and prepare a new verification request.	Thư mục Wiki đã đổi. Quay lại và chuẩn bị yêu cầu xác minh mới.
+현재 폴더의 확인 기록이 유효하지 않습니다. 이전 단계에서 다시 확인해 주세요.	Verification for this folder is no longer valid. Repeat the previous step.	Xác minh của thư mục này không còn hợp lệ. Thực hiện lại bước trước.
+사용할 AI를 하나 고르세요. 다음 화면부터 한 단계씩 따라갑니다. AI 계정 로그인과 회사의 자료 제공 정책은 별도이며, 이 플러그인에 AI API 키를 입력할 필요는 없습니다.	Choose one AI and follow the steps. Account sign-in and your organization’s data policy are separate. This plugin does not need your AI API key.	Chọn một AI và làm theo các bước. Đăng nhập và chính sách dữ liệu của tổ chức là riêng biệt. Plugin không cần khóa API AI của bạn.
+사용할 AI	AI to use	AI sẽ sử dụng
+현재 연결 상태	Current connection status	Trạng thái kết nối hiện tại
+이 단계는 AI에게 ‘이 업무 폴더를 읽을 수 있나요?’라고 물어보는 단계입니다. 경로만 보내지 말고 아래의 준비 요청문 전체를 복사해 보내세요. 프로그램 경로나 명령어 입력은 필요하지 않습니다.	Ask the AI if it can read your work folder. Send the full preparation request below rather than the path alone. You do not need an app path or command.	Hỏi AI có đọc được thư mục công việc không. Gửi toàn bộ yêu cầu chuẩn bị bên dưới thay vì chỉ gửi đường dẫn. Không cần đường dẫn ứng dụng hay lệnh.
+자료 접근 방식	How to provide files	Cách cung cấp tệp
+로컬 폴더에 직접 접근	Access the local folder directly	Truy cập trực tiếp thư mục cục bộ
+필요한 파일을 직접 첨부	Attach the required files yourself	Tự đính kèm các tệp cần thiết
+AI에 보낼 폴더 준비 요청	Folder preparation request for the AI	Yêu cầu AI chuẩn bị thư mục
+AI가 폴더를 읽을 수 없다고 하면?	What if the AI cannot read the folder?	Nếu AI không đọc được thư mục thì sao?
+Codex의 로컬 프로젝트 메뉴에서 프로젝트 편집 → 폴더 추가로 {{0}}를 선택하고 그 프로젝트의 새 채팅에서 준비 요청을 다시 보내세요. 기존 프로젝트에 폴더를 추가할 수도 있습니다. 메뉴 명칭은 앱 버전에 따라 다를 수 있습니다. 프로젝트 선택과 실제 읽기 권한 승인은 별도입니다.	In Codex, open the local project menu and use Edit project → Add folder to select {{0}}. Resend the request in a new chat in that project. Menu names may differ by version. Selecting a project is separate from granting read access.	Trong Codex, vào menu dự án cục bộ và chọn Sửa dự án → Thêm thư mục để chọn {{0}}. Gửi lại yêu cầu trong cuộc trò chuyện mới của dự án. Tên menu có thể khác theo phiên bản. Chọn dự án không đồng nghĩa với cấp quyền đọc.
+Claude Code에서는 업무 폴더를 작업 폴더로 열고, Claude Desktop에서는 허용된 로컬 파일 연결의 접근 폴더를 확인하세요. 설정 방법을 모르면 위 준비 요청으로 AI에게 현재 환경에 맞는 안내를 먼저 받으세요. 일반 웹 채팅만 쓴다면 ‘필요한 파일을 직접 첨부’ 방식으로 바꾸세요.	Open the work folder in Claude Code. In Claude Desktop, check which folders the approved local-file connection can read. Ask the AI for setup guidance if needed. If you only use web chat, attach the required files instead.	Mở thư mục công việc trong Claude Code. Trong Claude Desktop, kiểm tra thư mục mà kết nối tệp cục bộ được phép đọc. Hỏi AI cách thiết lập nếu cần. Nếu chỉ dùng web chat, hãy đính kèm tệp cần thiết.
+이 AI 환경에 로컬 파일 접근 기능이 없다면 위 자료 접근 방식을 ‘필요한 파일을 직접 첨부’로 바꾸세요. 파일 접근 권한이 있는 것처럼 가정하거나 보안 설정을 우회하지 마세요.	If this AI cannot access local files, switch to attaching the required files yourself. Do not assume access or bypass security settings.	Nếu AI không truy cập được tệp cục bộ, hãy chuyển sang tự đính kèm tệp. Không giả định đã có quyền hoặc bỏ qua cài đặt bảo mật.
+2단계는 폴더 접근 준비입니다. 하단의 확인·다음 버튼을 누르면 3단계로 진행합니다. 별도 체크박스를 찾을 필요는 없습니다. 실제 파일 읽기 확인은 4단계에서 따로 진행합니다.	Step 2 prepares folder access. Select the confirmation button below to continue to step 3. No separate checkbox is required. Step 4 verifies that a file can actually be read.	Bước 2 chuẩn bị quyền thư mục. Chọn nút xác nhận bên dưới để sang bước 3. Không có ô chọn riêng. Bước 4 xác minh đọc được tệp thật.
+① 아래 버튼으로 시작 프롬프트를 복사하세요. ② 2단계에서 폴더 준비를 진행한 같은 AI 채팅에 붙여넣고 보내세요. ③ AI가 안내를 확인하면 하단의 ‘프롬프트 전달 완료 · 다음’을 누르세요.	1. Copy the start prompt below. 2. Paste and send it in the same AI chat as step 2. 3. Once the AI confirms, select Prompt sent and Continue.	1. Sao chép lời nhắc bên dưới. 2. Dán và gửi trong cùng cuộc trò chuyện của bước 2. 3. Khi AI xác nhận, chọn Đã gửi lời nhắc và Tiếp tục.
+이 단계에서는 Wiki의 ‘기록 규칙.md’와 ‘Templates/작업기록.md’를 직접 첨부하세요. 로컬 폴더 접근이 가능한 것처럼 답하지 않도록 AI에 알려 주세요.	Attach the Wiki files 기록 규칙.md and Templates/작업기록.md yourself. Tell the AI not to claim it can access the local folder.	Tự đính kèm tệp 기록 규칙.md và Templates/작업기록.md trong Wiki. Yêu cầu AI không khẳng định có quyền truy cập thư mục cục bộ.
+보낼 프롬프트 미리보기	Preview the prompt	Xem trước lời nhắc
+AI 시작 프롬프트	AI start prompt	Lời nhắc bắt đầu cho AI
+확인 파일을 준비했습니다. ① 읽기 확인 요청을 복사해 AI에 보내세요. ② AI가 답한 ‘snm-wiki-…’ 코드만 붙여넣으세요. ③ 아래 ‘연결 확인’을 누르세요.	Verification file prepared. 1. Copy and send the read test to the AI. 2. Paste only the returned snm-wiki-… code. 3. Select Verify connection.	Đã chuẩn bị tệp xác minh. 1. Sao chép và gửi yêu cầu kiểm tra đọc cho AI. 2. Chỉ dán mã snm-wiki-… trả về. 3. Chọn Xác minh kết nối.
+직접 첨부할 확인 파일: {{0}}	Verification file to attach: {{0}}	Tệp xác minh cần đính kèm: {{0}}
+AI가 답한 snm-wiki-… 코드	snm-wiki-… code returned by the AI	Mã snm-wiki-… do AI trả về
+AI 읽기 확인 코드	AI read-test code	Mã kiểm tra quyền đọc của AI
+이제 같은 AI 채팅에서 업무를 요청할 수 있습니다. 새 채팅에서는 시작 프롬프트나 제공된 기록 스킬을 다시 적용하세요. 이 상태는 마지막 읽기 응답을 확인한 기록이며 실시간 로그인·연결 상태나 쓰기 권한을 보장하지 않습니다.	You can now request work in the same AI chat. For a new chat, apply the start prompt or recording skill again. This records the last successful read test; it does not guarantee live sign-in, connectivity, or write permission.	Có thể yêu cầu công việc trong cùng cuộc trò chuyện. Với cuộc trò chuyện mới, áp dụng lại lời nhắc hoặc kỹ năng ghi chép. Đây là kết quả kiểm tra đọc gần nhất, không bảo đảm đăng nhập, kết nối trực tiếp hay quyền ghi.
+도우미 진행 상태	Wizard progress	Tiến độ trình hướng dẫn
+읽기 가능 확인 · 다음	Read access confirmed · Continue	Đã xác nhận quyền đọc · Tiếp tục
+첨부 준비 완료 · 다음	Attachments ready · Continue	Tệp đính kèm đã sẵn sàng · Tiếp tục
+프롬프트 전달 완료 · 다음	Prompt sent · Continue	Đã gửi lời nhắc · Tiếp tục
+연결 확인	Verify connection	Xác minh kết nối
+원본 티켓 없음	No original ticket	Không có phiếu gốc
+기록 ID 확인 필요	Record ID needs review	Cần kiểm tra ID bản ghi
+작업일지	Work log	Nhật ký công việc
+요약 연결됨	Summary linked	Đã liên kết tóm tắt
+아직 연결 안 됨	Not yet linked	Chưa liên kết
+일지 상태 확인 실패	Could not verify work-log status	Không kiểm tra được trạng thái nhật ký
+AI Wiki 기록 미리보기	Preview AI Wiki record	Xem trước bản ghi AI Wiki
+원본 노트를 찾을 수 없습니다.	Could not find the original note.	Không tìm thấy ghi chú gốc.
+기록을 읽는 중입니다…	Reading record…	Đang đọc bản ghi…
+Wiki 작업 상태	Wiki activity status	Trạng thái hoạt động của Wiki
+AI Wiki는 사용 안 함 상태입니다.	AI Wiki is disabled.	AI Wiki đang tắt.
+현재 Wiki 밖으로 이동한 기록입니다. 목록에서 다시 선택하세요.	This record moved outside the current Wiki. Select it again from the list.	Bản ghi đã chuyển ra ngoài Wiki hiện tại. Chọn lại trong danh sách.
+기록이 삭제되었거나 원본 파일을 찾을 수 없습니다.	The record was deleted or its original file is missing.	Bản ghi đã bị xóa hoặc không tìm thấy tệp gốc.
+지식	Knowledge	Kiến thức
+작업기록	Work record	Bản ghi công việc
+기록 정보 {{0}}개 확인 필요	{{0}} record details need review	Cần kiểm tra {{0}} thông tin bản ghi
+티켓 작업 일지 연결	Link to ticket work log	Liên kết nhật ký phiếu
+티켓 일지에는 등록 당시의 요약과 이 기록의 상세 링크가 추가됩니다. Wiki 원문은 그대로이며, 같은 기록의 중복 추가나 이후 내용의 자동 갱신은 하지 않습니다.	The work log receives a copy of the current summary and a link to this record. The Wiki original stays unchanged. Duplicate links and automatic updates are not added.	Nhật ký nhận bản sao tóm tắt hiện tại và liên kết của bản ghi. Bản gốc Wiki không đổi. Không thêm liên kết trùng hay tự cập nhật.
+연결된 티켓이 없는 기록입니다.	This record has no linked ticket.	Bản ghi chưa liên kết phiếu.
+일지 위치 열기	Open work-log location	Mở vị trí nhật ký
+티켓 일지 · 요약 연결 {{0}}/{{1}}	Ticket work log · {{0}}/{{1}} summaries linked	Nhật ký phiếu · Đã liên kết {{0}}/{{1}} tóm tắt
+티켓 없음 · 일지 연결 대상 없음	No ticket · No work log to link	Không có phiếu · Không có nhật ký để liên kết
+티켓 일지에 요약 추가	Add summary to ticket work log	Thêm tóm tắt vào nhật ký phiếu
+연결된 티켓의 작업 일지가 변경됩니다. 기록 ID·요약·다음 조치가 필요합니다.	This changes the linked ticket’s work log. Record ID, summary, and next action are required.	Thao tác này sửa nhật ký phiếu đã liên kết. Cần ID bản ghi, tóm tắt và bước tiếp theo.
+기록 본문	Record contents	Nội dung bản ghi
+큰 기록은 앞부분만 미리 봅니다. 전체 내용은 ‘원본 노트 열기’를 사용하세요.	Large records only show a preview. Select Open original note for the full text.	Bản ghi lớn chỉ hiện phần xem trước. Chọn Mở ghi chú gốc để đọc toàn bộ.
+기록을 미리 볼 수 없습니다. 목록은 그대로 유지됩니다.	Could not preview this record. The list is unchanged.	Không xem trước được bản ghi. Danh sách không thay đổi.
+AI Wiki는 사용 안 함 상태입니다. 설정에서 나중에 켤 수 있으며 기존 기록은 삭제하지 않습니다.	AI Wiki is disabled. You can enable it later; existing records are not deleted.	AI Wiki đang tắt. Có thể bật sau; bản ghi hiện có không bị xóa.
+{{0}} · {{1}}개 기록 · 등록된 파일만 표시하며 모든 AI 채팅을 수집하지 않습니다.	{{0}} · {{1}} records · Only registered files are shown. AI chats are not collected.	{{0}} · {{1}} bản ghi · Chỉ hiện tệp đã đăng ký. Không thu thập cuộc trò chuyện AI.
+AI Wiki 기록 만들기	Create AI Wiki record	Tạo bản ghi AI Wiki
+기록 제목	Record title	Tiêu đề bản ghi
+서식 생성	Create from template	Tạo theo mẫu
+작업 일지 밖 기록 · 정리 후보	Entries outside the work log · Review candidates	Mục ngoài nhật ký · Cần xem xét
+{{0}}개 후보입니다. 제목에 따른 탐지이므로 사람이 쓴 분석 문서도 포함될 수 있습니다. 원본은 이동·삭제·변경하지 않았습니다. 내용을 확인해 작업 일지에 요약하고 상세 기록으로 연결하세요.	{{0}} candidates. Detection uses titles, so human-authored analysis may be included. Originals were not moved, deleted, or changed. Review each entry before linking a summary and its full record.	{{0}} mục cần xem xét. Nhận diện theo tiêu đề nên có thể gồm phân tích do người viết. Không di chuyển, xóa hay sửa bản gốc. Kiểm tra từng mục trước khi liên kết tóm tắt và bản ghi chi tiết.
+{{0}} · {{1}} ({{2}}행)	{{0}} · {{1}} (line {{2}})	{{0}} · {{1}} (dòng {{2}})
+제목·요약·티켓·주제·날짜·ID 검색	Search title, summary, ticket, topic, date, or ID	Tìm theo tiêu đề, tóm tắt, phiếu, chủ đề, ngày hoặc ID
+AI Wiki 검색	Search AI Wiki	Tìm trong AI Wiki
+AI Wiki 보기	AI Wiki view	Chế độ xem AI Wiki
+AI Wiki 분류 필터	AI Wiki category filter	Bộ lọc danh mục AI Wiki
+AI Wiki 표시 방식	AI Wiki display mode	Cách hiển thị AI Wiki
+카드 보기	Card view	Dạng thẻ
+표 목록	Table view	Dạng bảng
+기록은 팝업으로 미리 보기 · ‘티켓 일지에 요약 추가’ 안내	Record preview and work-log summaries	Xem trước bản ghi và tóm tắt nhật ký
+기록명을 누르면 상세 팝업이 열리고, 원할 때만 원본 노트로 이동합니다. ‘티켓 일지에 요약 추가’는 연결 티켓의 작업 일지에 요약·상세 링크를 추가합니다. Wiki 원문 이동, 티켓 상태 변경, 이후 수정의 자동 동기화는 하지 않습니다. 같은 기록 ID는 중복 추가하지 않습니다.	Open a record to preview it, then open its original note if needed. Add summary to ticket work log stores a summary and link. It does not move Wiki files, change ticket status, or sync later edits. The same record ID is not added twice.	Mở bản ghi để xem trước, rồi mở ghi chú gốc nếu cần. Thêm tóm tắt vào nhật ký phiếu sẽ lưu tóm tắt và liên kết. Không chuyển tệp Wiki, đổi trạng thái phiếu hay đồng bộ sửa đổi sau này. Không thêm trùng ID.
+Wiki 목록 작업 상태	Wiki list activity	Trạng thái danh sách Wiki
+확인 필요 {{0}}	{{0}} need review	{{0}} mục cần kiểm tra
+{{0}} 기록 정보 확인 필요 {{1}}	{{0}} · Record information needs review {{1}}	{{0}} · Cần kiểm tra thông tin bản ghi {{1}}
+기록 정보 충족	Required fields present	Đã có các trường bắt buộc
+필수 기록 정보의 점검 결과이며 분석 내용의 정답을 보장하지는 않습니다.	This checks for required information. It does not verify that the analysis is correct.	Mục này kiểm tra thông tin bắt buộc, không xác minh phân tích đúng hay sai.
+AI Wiki 기록 목록	AI Wiki record list	Danh sách bản ghi AI Wiki
+Wiki 준비와 이전 설정 복구에 실패했습니다. 생성된 파일은 보존했습니다. 설정과 기록 규칙을 확인하세요. {{0}} / {{1}}	Could not prepare the Wiki or restore previous settings. Created files were kept. Check settings and recording rules. {{0}} / {{1}}	Không chuẩn bị được Wiki hay khôi phục cài đặt. Tệp đã tạo vẫn giữ. Kiểm tra cài đặt và quy tắc ghi chép. {{0}} / {{1}}
+Wiki 준비에 실패해 설정을 복구했습니다. 생성된 파일은 보존했습니다. {{0}}	Wiki setup failed. Settings were restored and created files were kept. {{0}}	Thiết lập Wiki thất bại. Đã khôi phục cài đặt và giữ tệp đã tạo. {{0}}
+AI Wiki 사용 안 함	AI Wiki disabled	AI Wiki đã tắt
+미연결 · 연결 도우미에서 읽기 확인을 진행하세요	Not connected · verify read access with the wizard	Chưa kết nối · kiểm tra quyền đọc bằng trình hướng dẫn
+재확인 필요 · 폴더나 확인 파일이 바뀌었거나 확인 기록이 유효하지 않습니다	Verify again · the folder, verification file, or proof changed	Cần xác minh lại · thư mục, tệp hoặc kết quả xác minh đã đổi
+{{0}} · {{1}} · 마지막 확인 {{2}}	{{0}} · {{1!}} · Last verified {{2}}	{{0}} · {{1!}} · Xác minh lần cuối {{2}}
+연결 확인됨 · 로컬 읽기	Connection verified · local reading	Đã xác minh kết nối · đọc cục bộ
+자료 전달 확인됨 · 첨부 방식 (로컬 연결 아님)	File delivery verified · attachment mode, no local connection	Đã xác minh gửi tệp · chế độ đính kèm, không kết nối cục bộ
+재확인 필요 · 확인 파일을 읽지 못했습니다	Verify again · could not read the verification file	Cần xác minh lại · không đọc được tệp xác minh
+AI Wiki는 선택 기능입니다. 설정 → ServiceNow Manage → AI Wiki에서 켤 수 있습니다.	AI Wiki is optional. Enable it in Settings → ServiceNow Manage → AI Wiki.	AI Wiki là tùy chọn. Bật trong Cài đặt → ServiceNow Manage → AI Wiki.
+먼저 설정에서 AI Wiki 사용을 켜 주세요.	Enable AI Wiki in settings first.	Bật AI Wiki trong cài đặt trước.
+{{0}}에 같은 이름의 폴더가 있습니다.	A folder with the same name already exists in {{0}}.	Đã có thư mục trùng tên trong {{0}}.
+AI Wiki가 사용 안 함 상태입니다.	AI Wiki is disabled.	AI Wiki đang tắt.
+기록 제목을 한 줄, 180자 이내로 입력하세요.	Enter a one-line title of up to 180 characters.	Nhập tiêu đề một dòng dài tối đa 180 ký tự.
+기록 저장 후 확인에 실패했습니다. 생성된 파일을 확인하세요.	Could not verify the saved record. Check the generated file.	Không xác minh được bản ghi đã lưu. Kiểm tra tệp đã tạo.
+현재 Wiki 안의 일반 노트 경로인지 확인하세요.	Check that the path is a regular note inside the current Wiki.	Kiểm tra đường dẫn là ghi chú thường trong Wiki hiện tại.
+연결할 Wiki 기록이 없습니다.	No Wiki record to link.	Không có bản ghi Wiki để liên kết.
+Wiki 기록의 YAML 필드를 먼저 확인하세요.	Check the Wiki record’s YAML fields first.	Kiểm tra trường YAML của bản ghi Wiki trước.
+기록 내용이 바뀌었습니다. 새로고침 후 연결 대상을 다시 확인하세요.	The record changed. Refresh and review what to link again.	Bản ghi đã thay đổi. Làm mới và kiểm tra lại mục cần liên kết.
+연결할 티켓이 없습니다.	No tickets to link.	Không có phiếu để liên kết.
+원본 노트 없음	No original note	Không có ghi chú gốc

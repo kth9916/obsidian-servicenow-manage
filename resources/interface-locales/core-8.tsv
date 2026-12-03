@@ -1,0 +1,85 @@
+# Source caption	English	Vietnamese
+AI 프롬프트 복사 실패: {{0}}	Could not copy the AI prompt: {{0}}	Không sao chép được lời nhắc AI: {{0}}
+설정에서 업무가이드팩을 등록하고 업무가이드 기능을 켜세요.	Register a guide pack and enable guide features in settings.	Đăng ký gói hướng dẫn và bật tính năng hướng dẫn trong cài đặt.
+CR/SR/INC 원본 티켓 노트를 찾을 수 없습니다.	Could not find the original CR, SR, or INC note.	Không tìm thấy ghi chú CR, SR hoặc INC gốc.
+AI 내용 노트에서 {{0}}_TEMPLATE.md 구간을 찾을 수 없습니다.	Could not find {{0}}_TEMPLATE.md in the AI content note.	Không tìm thấy phần {{0}}_TEMPLATE.md trong ghi chú nội dung AI.
+(확인된 Long Description 없음)	(No verified long description)	(Chưa có mô tả dài được xác minh)
+{{0}} 워킹노트 생성·상태·최초 데이터 갱신을 완료했습니다.	Created {{0}} work notes and completed the initial status and data refresh.	Đã tạo ghi chú {{0}} và hoàn tất cập nhật trạng thái, dữ liệu lần đầu.
+{{0}} 워킹노트를 연결했지만 최초 갱신에 실패했습니다. 워킹노트에서 다시 시도해 주세요.	Work notes for {{0}} were linked, but the first refresh failed. Try again from the work notes.	Đã liên kết ghi chú {{0}}, nhưng lần cập nhật đầu thất bại. Thử lại từ ghi chú.
+현재 노트의 id 또는 파일명에서 CR/SR/INC 번호를 확인할 수 없습니다.	Could not find a CR, SR, or INC number in this note’s ID or filename.	Không tìm thấy số CR, SR hoặc INC trong ID hay tên tệp ghi chú.
+설정에서 ServiceNow 주소와 OAuth client ID를 먼저 입력하세요.	Enter the ServiceNow address and OAuth client ID in settings first.	Nhập địa chỉ ServiceNow và OAuth client ID trong cài đặt trước.
+OAuth callback URL 형식이 올바르지 않습니다.	Invalid OAuth callback URL.	URL chuyển tiếp OAuth không hợp lệ.
+현재 버전은 http://127.0.0.1 또는 localhost callback만 지원합니다.	This version only accepts a callback on http://127.0.0.1 or localhost.	Phiên bản này chỉ hỗ trợ địa chỉ chuyển tiếp http://127.0.0.1 hoặc localhost.
+{{0}} 조회 결과가 없습니다. 토큰 권한과 티켓 접근 범위를 확인하세요.	No results for {{0}}. Check token permissions and ticket access.	Không có kết quả cho {{0}}. Kiểm tra quyền token và phạm vi truy cập phiếu.
+ServiceNow 연결 확인 완료 · {{0}} 조회 가능	ServiceNow connection verified · Can read {{0}}	Đã xác minh kết nối ServiceNow · Có thể đọc {{0}}
+ServiceNow 연결 확인 완료 · Change Request API 접근 가능	ServiceNow connection verified · Change Request API is accessible	Đã xác minh kết nối ServiceNow · Truy cập được Change Request API
+다시 로그인이 필요합니다.	Sign in again.	Đăng nhập lại.
+ServiceNow 연결이 필요합니다.	Connect ServiceNow first.	Kết nối ServiceNow trước.
+ServiceNow 연결을 해제했습니다.	Disconnected ServiceNow.	Đã ngắt kết nối ServiceNow.
+지원하지 않는 업무가이드팩 형식입니다.	Unsupported organization guide-pack format.	Định dạng gói hướng dẫn không được hỗ trợ.
+packId 또는 name이 없습니다.	packId or name is missing.	Thiếu packId hoặc name.
+상태 가이드나 분석 템플릿이 없는 팩입니다.	This pack has no status guides or analysis templates.	Gói chưa có hướng dẫn trạng thái hay mẫu phân tích.
+업무가이드팩을 제거했습니다. 기존 Vault 문서는 삭제하지 않습니다.	Guide pack removed. Existing vault documents were kept.	Đã gỡ gói hướng dẫn. Giữ nguyên tài liệu có trong vault.
+업무가이드팩 제거 실패: {{0}}	Could not remove guide pack: {{0!}}	Không gỡ được gói hướng dẫn: {{0!}}
+client_id 또는 client_secret을 찾을 수 없습니다.	Could not find client_id or client_secret.	Không tìm thấy client_id hoặc client_secret.
+설정에서 Google Desktop OAuth JSON을 먼저 선택하세요.	Choose the Google desktop OAuth JSON in settings first.	Chọn OAuth JSON Google cho máy tính trong cài đặt trước.
+설정에서 Google Drive 계정을 연결하세요.	Connect your Google Drive account in settings.	Kết nối tài khoản Google Drive trong cài đặt.
+대용량 Google 문서의 직접 다운로드 형식을 지원하지 않습니다.	Direct download is not supported for this large Google document format.	Không hỗ trợ tải trực tiếp định dạng tài liệu Google lớn này.
+대용량 직접 다운로드 실패: {{0}}	Could not download large file directly: {{0}}	Không tải trực tiếp được tệp lớn: {{0}}
+{{0}} 로컬 BS 문서를 티켓 노트에 연결했습니다.	Linked the local BS document to {{0}}.	Đã liên kết tài liệu BS cục bộ với {{0}}.
+Google Drive 파일 ID를 확인할 수 없습니다.	Could not verify the Google Drive file ID.	Không xác minh được ID tệp Google Drive.
+Google Drive 권한 부족 (Google 계정 연결 시 Drive 체크박스 권한 허용 또는 Cloud Console 테스트 사용자 등록 필요)	Google Drive access denied. Check Drive consent and, if applicable, the Cloud Console test-user list.	Bị từ chối quyền Google Drive. Kiểm tra quyền Drive đã cấp và danh sách người dùng thử trong Cloud Console nếu có.
+파일 다운로드 권한 부족 (Google 권한 동의 체크박스 또는 공유 드라이브 접근 확인 필요)	Download permission denied. Check Google consent and shared-drive access.	Bị từ chối quyền tải. Kiểm tra quyền Google đã cấp và quyền ổ đĩa dùng chung.
+올바른 티켓 번호를 입력해 주세요.	Enter a valid ticket number.	Nhập số phiếu hợp lệ.
+Google Drive 검색 페이지가 반복되었습니다. 다시 검색해 주세요.	Google Drive returned a repeated results page. Search again.	Google Drive trả về trang kết quả lặp. Hãy tìm lại.
+Google Drive 회의록 ID가 없습니다.	Missing Google Drive meeting-note ID.	Thiếu ID biên bản họp trên Google Drive.
+{{0}}의 Markdown 내용이 비어 있습니다.	The Markdown content of {{0}} is empty.	Nội dung Markdown của {{0}} bị trống.
+설정에서 Google Drive 파일 다운로드 권한을 연결해 주세요.	Authorize Google Drive downloads in settings.	Cấp quyền tải Google Drive trong cài đặt.
+Drive에서 DS를 찾지 못했습니다. 원본 노트의 DS 속성에 Google Sheets 또는 XLSX 링크를 지정해 주세요.	No DS found on Drive. Add a Google Sheets or XLSX link to the original note’s DS field.	Không tìm thấy DS trên Drive. Thêm liên kết Google Sheets hoặc XLSX vào trường DS của ghi chú gốc.
+DS 문서 선택을 취소했습니다.	DS selection cancelled.	Đã hủy chọn DS.
+일정 탭은 Google Sheets 또는 XLSX DS에서 읽을 수 있습니다. PDF·XLS 형식은 지원하지 않습니다.	Schedule tabs are supported in Google Sheets or XLSX DS files. PDF and XLS are not supported.	Chỉ đọc trang lịch từ DS dạng Google Sheets hoặc XLSX. Không hỗ trợ PDF và XLS.
+다운로드한 DS 파일을 찾을 수 없습니다.	Could not find the downloaded DS file.	Không tìm thấy tệp DS đã tải.
+DS 링크가 변경되었습니다. 일정 생성 창을 다시 열어 주세요.	The DS link changed. Reopen the schedule dialog.	Liên kết DS đã đổi. Mở lại hộp thoại lịch.
+{{0}}의 완료 예정일을 확인해 주세요.	Check the due date for {{0}}.	Kiểm tra hạn hoàn thành của {{0}}.
+일정 Activity가 비어 있습니다.	The schedule Activity field is empty.	Trường Activity trong lịch bị trống.
+ServiceNow 상세 내용을 먼저 가져오지 못했습니다.	Could not load the ServiceNow details first.	Chưa tải được chi tiết ServiceNow.
+{{0}} 문서 검색 · {{1}}{{2}}{{3}}	{{0}} Document search · {{1}}{{2}}{{3}}	{{0}} Tìm tài liệu · {{1}}{{2}}{{3}}
+Google Drive 연결을 해제했습니다.	Disconnected Google Drive.	Đã ngắt kết nối Google Drive.
+ServiceNow 인증이 만료되었습니다. 다시 연결하세요.	ServiceNow authorization expired. Reconnect.	Quyền ServiceNow đã hết hạn. Hãy kết nối lại.
+첨부파일 ID가 없습니다.	Attachment ID is missing.	Thiếu ID tệp đính kèm.
+15MB를 초과해 미리보기를 생략했습니다.	Preview skipped because the file is over 15 MB.	Bỏ qua xem trước vì tệp vượt 15 MB.
+이미지 형식이 아닙니다.	This is not an image format.	Đây không phải định dạng ảnh.
+영상 형식이 아닙니다.	This is not a video format.	Đây không phải định dạng video.
+100MB를 초과해 자동 재생 준비를 생략했습니다.	Playback preparation skipped because the file is over 100 MB.	Bỏ qua chuẩn bị phát vì tệp vượt 100 MB.
+ServiceNow가 영상 형식으로 반환하지 않았습니다.	ServiceNow did not return a video.	ServiceNow không trả về video.
+다운로드된 영상이 100MB를 초과합니다.	The downloaded video exceeds 100 MB.	Video đã tải vượt 100 MB.
+지원하지 않는 티켓 번호입니다.	Unsupported ticket number.	Số phiếu không được hỗ trợ.
+{{0}} 티켓을 찾을 수 없습니다.	Could not find ticket {{0}}.	Không tìm thấy phiếu {{0}}.
+{{0}} 상태를 확인할 수 없습니다.	Could not determine the status of {{0}}.	Không xác định được trạng thái của {{0}}.
+유효한 티켓 번호가 아닙니다.	Invalid ticket number.	Số phiếu không hợp lệ.
+{{0}} 상태 갱신: {{1}} → {{2}}	{{0}} Status refreshed: {{1}} → {{2}}	{{0}} Đã cập nhật trạng thái: {{1}} → {{2}}
+{{0}} 상태는 {{1}}로 동일합니다.{{2}}	{{0}} status remains {{1}}.{{2!}}	Trạng thái {{0}} vẫn là {{1}}.{{2!}}
+기본정보는 최신 값으로 갱신했습니다.	Ticket details were updated.	Đã cập nhật thông tin phiếu.
+{{0}} 상태 갱신 실패: {{1}}	Could not refresh status for {{0}}: {{1}}	Không cập nhật được trạng thái {{0}}: {{1}}
+ServiceNow 상태 전체 갱신 완료 · 변경 {{0}}건 · 동일 {{1}}건{{2}}	ServiceNow status refresh complete · Changed {{0}} · Unchanged {{1}}{{2!}}	Đã cập nhật trạng thái ServiceNow · Đổi {{0}} · Không đổi {{1}}{{2!}}
+· 실패 {{0}}건	· Failed {{0}}	· Lỗi {{0}}
+ServiceNow 전체 갱신 완료 · 상태·기본정보·워킹노트 {{0}}건{{1}}{{2}}	ServiceNow refresh complete · Updated status, details, and work notes for {{0}} tickets{{1!}}{{2!}}	Đã cập nhật ServiceNow · Trạng thái, thông tin và ghi chú của {{0}} phiếu{{1!}}{{2!}}
+· 실행 보류 {{0}}건	· Deferred {{0}}	· Tạm hoãn {{0}}
+{{0}} 워킹노트 갱신 완료 · {{1}}건{{2}}	{{0}} Work notes refreshed · {{1}}{{2!}}	{{0}} Đã cập nhật ghi chú · {{1}}{{2!}}
+{{0}} 갱신 실패: {{1}}	Could not refresh {{0}}: {{1!}}	Không cập nhật được {{0}}: {{1!}}
+CLI 연결을 확인해 주세요.	Check the CLI connection.	Kiểm tra kết nối CLI.
+설정 → 번역 엔진에서 {{0}} CLI 연결을 확인해 주세요.	Check the {{0}} CLI connection in Settings → Translation engine.	Kiểm tra kết nối CLI {{0}} trong Cài đặt → Công cụ dịch.
+번역 서비스 검증에 실패했습니다.	Translation service verification failed.	Xác minh dịch vụ dịch thất bại.
+Translate 설정에서 번역 서비스를 선택하고 검증해 주세요.	Choose and verify a translation service in Translate settings.	Chọn và xác minh dịch vụ dịch trong cài đặt Translate.
+{{0}}/{{1}}건 완료	{{0}}/{{1}} complete	Hoàn tất {{0}}/{{1}}
+Translate 플러그인이 설치되어 있지 않거나 비활성화되어 있습니다.	The Translate plugin is not installed or is disabled.	Plugin Translate chưa cài hoặc đã tắt.
+번역 서비스가 준비되지 않았습니다. {{0}}	The translation service is not ready. {{0!}}	Dịch vụ dịch chưa sẵn sàng. {{0!}}
+번역 실패 (status {{0}})	Translation failed (status {{0}})	Dịch thất bại (trạng thái {{0}})
+번역하기에는 항목이 너무 깁니다.	This item is too long to translate.	Mục này quá dài để dịch.
+해당 항목의 번역 결과가 누락되었거나 형식이 바뀌었습니다.	This item’s translation is missing or its format changed.	Thiếu bản dịch của mục này hoặc định dạng đã đổi.
+{{0}} 번역 · {{1}}건{{2}}{{3}}{{4}}	{{0!}} translation · {{1}} items{{2!}}{{3!}}{{4!}}	Bản dịch {{0!}} · {{1}} mục{{2!}}{{3!}}{{4!}}
+번역 결과를 저장하지 못했습니다.	Could not save translation results.	Không lưu được kết quả dịch.
+일일 ServiceNow 활성 업무 갱신 완료 · {{0}}건 · 보관·휴면 제외 {{1}}건{{2}}{{3}}	Daily ServiceNow refresh complete · Updated {{0}} · Excluded {{1}} archived or dormant{{2!}}{{3!}}	Đã cập nhật ServiceNow hằng ngày · Cập nhật {{0}} · Bỏ qua {{1}} phiếu lưu trữ hoặc tạm ngưng{{2!}}{{3!}}
+· 실패 {{0}}건 (실패 건만 1·5·15분 간격으로 최대 3회 재시도)	· {{0}} failed (up to three retries at 1, 5, and 15 minutes)	· {{0}} lỗi (thử lại tối đa ba lần sau 1, 5 và 15 phút)
+ServiceNow 실패 건 재시도 · 성공 {{0}}건 · 실패 {{1}}건{{2}}	ServiceNow retry · Succeeded {{0}} · Failed {{1}}{{2!}}	Thử lại ServiceNow · Thành công {{0}} · Lỗi {{1}}{{2!}}
+· {{0}}건 자동 재시도 종료 (워킹노트의 실패 이유 확인)	· {{0}} exhausted automatic retries. See work notes for details.	· {{0}} đã hết lượt thử lại. Xem chi tiết trong ghi chú công việc.

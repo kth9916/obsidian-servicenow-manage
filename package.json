@@ -7,6 +7,7 @@
   "scripts": {
     "embed:dashboard": "node scripts/embed-dashboard.mjs",
     "embed:jira": "node scripts/embed-jira-workspace.mjs",
+    "embed:locales": "node scripts/embed-interface-locales.mjs",
     "security:audit": "node scripts/community-security-audit.mjs",
     "release:check": "node scripts/community-release-check.mjs",
     "test": "node scripts/run-tests.mjs"

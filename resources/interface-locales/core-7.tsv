@@ -1,0 +1,111 @@
+# Source caption	English	Vietnamese
+작업 일지 재확인 실패	Could not recheck the work log	Không kiểm tra lại được nhật ký
+작업 일지 연결 {{0}}/{{1}}건 완료. 완료된 기록은 보존했고 재시도해도 중복 추가하지 않습니다. 미완료: {{2}}	Linked {{0}} of {{1}} work logs. Completed links were kept and will not duplicate on retry. Pending: {{2}}	Đã liên kết {{0}} trên {{1}} nhật ký. Giữ liên kết đã xong và không thêm trùng khi thử lại. Còn lại: {{2}}
+{{0}} 읽기 실패: {{1}}. 일부 노트를 읽지 못해 전체 점검 완료로 표시하지 않습니다.	Could not read {{0}}: {{1}}. The audit remains incomplete.	Không đọc được {{0}}: {{1}}. Quá trình kiểm tra chưa hoàn tất.
+연결 확인.md에 사용자 파일이 있습니다. 이 파일은 덮어쓰지 않습니다.	A user file already exists at 연결 확인.md. It will not be overwritten.	Đã có tệp người dùng tại 연결 확인.md. Không ghi đè tệp này.
+확인 파일이 변경되어 갱신하지 않습니다.	The verification file changed and will not be updated.	Tệp xác minh đã đổi và sẽ không được cập nhật.
+먼저 읽기 확인 파일을 준비하세요.	Prepare the read-test file first.	Chuẩn bị tệp kiểm tra đọc trước.
+코드가 일치하지 않습니다. AI의 실제 파일 접근과 선택한 업무 루트를 확인하세요.	The code does not match. Check that the AI actually read the file and that the work root is correct.	Mã không khớp. Kiểm tra AI thật sự đọc tệp và thư mục công việc đã chọn là đúng.
+확인 중에 Wiki 설정이 바뀌었습니다. 다시 확인하세요.	Wiki settings changed during verification. Check again.	Cài đặt Wiki đã đổi trong lúc xác minh. Kiểm tra lại.
+사용할 AI와 자료 접근 방식을 확인하세요.	Check the selected AI and file access method.	Kiểm tra AI và phương thức truy cập tệp đã chọn.
+로컬 AI를 선택하고 AI Wiki를 켜 주세요.	Choose a local AI and enable AI Wiki.	Chọn AI cục bộ và bật AI Wiki.
+앱 경로에는 줄바꿈이나 제어 문자를 사용할 수 없습니다.	An app path cannot contain line breaks or control characters.	Đường dẫn ứng dụng không được chứa ký tự xuống dòng hay điều khiển.
+설치한 앱의 절대 경로(.exe / .app)만 입력하세요. 명령어·실행 인수·URL은 허용하지 않습니다.	Enter only the absolute path of the installed app (.exe or .app). Commands, arguments, and URLs are not allowed.	Chỉ nhập đường dẫn tuyệt đối đến ứng dụng đã cài (.exe hoặc .app). Không dùng lệnh, đối số hay URL.
+선택한 AI의 Codex·ChatGPT 또는 Claude 앱 파일을 지정하세요. 다른 실행 파일은 열지 않습니다.	Choose the app file for the selected Codex, ChatGPT, or Claude application. Other executables are not opened.	Chọn tệp ứng dụng Codex, ChatGPT hoặc Claude đã chọn. Không mở tệp thực thi khác.
+설치된 앱 파일을 찾을 수 없습니다.	Could not find the installed app.	Không tìm thấy ứng dụng đã cài.
+기록 형식 오류	Invalid record format	Định dạng bản ghi không hợp lệ
+업무 활동 기록을 읽지 못해 자동 보관·휴면을 적용하지 않습니다. 기존 기록 파일은 덮어쓰지 않습니다.	Could not read ticket activity, so automatic archiving and dormancy will not run. Existing records will not be overwritten.	Không đọc được hoạt động phiếu nên không tự lưu trữ hay tạm ngưng. Không ghi đè bản ghi cũ.
+{{0}}를 활성 업무로 복귀했습니다. ServiceNow 상태는 변경하지 않았습니다.	Reactivated {{0}} locally. ServiceNow status is unchanged.	Đã kích hoạt lại {{0}} ở máy cục bộ. Trạng thái ServiceNow không đổi.
+기간은 1~{{0}} 사이 정수로 입력해 주세요.	Enter a whole number from 1 to {{0}}.	Nhập số nguyên từ 1 đến {{0}}.
+사용하지 않는 To-Do 상태입니다. 활성 상태를 선택하거나 상태 설정을 변경해 주세요.	This To-Do status is disabled. Choose an enabled status or change the status settings.	Trạng thái việc cần làm này đã tắt. Chọn trạng thái đang bật hoặc đổi cài đặt.
+최소 한 개의 상태는 사용해야 합니다.	Keep at least one status enabled.	Bật ít nhất một trạng thái.
+현재 Obsidian 버전에서는 새 탭 기본 화면을 자동으로 변경할 수 없습니다. 설정 → 편집기 → 새 탭 기본 화면에서 직접 변경해 주세요.	This Obsidian version cannot change the default tab view automatically. Set it in Settings → Editor → Default view for new tabs.	Phiên bản Obsidian này không tự đổi được chế độ xem mặc định. Đặt trong Cài đặt → Trình chỉnh sửa → Chế độ xem mặc định cho tab mới.
+새 탭 기본 화면을 {{0}}으로 변경했습니다. 이미 열린 탭에는 적용되지 않습니다.	New tabs will open in {{0!}}. Existing tabs are unchanged.	Tab mới sẽ mở ở {{0!}}. Tab đang mở không đổi.
+현재 Obsidian 버전에서는 모든 파일 형식 표시를 자동으로 변경할 수 없습니다. 설정 → 파일 및 링크 → 모든 파일 형식 표시를 직접 켜 주세요.	This Obsidian version cannot enable Show all file types automatically. Enable it under Settings → Files and links.	Phiên bản này không tự bật Hiện mọi loại tệp. Bật trong Cài đặt → Tệp và liên kết.
+모든 파일 형식 표시를 {{0}}했습니다.	Show all file types: {{0!}}.	Hiện mọi loại tệp: {{0!}}.
+활성화	Enabled	Đã bật
+비활성화	Disabled	Đã tắt
+현재 Obsidian 버전에서 SecretStorage를 사용할 수 없습니다. Obsidian을 업데이트하세요.	SecretStorage is unavailable in this version. Update Obsidian.	Phiên bản này không hỗ trợ SecretStorage. Hãy cập nhật Obsidian.
+관련 노트 추가	Add related note	Thêm ghi chú liên quan
+원본 티켓 노트를 찾을 수 없습니다.	Could not find the original ticket note.	Không tìm thấy ghi chú phiếu gốc.
+이 티켓의 관련 노트를 생성 중입니다. 잠시 후 다시 눌러 주세요.	Related note creation is in progress. Try again in a moment.	Đang tạo ghi chú liên quan. Hãy thử lại sau ít phút.
+이 티켓의 관련 문서 목록에서만 추가할 수 있습니다.	Add the note from this ticket’s related-document list.	Thêm ghi chú từ danh sách tài liệu liên quan của phiếu này.
+원본 티켓 또는 관련 문서 목록을 찾을 수 없습니다.	Could not find the original ticket or related-document list.	Không tìm thấy phiếu gốc hoặc danh sách tài liệu liên quan.
+연결할 관련 노트를 찾을 수 없습니다.	Could not find the related note to link.	Không tìm thấy ghi chú liên quan cần liên kết.
+관련 노트의 상위 목록이 일치하지 않습니다.	The related note has a different parent list.	Ghi chú liên quan có danh sách cha khác.
+원본의 ‘관련 문서’가 변경되었습니다. 연결 다시 시도를 눌러 주세요.	The Related documents field changed. Select Retry linking.	Trường Tài liệu liên quan đã đổi. Chọn Thử liên kết lại.
+업무현황 내장 템플릿을 읽지 못했습니다. 플러그인을 다시 설치해 주세요.	Could not read the bundled dashboard template. Reinstall the plugin.	Không đọc được mẫu bảng tổng quan đi kèm. Cài lại plugin.
+{{0}} 파일을 찾을 수 없습니다.	Could not find file {{0}}.	Không tìm thấy tệp {{0}}.
+내장 업무현황 템플릿을 읽을 수 없습니다.	Could not read the bundled dashboard template.	Không đọc được mẫu bảng tổng quan đi kèm.
+올바른 CR/SR/INC 티켓 번호가 아닙니다.	This is not a valid CR, SR, or INC number.	Đây không phải số CR, SR hoặc INC hợp lệ.
+{{0}} 티켓 노트가 이미 있어 기존 노트를 열었습니다.	Opened the existing ticket note for {{0}}.	Đã mở ghi chú phiếu {{0}} hiện có.
+{{0}} 티켓 생성과 ServiceNow 최초 동기화를 완료했습니다.	Created {{0}} and completed its first ServiceNow sync.	Đã tạo {{0}} và đồng bộ ServiceNow lần đầu.
+{{0}} 티켓은 만들었지만 ServiceNow 최초 동기화에 실패했습니다. 티켓의 갱신 버튼으로 다시 시도해 주세요.	Created {{0}}, but the initial ServiceNow sync failed. Select Refresh on the ticket to try again.	Đã tạo {{0}}, nhưng đồng bộ ServiceNow lần đầu thất bại. Chọn Cập nhật trên phiếu để thử lại.
+현재 루트 폴더와 같습니다.	This is already the current work root.	Đây đã là thư mục công việc hiện tại.
+{{0}}/티켓과 {{1}}/티켓을 비교해 {{2}}에 없는 티켓 폴더만 이동합니다. 같은 티켓은 양쪽 모두 그대로 유지합니다. 계속할까요?	Compare {{0}}/티켓 with {{1}}/티켓 and move only folders that do not exist in {{2}}. Tickets present in both places are kept in both. Continue?	So sánh {{0}}/티켓 với {{1}}/티켓 và chỉ di chuyển thư mục chưa có trong {{2}}. Phiếu có ở cả hai nơi vẫn được giữ. Tiếp tục?
+{{0}} 폴더 전체를 {{1}}(으)로 이동합니다. Obsidian이 내부 링크도 함께 갱신합니다. 계속할까요?	Move the full folder {{0}} to {{1}}. Obsidian updates its internal links too. Continue?	Chuyển toàn bộ thư mục {{0}} sang {{1}}. Obsidian cũng cập nhật liên kết nội bộ. Tiếp tục?
+AI Wiki도 대상 폴더가 없으면 이동합니다. 양쪽에 있으면 병합하지 않고 기존 폴더를 보존합니다.	AI Wiki moves only if the target does not already exist. If both folders exist, they are kept separate.	Chỉ chuyển AI Wiki nếu thư mục đích chưa có. Nếu cả hai đều có, giữ nguyên và không gộp.
+· Wiki 충돌: 이전 {{0}}도 보존했습니다. 자동 병합하지 않았으므로 수동 확인하세요.	· Wiki conflict: kept previous {{0}} too. No automatic merge was done. Check manually.	· Xung đột Wiki: đã giữ cả {{0}} cũ. Không tự gộp. Hãy kiểm tra thủ công.
+현재 워킹노트 폴더 설정과 같습니다.	Same as the current work-notes folder.	Trùng thư mục ghi chú công việc hiện tại.
+{{0}} 파일이 이미 있습니다.	File {{0}} already exists.	Tệp {{0}} đã tồn tại.
+워킹노트 {{0}}개를 이동했습니다.	Moved {{0}} work notes.	Đã chuyển {{0}} ghi chú công việc.
+공휴일 API HTTP {{0}}	Holiday API HTTP {{0}}	API ngày nghỉ HTTP {{0}}
+공휴일 갱신 일부 실패 · 기존 자료 유지\n{{0}}	Holiday refresh partially failed. Kept existing data.\n{{0!}}	Cập nhật ngày nghỉ lỗi một phần. Giữ dữ liệu hiện có.\n{{0!}}
+공휴일 갱신 완료 · {{0}}년 {{1}}일	Holiday refresh complete · {{1}} days in {{0}}	Đã cập nhật ngày nghỉ · {{1}} ngày trong năm {{0}}
+먼저 category를 CR, SR 또는 INC로 설정하세요.	Set category to CR, SR, or INC first.	Đặt category thành CR, SR hoặc INC trước.
+{{0}}에서 사용할 수 없는 상태입니다.	This status is unavailable for {{0}}.	Không dùng được trạng thái này cho {{0}}.
+미분류	Uncategorized	Chưa phân loại
+고정 SLA가 없어 작업예정일은 유지했습니다.	No fixed SLA applies, so the scheduled work date was kept.	Không có SLA cố định, nên giữ nguyên ngày làm dự kiến.
+편집할 회의록을 찾을 수 없습니다.	Could not find meeting notes to edit.	Không tìm thấy biên bản họp để sửa.
+원본 회의록에서 티켓 연결을 변경해 주세요.	Change ticket links in the original meeting note.	Đổi liên kết phiếu trong biên bản họp gốc.
+회의록 폴더 밖의 파일은 변경할 수 없습니다.	Files outside the meeting folder cannot be changed.	Không thể sửa tệp ngoài thư mục cuộc họp.
+{{0}} 원본 티켓 노트를 찾을 수 없습니다.	Could not find the original note for {{0}}.	Không tìm thấy ghi chú gốc của {{0}}.
+연결 티켓 · {{0}}	Linked tickets · {{0}}	Phiếu đã liên kết · {{0}}
+주간·공통 회의 · 연결 티켓 없음	Weekly or general meeting · No linked ticket	Họp tuần hoặc họp chung · Không liên kết phiếu
+티켓 연결 편집	Edit ticket links	Sửa liên kết phiếu
+{{0}} 열기	Open {{0}}	Mở {{0}}
+AI 분석	AI analysis	Phân tích AI
+회의록 삭제	Delete meeting notes	Xóa biên bản họp
+기존 분석 이후 새로 추가된 회의록이 없습니다. 전체 재분석이 필요하면 기존 분석 자료 활용 옵션을 해제해 주세요.	No new notes since the previous analysis. Turn off the reuse option to analyze everything again.	Không có ghi chú mới từ lần phân tích trước. Tắt tùy chọn dùng lại để phân tích lại tất cả.
+삭제할 회의록 노트를 찾을 수 없습니다.	Could not find meeting notes to delete.	Không tìm thấy biên bản cần xóa.
+티켓 회의록 폴더 밖의 파일은 삭제할 수 없습니다.	Files outside the ticket’s meeting folder cannot be deleted.	Không thể xóa tệp ngoài thư mục cuộc họp của phiếu.
+회의록을 휴지통으로 이동했습니다.	Moved meeting notes to the trash.	Đã chuyển biên bản họp vào thùng rác.
+삭제할 회의록을 찾을 수 없습니다.	Could not find meeting notes to delete.	Không tìm thấy biên bản cần xóa.
+Markdown(.md) 또는 텍스트(.txt) 파일을 정확히 1개 선택해 주세요.	Select exactly one Markdown (.md) or text (.txt) file.	Chọn đúng một tệp Markdown (.md) hoặc văn bản (.txt).
+PDF 원본은 1개만 함께 선택할 수 있습니다.	Only one original PDF can be attached.	Chỉ được đính kèm một PDF gốc.
+선택한 회의록 파일이 비어 있습니다.	The selected meeting file is empty.	Tệp cuộc họp đã chọn bị trống.
+{{0}} To-Do를 '{{1}}' 상태로 변경했습니다.	Changed the {{0}} To-Do to “{{1!}}”.	Đã đổi việc {{0}} sang “{{1!}}”.
+To-Do 상태 변경 실패: {{0}}	Could not change To-Do status: {{0}}	Không đổi được trạng thái việc cần làm: {{0}}
+할 일 없음	No To-Dos	Không có việc cần làm
+클릭하여 수정하거나 다른 상태로 드래그	Select to edit or drag to another status	Chọn để sửa hoặc kéo sang trạng thái khác
+(내용 없음)	(No content)	(Không có nội dung)
+완료 예정 {{0}}	Due {{0}}	Hạn {{0}}
+완료 예정일 없음	No due date	Không có hạn
+열기 ›	Open ›	Mở ›
+작업 일지 목록	Work-log entries	Các mục nhật ký
+내용 없음	No content	Không có nội dung
+삭제할 작업 일지를 찾을 수 없습니다.	Could not find the work-log entry to delete.	Không tìm thấy mục nhật ký cần xóa.
+작업 일지를 삭제했습니다.	Work-log entry deleted.	Đã xóa mục nhật ký.
+{{0}} 새 작업 일지	{{0}} Add work-log entry	{{0}} Thêm mục nhật ký
+수정할 To-Do 항목을 찾을 수 없습니다.	Could not find the To-Do to edit.	Không tìm thấy việc cần sửa.
+삭제할 To-Do 항목을 찾을 수 없습니다. 화면을 새로고침한 후 다시 시도해 주세요.	Could not find the To-Do to delete. Refresh the view and try again.	Không tìm thấy việc cần xóa. Làm mới màn hình rồi thử lại.
+{{0}} 전체 업무 가이드 노트를 찾을 수 없습니다. 현재 상태 가이드는 팝업에 내장되어 있습니다.	No full work guide found for {{0}}. The current status guide is built into the dialog.	Không tìm thấy hướng dẫn đầy đủ cho {{0}}. Hộp thoại có hướng dẫn trạng thái hiện tại.
+프롬프트 생성 결과가 없습니다. 업무가이드팩과 티켓 노트를 확인해 주세요.	No prompt was generated. Check the guide pack and ticket note.	Chưa tạo được lời nhắc. Kiểm tra gói hướng dẫn và ghi chú phiếu.
+AI 티켓 분석 프롬프트 생성 실패: {{0}}	Could not generate the AI ticket analysis prompt: {{0}}	Không tạo được lời nhắc AI phân tích phiếu: {{0}}
+{{0}} 번역 펼치기	Show {{0!}} translation	Hiện bản dịch {{0!}}
+관련 문서 노트 생성	Create related note	Tạo ghi chú liên quan
+현재 상태 업무 가이드	Current status guide	Hướng dẫn trạng thái hiện tại
+AI 티켓 분석 프롬프트 생성	Generate AI ticket analysis prompt	Tạo lời nhắc AI phân tích phiếu
+티켓 분석 프롬프트 생성 중…	Generating ticket analysis prompt…	Đang tạo lời nhắc phân tích phiếu…
+AI Wiki 기록	AI Wiki records	Bản ghi AI Wiki
+BS·FS·DS·UT 문서 갱신	Refresh BS, FS, DS, and UT documents	Cập nhật tài liệu BS, FS, DS và UT
+문서 검색 중…	Searching documents…	Đang tìm tài liệu…
+{{0}} 문서 갱신 실패: {{1}}	Could not refresh {{0}} documents: {{1!}}	Không cập nhật được tài liệu {{0}}: {{1!}}
+ServiceNow 워크노트와 Jira 댓글을 탭으로 확인합니다.	View ServiceNow work notes and Jira comments in separate tabs.	Xem ghi chú ServiceNow và bình luận Jira trong các tab riêng.
+· 이전 생성 결과는 아래에서 확인할 수 있습니다.	· Previous output is available below.	· Kết quả trước đó ở bên dưới.
+생성 실패: {{0}}{{1}}	Generation failed: {{0!}}{{1!}}	Tạo thất bại: {{0!}}{{1!}}
+· 이전 생성 결과는 유지했습니다.	· Previous output was kept.	· Kết quả trước đó được giữ.
+프롬프트 생성 완료 · {{0}}{{1}}	Prompt generated · {{0}}{{1!}}	Đã tạo lời nhắc · {{0}}{{1!}}
+· 확인 사항 {{0}}개	· {{0}} items to review	· {{0}} mục cần kiểm tra
+AI 티켓 분석 프롬프트 펼치기	Show AI ticket analysis prompt	Hiện lời nhắc AI phân tích phiếu
+{{0}} AI 티켓 분석 프롬프트를 클립보드에 복사했습니다.	Copied the AI ticket analysis prompt for {{0}} to the clipboard.	Đã sao chép lời nhắc AI phân tích {{0}} vào bộ nhớ tạm.

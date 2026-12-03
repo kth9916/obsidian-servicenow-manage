@@ -17,7 +17,7 @@ const tableArea = { contains: (target) => target === button };
 const pages = [{ page: { id: "CR0000000", file: { name: "CR0000000" } } }];
 const notices = [];
 const handler = Function(
-  "tableArea", "pages", "openTodoCreateModal", "Notice",
+  "tableArea", "pages", "openTodoCreateModal", "dashboardNotice",
   `${dashboard.slice(start, end)}; return handleTodoQuickAddClick;`
 )(tableArea, pages, (item) => calls.push(item.page.id), function Notice(message) { notices.push(message); });
 

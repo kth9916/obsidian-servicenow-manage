@@ -1,0 +1,206 @@
+# Source caption	English	Vietnamese. {{n}} preserves a value; {{n!}} localizes a known interface label.
+담당자	Assignee	Người được giao
+보고자	Reporter	Người báo cáo
+기한	Due date	Hạn hoàn thành
+첨부	Attachment	Tệp đính kèm
+멘션	Mention	Lượt nhắc tên
+서식	Formatting	Định dạng
+Jira에 실제 반영하기 전 확인	Confirm before updating Jira	Xác nhận trước khi cập nhật Jira
+이 작업은 Obsidian 메모가 아니라 Jira 원본을 변경합니다. 자동 갱신이나 AI가 대신 실행하지 않습니다.	This action changes the original item in Jira. Automatic refresh and AI do not perform this change.	Thao tác này sửa mục gốc trong Jira. Tự cập nhật và AI không thực hiện thay đổi này.
+기존 댓글 수정 · {{0}} · {{1}}. 새 댓글을 만들지 않습니다.	Edit existing comment · {{0}} · {{1}}. No new comment will be posted.	Sửa bình luận hiện có · {{0}} · {{1}}. Không đăng bình luận mới.
+답글 대상: {{0}} · {{1}} · 원댓글 아래에 연결합니다. 원댓글은 수정하지 않습니다.	Reply to {{0}} · {{1}}. The reply is linked below the original, which remains unchanged.	Trả lời {{0}} · {{1}}. Phản hồi được liên kết bên dưới, bình luận gốc không thay đổi.
+새 댓글로 등록합니다.	Post as a new comment.	Đăng dưới dạng bình luận mới.
+수정 전	Before editing	Trước khi sửa
+등록 언어: {{0}} · 공개 범위: {{1}}	Posting language: {{0}} · Visibility: {{1}}	Ngôn ngữ đăng: {{0}} · Phạm vi hiển thị: {{1}}
+내부 메모	Internal note	Ghi chú nội bộ
+공개 댓글	Public comment	Bình luận công khai
+실제로 전송할 본문	Text to submit	Nội dung sẽ gửi
+현재: {{0}}	Current: {{0}}	Hiện tại: {{0}}
+기한 없음	No due date	Không có hạn
+변경: {{0}}	Change: {{0}}	Thay đổi: {{0}}
+확인 · Jira 댓글 수정	Confirm Jira comment edit	Xác nhận sửa bình luận Jira
+확인 · Jira 댓글 등록	Confirm Jira comment	Xác nhận đăng bình luận Jira
+확인 · Jira 변경	Confirm Jira change	Xác nhận thay đổi Jira
+요청을 한 번 전송하고 원본 반영 결과를 확인합니다…	Submitting once and checking the result in Jira…	Đang gửi một lần và kiểm tra kết quả trên Jira…
+Jira 반영 결과를 확인했습니다.	Verified the update in Jira.	Đã kiểm tra cập nhật trên Jira.
+결과 확인 실패	Could not verify the result	Không xác minh được kết quả
+원본 확인 후 다시 시작하세요	Check Jira before retrying	Kiểm tra Jira trước khi thử lại
+{{0}} 업무 기록·댓글	{{0}} Work records and comments	{{0}} Ghi chú và bình luận
+{{0}} 일정 생성	{{0}} Create schedule	{{0}} Tạo lịch
+기록 서비스	Record source	Nguồn bản ghi
+일정 원본	Schedule source	Nguồn lịch
+업무·담당자·보고자 검색	Search issues, assignees, or reporters	Tìm công việc, người được giao hoặc người báo cáo
+표시할 업무 검색	Search issues to show	Tìm công việc để hiển thị
+전체 업무 선택	Select all issues	Chọn mọi công việc
+선택 모두 해제	Clear selection	Bỏ chọn tất cả
+댓글 업무 {{0}} 선택	Show comments for {{0}}	Hiện bình luận của {{0}}
+메인 업무	Main issue	Công việc chính
+상태 미확인	Status unknown	Chưa rõ trạng thái
+표시할 업무 · {{0}}	Issues to show · {{0!}}	Công việc hiển thị · {{0!}}
+{{0}} / {{1}}개 선택	{{0}} of {{1}} selected	Đã chọn {{0}} trên {{1}}
+모든 업무의 댓글을 시간순으로 표시합니다. 업무 선택을 펼쳐 원하는 것만 체크하세요.	Comments for all issues are in chronological order. Expand the issue list to choose which ones to show.	Bình luận của mọi công việc được xếp theo thời gian. Mở danh sách để chọn mục cần xem.
+선택한 업무가 없습니다. 표시할 업무를 체크하세요.	No issues selected. Choose which issues to show.	Chưa chọn công việc. Chọn mục cần hiển thị.
+담당 미지정	Unassigned	Chưa có người phụ trách
+{{0}} 댓글 선택 해제	Hide comments for {{0}}	Ẩn bình luận của {{0}}
+Jira 업무 내용 확인	Review Jira issue	Xem công việc Jira
+확인 후 연결	Review and link	Kiểm tra và liên kết
+본문·상위/하위 업무·댓글을 불러오는 중…	Loading description, parent, children, and comments…	Đang tải mô tả, mục cha, mục con và bình luận…
+상위 업무	Parent issue	Công việc cha
+업무 내용	Issue description	Mô tả công việc
+하위 업무 {{0}}개	{{0}} child issues	{{0}} công việc con
+최근 댓글 · 전체 {{0}}개	Recent comments · {{0}} total	Bình luận gần đây · Tổng {{0}}
+내부/제한 댓글	Internal or restricted comment	Bình luận nội bộ hoặc bị giới hạn
+등록된 댓글이 없습니다.	No comments yet.	Chưa có bình luận.
+이 업무는 하위 작업입니다. 연결할 메인 업무는 {{0}}입니다.	This is a subtask. The main issue to link is {{0}}.	Đây là việc con. Công việc chính cần liên kết là {{0}}.
+내용을 확인한 뒤 연결하세요. Jira 원본은 변경하지 않습니다.	Review the issue before linking. The original in Jira is unchanged.	Kiểm tra công việc trước khi liên kết. Mục gốc trong Jira không đổi.
+현재 Obsidian 연결: {{0}}\n연결을 확인하면 {{1}}로 바뀝니다. Jira 원본은 바꾸지 않습니다.	Current Obsidian link: {{0}}\nConfirm to change the link to {{1}}. Jira is unchanged.	Liên kết Obsidian hiện tại: {{0}}\nXác nhận để đổi liên kết sang {{1}}. Jira không thay đổi.
+{{0}}에 연결{{1}}	Link to {{0}}{{1}}	Liên kết với {{0}}{{1}}
+변경	Change	Thay đổi
+이 업무의 내용을 읽지 못했습니다. 연결과 접근 권한을 확인해 주세요.	Could not read this issue. Check your connection and permissions.	Không đọc được công việc này. Kiểm tra kết nối và quyền truy cập.
+선택한 메인 업무를 연결하고 최신 댓글·일정을 불러오는 중…	Linking the main issue and loading its latest comments and schedules…	Đang liên kết công việc chính và tải bình luận, lịch mới nhất…
+연결에 실패했습니다.	Could not connect.	Không kết nối được.
+다른 Jira 업무를 찾아 연결할 수 있습니다.	Search for and link another Jira issue.	Tìm và liên kết công việc Jira khác.
+{{0}}가 {{1}}개입니다. 맞는 업무를 골라 주세요.	{{1}} matches for {{0!}}. Choose the correct issue.	Có {{1}} kết quả cho {{0!}}. Chọn đúng công việc.
+원본 업무 후보	Original issue candidates	Các công việc gốc có thể phù hợp
+연결할 업무 내용을 확인해 주세요.	Review the issue to link.	Kiểm tra công việc cần liên kết.
+{{0}}의 메인 업무를 찾지 못했습니다.	No main issue found for {{0}}.	Không tìm thấy công việc chính của {{0}}.
+{{0}}‘내용 확인’에서 본문·상위/하위 업무·댓글을 비교한 뒤 연결할 수 있습니다.	{{0!}}Use Review issue to compare its description, parent, children, and comments before linking.	{{0!}}Dùng Xem công việc để so sánh mô tả, mục cha, mục con và bình luận trước khi liên kết.
+메인 에픽만 추렸습니다.	Only main epics are shown.	Chỉ hiển thị epic chính.
+다른 CR/SR/INC 번호나 Jira 업무 제목으로 검색해서 연결할 수 있습니다.	Search by another CR, SR, INC number or a Jira issue title.	Tìm bằng số CR, SR, INC khác hoặc tiêu đề công việc Jira.
+메인 업무 후보	Main issue candidates	Các công việc chính phù hợp
+다른 Jira 업무 검색해서 연결	Find and link another Jira issue	Tìm và liên kết công việc Jira khác
+CR/SR/INC 번호, Jira 번호 또는 업무 제목	CR, SR, INC, Jira key, or issue title	Số CR, SR, INC, mã Jira hoặc tiêu đề công việc
+연결할 Jira 업무 검색	Find a Jira issue to link	Tìm công việc Jira để liên kết
+Jira에서 검색	Search Jira	Tìm trên Jira
+Jira 검색 결과	Jira search results	Kết quả tìm kiếm Jira
+검색 결과 더 보기	More search results	Xem thêm kết quả
+상태 확인 필요	Verify status	Cần kiểm tra trạng thái
+상위 업무 {{0}}{{1}}	Parent {{0}}{{1}}	Mục cha {{0}}{{1}}
+내용 확인	Review issue	Xem công việc
+이 업무 선택	Select this issue	Chọn công việc này
+두 글자 이상 입력하면 Jira에서 자동 검색합니다. Enter나 검색 버튼으로 바로 검색할 수도 있습니다.	Enter at least two characters to search Jira, or press Enter or Search.	Nhập ít nhất hai ký tự để tìm trên Jira, hoặc nhấn Enter hay nút Tìm.
+Jira에서 실제 업무를 검색하는 중…	Searching Jira issues…	Đang tìm công việc trên Jira…
+연결할 Jira 업무 찾기	Find a Jira issue to link	Tìm công việc Jira để liên kết
+{{0}} Jira 업무	{{0}} Jira workspace	{{0}} Công việc Jira
+다른 Jira 업무 연결	Link a different Jira issue	Liên kết công việc Jira khác
+계정 연결 설정	Account connection settings	Cài đặt kết nối tài khoản
+Jira 업무 화면	Jira workspace	Không gian công việc Jira
+진행 중인 작업을 마친 뒤 다시 시도해 주세요.	Finish the current action before trying again.	Hoàn tất thao tác đang chạy rồi thử lại.
+작업 실패	Action failed	Thao tác thất bại
+Jira 일정을 새로 읽어 할 일 목록을 준비하는 중…	Refreshing the Jira schedule and preparing To-Dos…	Đang cập nhật lịch Jira và chuẩn bị việc cần làm…
+{{0}}의 메인 업무를 자동으로 찾고 최신 댓글을 불러오는 중…	Finding the main issue for {{0}} and loading comments…	Đang tìm công việc chính của {{0}} và tải bình luận…
+현재 연결되지 않았습니다. 마지막 저장본만 표시하며 최신 값이 아닐 수 있습니다.	Disconnected. Showing the last saved data, which may be out of date.	Đã ngắt kết nối. Đang hiện dữ liệu đã lưu, có thể chưa mới.
+Atlassian 계정을 먼저 연결해 주세요.	Connect an Atlassian account first.	Hãy kết nối tài khoản Atlassian trước.
+일부 최신 조회를 완료하지 못했습니다. 저장본과 경고를 확인하세요.	Could not finish the refresh. Check the saved data and warnings.	Không hoàn tất được cập nhật. Kiểm tra dữ liệu đã lưu và cảnh báo.
+최신 자료를 자동으로 불러왔습니다. Obsidian 티켓 갱신 때 Jira도 함께 갱신됩니다.	Latest data loaded automatically. Jira is also updated when the Obsidian ticket is refreshed.	Đã tự tải dữ liệu mới nhất. Jira cũng được cập nhật khi làm mới phiếu Obsidian.
+메인 업무를 하나로 정할 수 없어 확인이 필요합니다.	More than one main issue could match. Please review the candidates.	Có nhiều công việc chính phù hợp. Vui lòng kiểm tra các lựa chọn.
+최신 조회 일부를 완료하지 못했습니다. 확인된 저장본과 경고를 표시합니다.	Part of the refresh failed. Showing verified saved data and warnings.	Một phần cập nhật thất bại. Đang hiện dữ liệu lưu đã xác minh và cảnh báo.
+자동 갱신된 자료를 화면에 반영했습니다. 입력 중인 댓글은 유지됩니다.	Applied refreshed data. Your comment draft was kept.	Đã áp dụng dữ liệu mới. Bản nháp bình luận vẫn được giữ.
+메인 업무를 자동으로 찾고 있습니다…	Finding the main issue…	Đang tìm công việc chính…
+연결할 메인 업무 확인	Review the main issue to link	Xem công việc chính cần liên kết
+{{0}} · {{1}} · 기한 {{2}}	{{0}} · {{1}} · Due {{2!}}	{{0}} · {{1}} · Hạn {{2!}}
+선택 이슈	Selected issue	Công việc đã chọn
+원본	Original	Bản gốc
+마지막 조회 {{0}}{{1}}	Last fetched {{0}}{{1!}}	Lấy dữ liệu lần cuối {{0}}{{1!}}
+· 최신 확인 필요	· Refresh needed	· Cần cập nhật
+메인 업무 연결 대기	Waiting for a main issue link	Đang chờ liên kết công việc chính
+{{0}} · 기한 {{1}}	{{0}} · Due {{1!}}	{{0}} · Hạn {{1!}}
+원본·하위 업무 {{0}}개	{{0}} original and child issues	{{0}} công việc gốc và con
+조회 제약 {{0}}건{{1}}	{{0}} access warnings{{1!}}	{{0}} cảnh báo truy cập{{1!}}
+{{0}}의 이전 변경 결과가 미확인입니다. 중복 전송을 막기 위해 변경을 잠갔습니다.	A previous change to {{0}} could not be verified. Further changes are locked to prevent duplicates.	Chưa xác minh được thay đổi trước của {{0}}. Tạm khóa sửa để tránh gửi trùng.
+원본 확인을 마쳤습니다	I checked the original	Tôi đã kiểm tra bản gốc
+Jira 적용 여부 확인	Verify the Jira update	Xác minh cập nhật trên Jira
+Jira 원본에서 이전 변경의 적용 여부를 직접 확인했나요? 잠금 해제는 취소나 재전송이 아닙니다.	Did you check the previous change directly in Jira? Unlocking does not undo or resend it.	Bạn đã kiểm tra trực tiếp thay đổi trước trên Jira chưa? Mở khóa không hủy hay gửi lại.
+확인 · 잠금 해제	Confirm and unlock	Xác nhận và mở khóa
+메인 에픽과 하위 작업을 구분하고 있습니다. 잠시만 기다려 주세요.	Identifying the main epic and its child issues…	Đang xác định epic chính và các công việc con…
+댓글·작성자·이슈 검색	Search comments, authors, or issues	Tìm bình luận, người viết hoặc công việc
+댓글 검색	Search comments	Tìm bình luận
+기간: {{0}} ~ {{1}}	Period: {{0!}} to {{1!}}	Khoảng thời gian: {{0!}} đến {{1!}}
+처음	Beginning	Từ đầu
+현재	Now	Hiện tại
+원댓글 아래에 답글을 작성 순서로 표시합니다. 검색·기간 조건에 걸린 대화는 앞뒤 맥락도 함께 보여줍니다.	Replies appear under the original comment in posting order. Search and date matches include context from the conversation.	Phản hồi hiện dưới bình luận gốc theo thứ tự đăng. Kết quả tìm kiếm và lọc theo ngày hiển thị kèm ngữ cảnh hội thoại.
+번역 표시 완료 · Jira 원문은 변경하지 않습니다.	Translations displayed. The Jira originals remain unchanged.	Đã hiển thị bản dịch. Bản gốc trên Jira không đổi.
+{{0}}로 자동 번역 중… 남은 댓글 {{1}}개	Auto-translating to {{0!}}… {{1}} comments left	Đang tự dịch sang {{0!}}… Còn {{1}} bình luận
+자동 번역을 완료하지 못했습니다. 번역 플러그인 설정을 확인하고 ‘번역 다시 시도’를 눌러 주세요. 번역되지 않은 댓글은 원문으로 표시합니다.	Automatic translation did not finish. Check your engine and select Retry translation. Untranslated comments show the original text.	Tự động dịch chưa xong. Kiểm tra công cụ dịch rồi chọn Thử dịch lại. Bình luận chưa dịch sẽ hiện bản gốc.
+{{0}}로 자동 번역 중…	Auto-translating to {{0!}}…	Đang tự dịch sang {{0!}}…
+이 범위에 표시할 댓글이 없습니다.	No comments in this scope.	Không có bình luận trong phạm vi này.
+{{0}} 댓글 대화	{{0}} comment thread	Cuộc trao đổi của {{0}}
+대화 · 댓글 {{0}}개	Thread · {{0}} comments	Cuộc trao đổi · {{0}} bình luận
+원댓글이 현재 불러온 자료에 없습니다. 확인 가능한 답글만 표시합니다.	The original comment was not loaded. Showing replies that can be verified.	Chưa tải được bình luận gốc. Chỉ hiện phản hồi xác minh được.
+일부 댓글의 연결 정보가 올바르지 않아 확인 가능한 관계만 표시합니다.	Some comment links are invalid. Only verified relationships are shown.	Một số liên kết bình luận không hợp lệ. Chỉ hiện quan hệ đã xác minh.
+답글	Reply	Phản hồi
+날짜 미확인	Date unknown	Chưa rõ ngày
+↳ {{0}}에게 답글	↳ Reply to {{0!}}	↳ Phản hồi {{0!}}
+원댓글 작성자	Original author	Người viết bình luận gốc
+검색·기간 조건 밖 · 대화 맥락으로 함께 표시	Outside search or date filters · shown as context	Ngoài bộ lọc tìm kiếm hoặc ngày · hiện để làm rõ ngữ cảnh
+내부/제한 · 공유 전 확인	Internal or restricted · check before sharing	Nội bộ hoặc bị giới hạn · kiểm tra trước khi chia sẻ
+{{0}} · 담당자 {{1}}	{{0}} · Assignee {{1!}}	{{0}} · Người được giao {{1!}}
+수정 {{0}}	Edited {{0}}	Đã sửa {{0}}
+번역 준비 중 · 우선 원문 표시	Preparing translation · showing original	Đang chuẩn bị dịch · hiện bản gốc
+제한 댓글 복사	Copy restricted comment	Sao chép bình luận bị giới hạn
+이 댓글은 내부 또는 제한 자료입니다. 공유할 수 있는 범위인지 확인했나요?	This comment is internal or restricted. Have you checked that it can be shared?	Bình luận này là nội bộ hoặc bị giới hạn. Bạn đã kiểm tra quyền chia sẻ chưa?
+확인 · 복사	Confirm and copy	Xác nhận và sao chép
+이슈 이미지 {{0}}개 · 댓글 내 위치가 없으면 여기서 확인	{{0}} issue images · See any not shown inline here	{{0}} ảnh của công việc · Xem ảnh không hiện trong bình luận tại đây
+원댓글은 현재 표시 범위 밖에 있습니다. 작성 대상과 입력 내용은 그대로 유지됩니다.	The original comment is outside the current view. The draft and target issue are unchanged.	Bình luận gốc nằm ngoài phạm vi hiện tại. Bản nháp và công việc đích vẫn giữ nguyên.
+댓글 {{0}}개 · 대화 {{1}}개 · {{2}} / {{3}}	{{0}} comments · {{1}} threads · {{2}} / {{3}}	{{0}} bình luận · {{1}} cuộc trao đổi · {{2}} / {{3}}
+방금 반영한 댓글 · 현재 필터·페이지 밖	Just posted · outside the current filter or page	Vừa đăng · ngoài bộ lọc hoặc trang hiện tại
+수정할 댓글의 최신 원본을 확인하는 중…	Checking the latest version of the comment…	Đang kiểm tra phiên bản mới nhất của bình luận…
+원댓글이 변경되었습니다. 이전 입력을 보존했습니다. 원본과 비교한 뒤 수정 취소 후 다시 열어 주세요.	The original changed. Your draft was kept. Compare with the original, then cancel and reopen the editor.	Bản gốc đã thay đổi. Bản nháp vẫn được giữ. So sánh với bản gốc, rồi hủy và mở lại phần sửa.
+수정 내용을 확인한 뒤 저장하세요. 아직 Jira에는 반영되지 않았습니다.	Review your changes before saving. Jira has not been updated yet.	Kiểm tra chỉnh sửa trước khi lưu. Jira chưa được cập nhật.
+원본 댓글 링크를 찾지 못했습니다. 다시 불러온 뒤 대댓글 달기를 눌러 주세요.	Could not find the original comment link. Reload and choose Reply again.	Không tìm thấy liên kết bình luận gốc. Tải lại rồi chọn Phản hồi.
+원댓글을 다시 불러와 주세요.	Reload the original comment.	Tải lại bình luận gốc.
+{{0}} 댓글 수정	Edit comment on {{0}}	Sửa bình luận trên {{0}}
+{{0}}에 새 댓글 쓰기	New comment on {{0}}	Bình luận mới trên {{0}}
+기존 Jira 댓글을 수정합니다. 저장 권한은 Jira에서 확인합니다. ⟦원본 …⟧ 표시는 첨부·멘션·서식을 그대로 보존하므로 지우지 마세요.	Edit an existing Jira comment. Jira checks permission to save. Keep ⟦original …⟧ markers to preserve attachments, mentions, and formatting.	Sửa bình luận Jira hiện có. Jira kiểm tra quyền lưu. Giữ ký hiệu ⟦bản gốc …⟧ để bảo toàn tệp đính kèm, lượt nhắc và định dạng.
+이 Jira 업무에 새 댓글로 등록합니다. 기존 댓글의 대댓글로 등록되지 않습니다.	Posts a new comment on this issue, separate from existing conversations.	Đăng bình luận mới cho công việc, không phải phản hồi của bình luận hiện có.
+읽기 전용 상태입니다. 연결 설정에서 Jira 직접 변경을 켜고 편집 권한을 승인한 뒤 사용할 수 있습니다.	Read-only. Enable direct Jira editing and approve write access in connection settings.	Chỉ đọc. Bật chỉnh sửa Jira trực tiếp và cấp quyền ghi trong cài đặt kết nối.
+수정 취소	Cancel edit	Hủy sửa
+댓글을 입력하세요. @이름으로 멤버를 검색할 수 있습니다.	Enter a comment. Use @name to find a member.	Nhập bình luận. Dùng @tên để tìm thành viên.
+Jira 댓글 본문	Jira comment text	Nội dung bình luận Jira
+멘션 검색 결과	Mention search results	Kết quả tìm lượt nhắc
+멤버 검색 중…	Finding members…	Đang tìm thành viên…
+검색 결과가 없습니다. 이름을 더 입력해 주세요.	No matches. Enter more of the name.	Không có kết quả. Nhập thêm ký tự của tên.
+멤버를 검색하지 못했습니다. Jira 연결·권한을 확인한 뒤 다시 입력해 주세요.	Could not find members. Check your Jira connection and permissions, then try again.	Không tìm được thành viên. Kiểm tra kết nối và quyền Jira rồi thử lại.
+@ 뒤에 이름 두 글자 이상 → 검색 결과 선택. @{이름}은 실제 Jira 멘션으로 등록됩니다.	Type at least two letters after @ and choose a result. @{name} posts as a real Jira mention.	Nhập ít nhất hai ký tự sau @ rồi chọn kết quả. @{tên} sẽ được đăng dưới dạng lượt nhắc Jira.
+번역할 내용을 입력해 주세요.	Enter text to translate.	Nhập nội dung cần dịch.
+영어 번역 중 · 아직 등록되지 않았습니다…	Translating into English · not posted yet…	Đang dịch sang tiếng Anh · chưa đăng…
+입력 내용이 바뀌어 번역 결과를 덮어쓰지 않았습니다. 다시 번역해 주세요.	The text changed, so the translation did not replace it. Translate again.	Nội dung đã thay đổi nên bản dịch không ghi đè. Hãy dịch lại.
+영어 본문과 멘션 대상을 확인한 뒤 확인 버튼을 눌러 주세요.	Review the English text and mentions, then select Confirm.	Kiểm tra nội dung tiếng Anh và lượt nhắc rồi chọn Xác nhận.
+언어 미확인	Language unverified	Chưa xác định ngôn ngữ
+수정 내용 확인	Review edits	Kiểm tra chỉnh sửa
+등록 전 확인	Review before posting	Kiểm tra trước khi đăng
+수정 완료 · 최신 댓글을 자동으로 불러오는 중…	Edit saved · loading the latest comments…	Đã lưu chỉnh sửa · đang tải bình luận mới nhất…
+등록 완료 · 최신 댓글을 자동으로 불러오는 중…	Comment posted · loading the latest comments…	Đã đăng bình luận · đang tải bình luận mới nhất…
+댓글은 등록됐지만 Jira 답글 연결을 확인하지 못했습니다. 원본 댓글을 확인해 주세요. 중복 전송하지 않습니다.	The comment was posted, but its reply link could not be verified. Check the original in Jira. It will not be sent again.	Đã đăng nhưng chưa xác minh được liên kết phản hồi. Kiểm tra bản gốc trong Jira. Hệ thống không gửi lại.
+수정 완료 · 최신 목록에 반영했습니다.	Edit saved and reflected in the latest list.	Đã lưu chỉnh sửa và cập nhật danh sách mới nhất.
+등록 완료 · 최신 목록에 반영했습니다.	Comment posted and reflected in the latest list.	Đã đăng bình luận và cập nhật danh sách mới nhất.
+등록은 완료했습니다. 최신 목록 조회가 지연되고 있습니다. 중복 등록하지 말고 잠시 후 다시 불러와 주세요.	Posted. The latest list is still loading. Refresh later without posting again.	Đã đăng. Danh sách mới nhất đang tải chậm. Tải lại sau và không đăng lại.
+변경할 업무를 선택하면 현재 담당자·보고자·상태·일정을 표시합니다.	Select an issue to see its current assignee, reporter, status, and schedule.	Chọn công việc để xem người được giao, người báo cáo, trạng thái và lịch hiện tại.
+읽기 전용입니다. 연결 설정에서 Jira 직접 변경 권한을 승인해 주세요.	Read-only. Approve direct Jira editing in connection settings.	Chỉ đọc. Cấp quyền sửa Jira trực tiếp trong cài đặt kết nối.
+현재 정보와 편집 권한을 불러오는 중…	Loading current values and edit permissions…	Đang tải giá trị hiện tại và quyền sửa…
+저장을 누르면 Jira 원본에 반영됩니다. 변경한 항목만 보내며, 업무를 바꿔도 이 창의 미저장 입력은 유지됩니다.	Save updates the original Jira issue. Only changed fields are sent. Switching issues keeps unsaved input in this dialog.	Lưu sẽ cập nhật công việc gốc trong Jira. Chỉ gửi các trường đã đổi. Đổi công việc vẫn giữ nội dung chưa lưu trong hộp thoại.
+미저장 변경 {{0}}개	{{0}} unsaved changes	{{0}} thay đổi chưa lưu
+변경 사항 없음	No changes	Không có thay đổi
+(현재)	(current)	(hiện tại)
+· Jira에서 추가 입력 필요	· Additional input required in Jira	· Cần nhập thêm trong Jira
+현재 계정에서는 수정할 수 없습니다.	Your account cannot edit this field.	Tài khoản của bạn không thể sửa trường này.
+이름 검색 (두 글자 이상)	Search by name (two or more characters)	Tìm theo tên (từ hai ký tự)
+{{0}} 검색	Search {{0!}}	Tìm {{0!}}
+검색에 실패했습니다. 다시 입력해 주세요.	Search failed. Try entering the name again.	Tìm kiếm thất bại. Nhập lại tên.
+미지정으로 변경	Set to unassigned	Bỏ chỉ định
+Plan Start Date 편집 필드를 확인하지 못했습니다. 연결 설정의 시작일 필드명을 확인하세요.	Could not verify the editable Plan Start Date field. Check its name in connection settings.	Không xác minh được trường Plan Start Date có thể sửa. Kiểm tra tên trường trong cài đặt kết nối.
+최신 값 다시 불러오기	Reload latest values	Tải lại giá trị mới nhất
+입력 초기화	Reset input	Đặt lại nội dung
+이 업무의 미저장 입력을 버리고 최신 값을 불러올까요?	Discard unsaved input for this issue and reload its latest values?	Bỏ nội dung chưa lưu của công việc này và tải giá trị mới nhất?
+저장 완료 · Jira의 변경 결과를 확인했습니다.	Saved and verified in Jira.	Đã lưu và xác minh trên Jira.
+{{0}}{{1}} 입력은 유지됩니다.	{{0}}{{1}} Your input was kept.	{{0}}{{1}} Nội dung đã nhập vẫn được giữ.
+일부 항목은 저장되었습니다. 나머지 변경은 완료되지 않았습니다.	Some fields were saved. The remaining changes were not completed.	Một số trường đã lưu. Các thay đổi còn lại chưa hoàn tất.
+저장하지 못했거나 결과 확인이 필요합니다.	Could not save or verify the changes.	Không lưu hoặc xác minh được thay đổi.
+편집 화면을 준비하지 못했습니다: {{0}}	Could not open the issue editor: {{0}}	Không mở được phần sửa công việc: {{0}}
+생성 옵션 · {{0}} → 완료 예정일 · {{1}}	Creation options · {{0}} to due date · {{1}}	Tùy chọn tạo · {{0}} làm hạn hoàn thành · {{1}}
+원하는 업무를 아래 목록에서 체크하세요. 날짜만 있으면 생성 당시 시간을 넣고, 날짜가 없으면 미지정으로 만듭니다. Jira 원본은 바꾸지 않습니다.	Select the issues below. Dates without a time use the creation time. Items with no date remain unscheduled. Jira is unchanged.	Chọn công việc bên dưới. Ngày không có giờ dùng giờ lúc tạo. Mục không có ngày vẫn chưa xếp lịch. Jira không thay đổi.
+표시할 하위 업무가 없습니다. 완료 업무 또는 이슈 범위를 확인하세요.	No child issues to show. Check completed items or the issue scope.	Không có công việc con để hiển thị. Kiểm tra mục đã hoàn thành hoặc phạm vi.
+선택 {{0}}개	{{0}} selected	Đã chọn {{0}}
+선택 일정 → To-Do 생성	Create To-Dos from selected schedules	Tạo việc cần làm từ lịch đã chọn
+일정을 선택해 주세요.	Select a schedule.	Chọn lịch.
+{{0}}건 생성 · 이미 연결된 {{1}}건 제외 · Jira 원본 변경 없음	Created {{0}} · Skipped {{1}} already linked · Jira unchanged	Đã tạo {{0}} · Bỏ qua {{1}} đã liên kết · Jira không đổi

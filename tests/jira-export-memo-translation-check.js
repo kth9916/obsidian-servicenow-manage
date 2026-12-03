@@ -21,6 +21,7 @@ const build = new Function("plugin", "task", `
   const translationKey = (field, source) => JSON.stringify([field, source]);
   const englishEditKey = () => "unchanged";
   class Notice { constructor(message) { throw Error(message); } }
+  const dashboardNotice = message => new Notice(message);
   ${dashboard.slice(start, end)}
   return { run: ensureEnglishTranslations, cache: jiraEnglishCache };
 `);

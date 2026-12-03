@@ -1,0 +1,41 @@
+# Source caption	English	Vietnamese
+ServiceNow 주소	ServiceNow address	Địa chỉ ServiceNow
+ServiceNow 인증	ServiceNow authentication	Xác thực ServiceNow
+인증 방식	Authentication method	Phương thức xác thực
+등록됨	Registered	Đã đăng ký
+사용 안 함 / 나중에 설정	Off / Set up later	Tắt / Thiết lập sau
+{{0}} · AI 연결은 별도 안내	{{0}} · AI connection is set up separately	{{0}} · Kết nối AI được thiết lập riêng
+업무가이드 기능 표시	Show organization-guide features	Hiện tính năng hướng dẫn của tổ chức
+업무가이드팩 파일 선택	Choose guide-pack file	Chọn tệp gói hướng dẫn
+업무가이드팩 교체	Replace the guide pack	Thay gói hướng dẫn
+팩 제거	Remove guide pack	Gỡ gói hướng dẫn
+또는 Google Desktop OAuth JSON 원문 붙여넣기	Or paste the Google desktop OAuth JSON	Hoặc dán nội dung OAuth JSON Google cho máy tính
+또는 업무가이드팩 JSON 원문 붙여넣기	Or paste the organization guide-pack JSON	Hoặc dán nội dung JSON gói hướng dẫn
+아직 Google Drive 계정이 연결되지 않았습니다.	No Google Drive account is connected yet.	Chưa kết nối tài khoản Google Drive.
+계정: {{0}}{{1}}	Account: {{0}}{{1!}}	Tài khoản: {{0}}{{1!}}
+Dataview 설정 갱신 실패: {{0}}	Could not update Dataview settings: {{0!}}	Không cập nhật được cài đặt Dataview: {{0!}}
+읽기 화면과 모든 파일 형식 표시를 적용했습니다.	Applied reading view and Show all file types.	Đã áp dụng chế độ đọc và hiện mọi loại tệp.
+화면 설정 실패: {{0}}	Could not apply display settings: {{0!}}	Không áp dụng được cài đặt hiển thị: {{0!}}
+ServiceNow 연결을 확인했습니다.	Verified the ServiceNow connection.	Đã xác minh kết nối ServiceNow.
+연결 확인 실패: {{0}}	Could not verify the connection: {{0!}}	Không xác minh được kết nối: {{0!}}
+Google OAuth JSON을 등록했습니다.	Registered Google OAuth JSON.	Đã đăng ký OAuth JSON của Google.
+Google OAuth JSON을 제거했습니다.	Removed Google OAuth JSON.	Đã gỡ OAuth JSON của Google.
+Google OAuth JSON을 등록했습니다. 설정에서 Google 계정 연결을 계속할 수 있습니다.	Google OAuth JSON is registered. You can finish connecting your Google account in settings.	Đã đăng ký OAuth JSON của Google. Có thể hoàn tất kết nối tài khoản Google trong cài đặt.
+Google OAuth JSON 등록 실패: {{0}}	Could not register Google OAuth JSON: {{0!}}	Không đăng ký được OAuth JSON Google: {{0!}}
+업무가이드팩을 등록했습니다.	Registered the organization guide pack.	Đã đăng ký gói hướng dẫn của tổ chức.
+업무가이드팩을 제거했습니다.	Removed the organization guide pack.	Đã gỡ gói hướng dẫn của tổ chức.
+업무가이드팩 등록 실패: {{0}}	Could not register the guide pack: {{0!}}	Không đăng ký được gói hướng dẫn: {{0!}}
+대댓글 안내	How to reply	Cách phản hồi
+원본 댓글로 이동	Go to original comment	Đến bình luận gốc
+원본 댓글 열기	Open original comment	Mở bình luận gốc
+현재 Jira 플러그인 연결에서는 대댓글 등록을 제공하지 않습니다. 아래 ‘원본 댓글로 이동’ 버튼을 누른 뒤 Jira에서 해당 댓글의 답글을 작성해 주세요. 새 댓글로 대신 등록하지 않습니다.	This Jira connection cannot post threaded replies. Select Go to original comment and reply in Jira. The plugin will not post a new comment in its place.	Kết nối Jira này không đăng được phản hồi theo luồng. Chọn Đến bình luận gốc rồi trả lời trong Jira. Plugin không đăng bình luận mới thay thế.
+업무현황 필수 플러그인 · Dataview	Required for the dashboard · Dataview	Bắt buộc cho bảng tổng quan · Dataview
+업무현황 대시보드 템플릿	Dashboard template	Mẫu bảng tổng quan
+추가 공휴일	Additional holidays	Ngày nghỉ bổ sung
+브라우저에서 회사 계정으로 로그인하고 {{0}} 권한을 승인해 주세요. (5분 이내)	Sign in with your work account in the browser and approve {{0!}} within five minutes.	Đăng nhập bằng tài khoản công ty trong trình duyệt và cấp {{0!}} trong vòng năm phút.
+안전한 로그인 창을 준비하고 있습니다…	Preparing the secure sign-in window…	Đang chuẩn bị cửa sổ đăng nhập an toàn…
+파일 보기 및 다운로드 (drive.readonly)	View and download files (drive.readonly)	Xem và tải tệp (drive.readonly)
+🟢 파일 다운로드 권한 보유	🟢 Download access granted	🟢 Đã cấp quyền tải xuống
+메타데이터 전용 (drive.metadata.readonly · 다운로드 권한 없음)	Metadata only (drive.metadata.readonly · No download permission)	Chỉ siêu dữ liệu (drive.metadata.readonly · Không có quyền tải xuống)
+계정: {{0}} · {{1}}	Account: {{0}} · {{1!}}	Tài khoản: {{0}} · {{1!}}
+계정: 연결됨	Account: Connected	Tài khoản: Đã kết nối

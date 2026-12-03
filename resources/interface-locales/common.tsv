@@ -1,0 +1,77 @@
+# Source caption	English	Vietnamese. {{n}} preserves a value; {{n!}} localizes a known interface label.
+필수 플러그인	Required plugins	Plugin bắt buộc
+업무가이드팩	Organization guide pack	Gói hướng dẫn của tổ chức
+AI Wiki (선택)	AI Wiki (optional)	AI Wiki (tùy chọn)
+설정 요약	Setup summary	Tóm tắt thiết lập
+선택	Optional	Tùy chọn
+필수	Required	Bắt buộc
+티켓	Ticket	Phiếu
+시작	Start	Bắt đầu
+완료	Done	Hoàn tất
+설정 마침	Finish	Hoàn tất
+미적용	Not applied	Chưa áp dụng
+적용됨	Applied	Đã áp dụng
+Dataview · {{0}}	Dataview · {{0!}}	Dataview · {{0!}}
+1. 티켓 및 To-Do 선택	1. Select tickets and To-Dos	1. Chọn phiếu và việc cần làm
+2. 필드 선택 및 순서	2. Select and order fields	2. Chọn và sắp xếp trường
+검색 또는 필터 조건에 해당하는 업무가 없습니다.	No tickets match the search or filters.	Không có phiếu khớp tìm kiếm hoặc bộ lọc.
+To-Do와 필드를 선택해 주세요.	Select To-Dos and fields.	Chọn việc cần làm và trường.
+검색 결과가 없습니다.	No search results.	Không có kết quả tìm kiếm.
+조건에 맞는 회의록이 없습니다.	No matching meeting notes.	Không có biên bản họp phù hợp.
+Short description	Short description	Mô tả ngắn
+Short Description	Short description	Mô tả ngắn
+Description	Description	Mô tả
+Ticket No.	Ticket No.	Số phiếu
+No.	No.	STT
+Phase	Phase	Giai đoạn
+Status	Status	Trạng thái
+Priority	Priority	Ưu tiên
+Due Date	Due date	Hạn hoàn thành
+To-Do	To-Do	Việc cần làm
+Title	Title	Tiêu đề
+Memo	Memo	Ghi chú
+File	File	Tệp
+Original	Original	Bản gốc
+Work Note	Work note	Ghi chú công việc
+Comment	Comment	Bình luận
+Attachment	Attachment	Tệp đính kèm
+Meeting notes	Meeting notes	Biên bản họp
+Month	Month	Tháng
+Week	Week	Tuần
+Day	Day	Ngày
+일요일	Sun	CN
+월요일	Mon	T2
+화요일	Tue	T3
+수요일	Wed	T4
+목요일	Thu	T5
+금요일	Fri	T6
+토요일	Sat	T7
+월	Month	Tháng
+주	Week	Tuần
+일	Day	Ngày
+Obsidian으로 돌아가기	Return to Obsidian	Quay lại Obsidian
+브라우저가 허용하면 이 탭은 약 12초 후 닫힙니다. 탭이 남아 있으면 직접 닫아 주세요.	This tab closes after about 12 seconds if your browser allows it. Otherwise, close it yourself.	Tab này sẽ tự đóng sau khoảng 12 giây nếu trình duyệt cho phép. Nếu không, hãy đóng thủ công.
+읽기	Read access	Quyền đọc
+Jira 읽기·편집	Jira read and edit access	Quyền đọc và chỉnh sửa Jira
+시작 안내	Getting started guide	Hướng dẫn bắt đầu
+메타데이터 전용 (재인증 필요)	Metadata only (reauthorization required)	Chỉ siêu dữ liệu (cần cấp lại quyền)
+다운로드 권한 없음	No download permission	Không có quyền tải xuống
+최신 자료를 불러오는 중…	Loading latest data…	Đang tải dữ liệu mới nhất…
+만료	Expired	Hết hạn
+원본 링크	Original link	Liên kết gốc
+토큰 입력 방법	How to enter the token	Cách nhập token
+토큰 붙여넣기	Paste token	Dán token
+브라우저 창 열기	Open browser window	Mở cửa sổ trình duyệt
+확인 완료	Verified	Đã xác minh
+날짜 선택	Choose a date	Chọn ngày
+열 이름	Column name	Tên cột
+보기 방식	View mode	Chế độ xem
+No date	No date	Không có ngày
+제목 없음	Untitled	Không có tiêu đề
+{{0}} · {{1}}개	{{0}} · {{1}} items	{{0}} · {{1}} mục
+월 번역 사용량 {{0}}자 · 한도의 {{1}}%에 도달했습니다. 남은 {{2}}자	Monthly translation usage: {{0}} characters, reaching {{1}}% of the limit. {{2}} characters left.	Mức dùng dịch tháng: {{0}} ký tự, đã đạt {{1}}% giới hạn. Còn {{2}} ký tự.
+{{0}} · 한도 적용량 {{1}} / {{2}}자 · 남은 {{3}}자{{4}}	{{0}} · Usage {{1}} / {{2}} characters · {{3}} left{{4!}}	{{0}} · Đã dùng {{1}} / {{2}} ký tự · Còn {{3}}{{4!}}
+플러그인 요청 {{0}}자 + 직접 입력한 이전 사용량 {{1}}자. 공백·줄바꿈과 요청 언어별 문자 수를 포함합니다. 실패·결과 불명 요청은 포함하고 재사용하는 번역은 차감하지 않습니다.	{{0}} characters requested by the plugin plus {{1}} entered as prior usage. Includes spaces, line breaks, each target language, and failed or uncertain requests. Cached translations do not count again.	{{0}} ký tự plugin đã yêu cầu cộng {{1}} ký tự đã nhập là mức dùng trước. Tính cả khoảng trắng, xuống dòng, từng ngôn ngữ đích và yêu cầu lỗi hoặc chưa rõ. Bản dịch lưu sẵn không tính lại.
+월 번역 한도 초과: 누적 {{0}}자 + 요청 {{1}}자 > 한도 {{2}}자. API를 호출하지 않았습니다.	Monthly translation limit exceeded: used {{0}} + requested {{1}} > limit {{2}} characters. No API call was made.	Vượt giới hạn dịch tháng: đã dùng {{0}} + yêu cầu {{1}} > giới hạn {{2}} ký tự. Chưa gọi API.
+이전에 연결했던 Cloud 사용량은 이 설정에서 더 이상 조회하지 않습니다. 마지막 확인값 {{0}}자는 참고용입니다. 아래에는 이미 집계된 플러그인 요청을 제외한 이전 사용량만 입력해 주세요.	Cloud usage is no longer queried here. The last reading of {{0}} characters is for reference. Enter only prior usage that the plugin has not already counted.	Không còn truy vấn mức dùng Cloud tại đây. Lần kiểm tra gần nhất {{0}} ký tự chỉ để tham khảo. Chỉ nhập mức dùng trước đó chưa được plugin tính.
+{{0}} · 상태: {{1}}	{{0}} · Status: {{1}}	{{0}} · Trạng thái: {{1}}

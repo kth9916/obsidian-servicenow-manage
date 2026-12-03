@@ -1,0 +1,111 @@
+# Source caption	English	Vietnamese
+To-Do 삭제	Delete To-Do	Xóa việc cần làm
+{{0}}To-Do를 삭제하시겠습니까?	{{0!}}Delete this To-Do?	{{0!}}Xóa việc cần làm này?
+삭제한 항목은 자동으로 복구되지 않습니다.	Deleted items cannot be restored automatically.	Không thể tự khôi phục mục đã xóa.
+(제목 없음)	(Untitled)	(Không có tiêu đề)
+티켓 설명	Ticket description	Mô tả phiếu
+티켓 설명이 없습니다. 원본 티켓의 ServiceNow 워크노트에서 ‘지금 갱신’을 눌러 주세요.	No ticket description. Open ServiceNow work notes on the original ticket and select Refresh now.	Không có mô tả phiếu. Mở ghi chú ServiceNow của phiếu gốc và chọn Cập nhật ngay.
+ServiceNow 상태	ServiceNow status	Trạng thái ServiceNow
+{{0}}를 저장했습니다.	Saved {{0}}.	Đã lưu {{0}}.
+To-Do 저장 실패: {{0}}	Could not save To-Do: {{0}}	Không lưu được việc cần làm: {{0}}
+{{0}} ServiceNow 워킹노트	{{0}} ServiceNow work notes	{{0}} Ghi chú công việc ServiceNow
+갱신 실패: {{0}}{{1}}	Refresh failed: {{0!}}{{1!}}	Cập nhật thất bại: {{0!}}{{1!}}
+· 재시도 {{0}}/3 예정: {{1}}	· Retry {{0}}/3 scheduled for {{1}}	· Lần thử lại {{0}}/3 dự kiến lúc {{1}}
+· 자동 재시도 3회 종료 · 연결 확인 후 지금 갱신을 눌러 주세요.	· All three retries failed. Check the connection and select Refresh now.	· Đã hết ba lần thử lại. Kiểm tra kết nối rồi chọn Cập nhật ngay.
+마지막 갱신: {{0}}	Last refreshed: {{0}}	Cập nhật lần cuối: {{0}}
+ServiceNow 연결 후 갱신할 수 있습니다.	Connect ServiceNow to refresh the data.	Kết nối ServiceNow để cập nhật dữ liệu.
+최근 갱신 실패 이력	Recent refresh failures	Lỗi cập nhật gần đây
+복사 중…	Copying…	Đang sao chép…
+필터에서 번역할 언어를 먼저 선택하세요.	Select a translation language in the filters first.	Chọn ngôn ngữ dịch trong bộ lọc trước.
+아직 가져온 데이터가 없습니다.	No data has been imported yet.	Chưa nhập dữ liệu.
+Short description 원문 보기	View original short description	Xem mô tả ngắn gốc
+Short description이 아직 번역되지 않았습니다.	The short description has not been translated yet.	Mô tả ngắn chưa được dịch.
+Description이 아직 번역되지 않았습니다.	The description has not been translated yet.	Mô tả chưa được dịch.
+워크노트 정렬	Work-note order	Thứ tự ghi chú
+워크노트 유형	Work-note type	Loại ghi chú
+워크노트 기간	Work-note date range	Khoảng ngày ghi chú
+워크노트 시작일	Work-note start date	Ngày bắt đầu ghi chú
+워크노트 종료일	Work-note end date	Ngày kết thúc ghi chú
+복사할 워킹노트가 없습니다. 먼저 갱신해 주세요.	No work notes to copy. Refresh first.	Không có ghi chú để sao chép. Hãy cập nhật trước.
+현재 화면 조건에 맞는 워킹노트가 없습니다.	No work notes match the current view.	Không có ghi chú phù hợp với màn hình hiện tại.
+현재 화면 순서대로 워킹노트 {{0}}건을 복사했습니다.	Copied {{0}} work notes in displayed order.	Đã sao chép {{0}} ghi chú theo thứ tự hiển thị.
+클립보드 복사 실패: {{0}}	Could not copy to clipboard: {{0}}	Không sao chép được vào bộ nhớ tạm: {{0}}
+{{0}} / {{1}}건	{{0}} of {{1}}	{{0}} trên {{1}}
+이미지 불러오는 중…	Loading image…	Đang tải ảnh…
+ServiceNow 첨부 이미지	ServiceNow attachment image	Ảnh đính kèm ServiceNow
+이미지 미리보기 실패: {{0}}	Could not preview image: {{0}}	Không xem trước được ảnh: {{0}}
+영상 준비 중…	Preparing video…	Đang chuẩn bị video…
+저장된 영상 파일을 찾을 수 없습니다.	Could not find the saved video.	Không tìm thấy video đã lưu.
+ServiceNow 첨부 영상	ServiceNow attachment video	Video đính kèm ServiceNow
+영상 미리보기 실패: {{0}}	Could not preview video: {{0}}	Không xem trước được video: {{0}}
+{{0}} · ServiceNow에서 열기	{{0}} · Open in ServiceNow	{{0}} · Mở trong ServiceNow
+첨부파일	Attachment	Tệp đính kèm
+첨부파일 열기	Open attachment	Mở tệp đính kèm
+작업 일지를 읽지 못했습니다. 원본 노트를 확인해 주세요.	Could not read the work log. Check the original note.	Không đọc được nhật ký. Kiểm tra ghi chú gốc.
+{{0}} 문서 링크 선택	{{0}} Choose document links	{{0}} Chọn liên kết tài liệu
+후보가 여러 개인 문서만 표시됩니다. 반영할 링크를 고르고 확인을 누르세요. 선택하지 않은 필드는 기존 값을 유지합니다.	Only documents with several matches appear here. Select links and confirm. Unselected fields keep their current values.	Chỉ hiện tài liệu có nhiều kết quả. Chọn liên kết rồi xác nhận. Trường không chọn vẫn giữ giá trị cũ.
+{{0}} 후보 {{1}}개	{{1}} candidates for {{0}}	{{1}} tài liệu phù hợp cho {{0}}
+기존 링크 유지	Keep the existing link	Giữ liên kết hiện có
+선택하지 않음	No selection	Không chọn
+선택 반영	Apply selection	Áp dụng lựa chọn
+문서 제목을 입력해 주세요.	Enter a document title.	Nhập tiêu đề tài liệu.
+파일명으로 사용할 수 있는 문서 제목을 입력해 주세요.	Enter a title that can be used as a filename.	Nhập tiêu đề có thể dùng làm tên tệp.
+‘관련 문서’ 속성은 링크 또는 링크 목록이어야 합니다. 기존 값은 변경하지 않았습니다.	Related documents must be a link or list of links. The original value was kept.	Tài liệu liên quan phải là liên kết hoặc danh sách liên kết. Giá trị gốc được giữ.
+노트 속성의 시작·끝 구분자를 확인해 주세요.	Check the note’s opening and closing property delimiters.	Kiểm tra dấu mở và đóng phần thuộc tính của ghi chú.
+노트 속성을 읽을 수 없습니다.	Could not read note properties.	Không đọc được thuộc tính ghi chú.
+관련 문서 목록의 티켓 설정이 다릅니다. 기존 목록은 변경하지 않았습니다.	The related-document list points to a different ticket. The original list was kept.	Danh sách tài liệu liên quan trỏ đến phiếu khác. Danh sách gốc được giữ.
+관련 문서 목록의 관리 영역이 손상되었습니다. 기존 목록은 변경하지 않았습니다.	The managed section of the related-document list is damaged. The original list was kept.	Phần được quản lý của danh sách tài liệu bị hỏng. Danh sách gốc được giữ.
+{{0}} 관련 노트 추가	{{0}} Add a related note	{{0}} Thêm ghi chú liên quan
+기존 관련 문서 목록은 재사용합니다. 목록이 없으면 자동으로 만들며, 생성 후 새 문서로 이동합니다. 기존 문서 링크도 목록 안에 보존합니다.	Use the existing related-document list, or create one if needed. Open the new document after creation. Existing links are kept in the list.	Dùng danh sách tài liệu hiện có hoặc tạo mới nếu cần. Mở tài liệu mới khi tạo xong. Liên kết cũ được giữ trong danh sách.
+문서 제목	Document title	Tiêu đề tài liệu
+예: 배포 점검 자료	Example: deployment checklist	Ví dụ: danh sách kiểm tra triển khai
+파일명: {{0}}.md · 같은 이름은 (2), (3)으로 보관합니다.	Filename: {{0}}.md. Duplicates use (2), (3), and so on.	Tên tệp: {{0}}.md. Tên trùng dùng (2), (3), v.v.
+원본 ‘관련 문서’ → 목록 → 새 문서로 연결됩니다. 새 문서의 Parent는 목록, ‘원본 노트’는 티켓을 가리킵니다.	The original ticket links to the related-document list, then to the new document. Parent points to the list; Original note points to the ticket.	Phiếu gốc liên kết đến danh sách tài liệu, rồi đến tài liệu mới. Parent trỏ đến danh sách; Ghi chú gốc trỏ đến phiếu.
+생성 노트 열기	Open created note	Mở ghi chú vừa tạo
+노트 열기 실패: {{0}}	Could not open note: {{0}}	Không mở được ghi chú: {{0}}
+생성	Create	Tạo
+연결 다시 시도	Retry linking	Thử liên kết lại
+문서는 저장되었습니다: {{0}}\n{{1}} · 다시 눌러도 문서를 중복 생성하지 않습니다.	Document saved: {{0}}\n{{1}}. Retrying will not create a duplicate.	Đã lưu tài liệu: {{0}}\n{{1}}. Thử lại không tạo tệp trùng.
+이 Vault의 모든 티켓에 공통 적용됩니다. 티켓마다 설정할 필요가 없으며, 원본 티켓 노트를 여는 순간 자동으로 활성 상태로 돌아옵니다.	These settings apply to every ticket in this vault. Opening the original ticket note makes that ticket active again.	Cài đặt áp dụng cho mọi phiếu trong vault. Mở ghi chú phiếu gốc sẽ kích hoạt lại phiếu.
+보관·휴면은 정기 갱신과 기본 목록에서만 제외합니다. 파일은 이동·삭제하지 않으며, 원본 티켓 노트를 직접 열면 다시 활성화됩니다. 검색 결과 표시·자동 갱신·백그라운드 읽기는 열람으로 기록하지 않습니다.	Archived and dormant tickets are excluded only from scheduled refreshes and the default view. Files are not moved or deleted. Only opening an original note reactivates it. Search results, refreshes, and background reads do not count.	Phiếu lưu trữ và tạm ngưng chỉ bị loại khỏi tự cập nhật và chế độ xem mặc định. Tệp không di chuyển hay xóa. Chỉ mở ghi chú gốc mới kích hoạt lại. Tìm kiếm, cập nhật và đọc nền không tính.
+과거 열람 이력은 추정하지 않습니다. 처음 기록한 날부터 관찰하며, 원본 열람과 실제 내용 변경 시각을 따로 보관합니다. 새 기록은 이 Vault의 플러그인 폴더에만 저장됩니다.	Past views are not inferred. Tracking starts when first recorded and keeps original-note views and actual changes separate. New records are stored only in this vault’s plugin folder.	Không suy đoán lượt xem trước đây. Theo dõi bắt đầu từ lần ghi đầu tiên và tách lần mở ghi chú gốc với lần đổi nội dung. Chỉ lưu bản ghi mới trong thư mục plugin của vault.
+활성·보관·휴면 구분 사용	Distinguish active, archived, and dormant tickets	Phân biệt phiếu hoạt động, lưu trữ và tạm ngưng
+끄면 모든 티켓을 활성으로 취급하며 기존 활동 기록은 유지합니다.	Turning this off treats all tickets as active and keeps existing activity history.	Tắt sẽ coi mọi phiếu là đang hoạt động và giữ lịch sử hiện có.
+미완료 To-Do가 있으면 활성 유지	Keep active when open To-Dos remain	Giữ hoạt động khi còn việc chưa xong
+자동 보관할 ServiceNow 상태	ServiceNow statuses to archive automatically	Trạng thái ServiceNow tự đưa vào lưu trữ
+쉼표로 구분합니다. ServiceNow 상태 자체는 변경하지 않습니다.	Separate with commas. The ServiceNow status itself is not changed.	Ngăn cách bằng dấu phẩy. Không đổi trạng thái trên ServiceNow.
+전체 티켓에 적용	Apply to all tickets	Áp dụng cho mọi phiếu
+활성·휴면·보관 전역 설정을 모든 티켓에 적용했습니다.	Applied activity settings to all tickets.	Đã áp dụng cài đặt hoạt động cho mọi phiếu.
+이름·사용 여부·순서를 설정합니다. 업무현황과 모든 원본 티켓 노트에 함께 적용됩니다. 이름을 바꿔도 상태의 내부 역할은 유지됩니다.	Set names, availability, and order for the dashboard and all original ticket notes. Changing a name does not alter its internal role.	Đặt tên, trạng thái bật/tắt và thứ tự cho bảng tổng quan và mọi ghi chú phiếu gốc. Đổi tên không đổi vai trò bên trong.
+사용하지 않는 상태는 새 To-Do에서 선택할 수 없습니다. 기존 항목은 보존되며 ‘비활성화 상태 보기’에서 확인·수정할 수 있습니다. 최소 한 상태는 사용해야 합니다.	Disabled statuses cannot be selected for new To-Dos. Existing items are retained and can be edited under Show disabled statuses. At least one status must be enabled.	Không thể chọn trạng thái đã tắt cho việc mới. Việc cũ vẫn giữ và sửa được ở Hiện trạng thái đã tắt. Cần bật ít nhất một trạng thái.
+변경되지 않는 기본 역할	Fixed default role	Vai trò mặc định cố định
+기본값	Default	Mặc định
+To-Do 상태 설정을 모든 화면에 적용했습니다.	To-Do status settings applied everywhere.	Đã áp dụng trạng thái việc cần làm cho mọi màn hình.
+비활성화 상태의 기존 To-Do	Existing To-Dos with disabled statuses	Việc hiện có mang trạng thái đã tắt
+기존 데이터는 그대로 보존됩니다. 항목을 눌러 활성 상태로 옮기거나 상태 설정에서 다시 사용하도록 변경하세요.	Existing data is kept. Open an item to move it to an active status, or re-enable its status in settings.	Dữ liệu cũ được giữ. Mở mục để đổi sang trạng thái hoạt động hoặc bật lại trạng thái trong cài đặt.
+일반	General	Chung
+Google OAuth JSON 가져오기 / 교체	Import or replace Google OAuth JSON	Nhập hoặc thay OAuth JSON của Google
+업무가이드팩 JSON 가져오기	Import organization guide-pack JSON	Nhập JSON gói hướng dẫn
+JSON 파일을 선택하거나 JSON 내용 전체를 아래에 붙여넣은 뒤 ‘등록’을 누르세요. 초기 설정 이후에도 사용할 수 있습니다.	Choose a JSON file or paste all its contents, then select Register. You can do this after setup too.	Chọn tệp JSON hoặc dán toàn bộ nội dung, rồi chọn Đăng ký. Có thể thực hiện sau khi thiết lập.
+Google Cloud Console에서 받은 Desktop OAuth JSON을 사용하세요. 인증 정보는 기존 SecretStorage 저장 방식을 사용하며 로그에 출력하지 않습니다.	Use the desktop OAuth JSON from Google Cloud Console. Credentials use SecretStorage and are not logged.	Dùng OAuth JSON cho máy tính từ Google Cloud Console. Thông tin xác thực lưu trong SecretStorage, không ghi vào nhật ký.
+등록하면 현재 팩을 교체합니다. 기존 티켓과 사용자가 수정한 분석 템플릿은 보존합니다.	Registering replaces the current pack. Existing tickets and customized analysis templates are kept.	Đăng ký sẽ thay gói hiện tại. Giữ nguyên phiếu hiện có và mẫu phân tích đã tùy chỉnh.
+JSON 파일 선택	Choose a JSON file	Chọn tệp JSON
+또는 JSON 내용 붙여넣기	Or paste JSON contents	Hoặc dán nội dung JSON
+등록	Register	Đăng ký
+등록 중…	Registering…	Đang đăng ký…
+{{0}}을 읽었습니다. 내용을 확인하고 ‘등록’을 누르세요.	Read {{0}}. Review it and select Register.	Đã đọc {{0}}. Kiểm tra rồi chọn Đăng ký.
+파일 읽기 실패: {{0}}. JSON 내용을 직접 붙여넣을 수도 있습니다.	Could not read the file: {{0}}. You can paste the JSON instead.	Không đọc được tệp: {{0}}. Có thể dán nội dung JSON.
+JSON 파일을 선택하거나 JSON 내용을 붙여넣어 주세요.	Choose a JSON file or paste its contents.	Chọn tệp JSON hoặc dán nội dung.
+Google OAuth JSON을 등록했습니다. Google 계정을 연결하거나 다시 연결해 주세요.	Google OAuth JSON registered. Connect or reconnect your Google account.	Đã đăng ký OAuth JSON của Google. Kết nối hoặc kết nối lại tài khoản Google.
+업무가이드팩을 등록했습니다: {{0}}{{1}}{{2}}	Registered guide pack: {{0}}{{1!}}{{2!}}	Đã đăng ký gói hướng dẫn: {{0}}{{1!}}{{2!}}
+· 기본 템플릿 갱신 {{0}}개	· Updated {{0}} default templates	· Đã cập nhật {{0}} mẫu mặc định
+· 사용자 수정 템플릿 보존 {{0}}개	· Kept {{0}} customized templates	· Đã giữ {{0}} mẫu tùy chỉnh
+JSON 문법이 올바르지 않습니다. 내용 전체를 복사했는지 확인해 주세요.	Invalid JSON. Check that you copied the entire contents.	JSON không hợp lệ. Kiểm tra đã sao chép toàn bộ nội dung chưa.
+{{0}} 등록 실패: {{1}}	Could not register {{0!}}: {{1!}}	Không đăng ký được {{0!}}: {{1!}}
+ServiceNow Bearer Token 연결	Connect to ServiceNow with a bearer token	Kết nối ServiceNow bằng bearer token
+본인에게 정식으로 발급된 Bearer Token만 붙여넣으세요. 브라우저 세션 쿠키나 다른 사람의 토큰은 사용하지 마세요.	Paste only a bearer token officially issued to you. Do not use a browser session cookie or another person’s token.	Chỉ dán bearer token được cấp chính thức cho bạn. Không dùng cookie phiên trình duyệt hay token của người khác.
+저장하고 연결 확인	Save and verify connection	Lưu và kiểm tra kết nối
+올바른 Bearer Token을 입력하세요.	Enter a valid bearer token.	Nhập bearer token hợp lệ.
+확인 중…	Verifying…	Đang xác minh…
+토큰을 SecretStorage에 저장하고 CR/SR/INC 조회 권한을 확인합니다.	Save the token to SecretStorage and check CR, SR, and INC read access.	Lưu token vào SecretStorage và kiểm tra quyền đọc CR, SR và INC.
+연결 실패: {{0}}	Connection failed: {{0!}}	Kết nối thất bại: {{0!}}

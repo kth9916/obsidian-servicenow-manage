@@ -1,0 +1,111 @@
+# Source caption	English	Vietnamese
+티켓 없음 (주간·공통 회의)	No ticket (weekly or general meeting)	Không có phiếu (họp tuần hoặc họp chung)
+티켓 번호 또는 제목 검색 · 체크하여 여러 개 선택	Search by ticket number or title and select one or more	Tìm theo số hoặc tiêu đề phiếu và chọn một hay nhiều mục
+회의록 연결 티켓 검색	Find tickets to link to meeting notes	Tìm phiếu để liên kết biên bản họp
+회의록 연결 티켓 검색 결과	Matching tickets for the meeting notes	Phiếu phù hợp với biên bản họp
+선택한 회의록 티켓	Selected meeting tickets	Phiếu đã chọn cho cuộc họp
+티켓 없음으로 고정	Keep without a ticket	Giữ không liên kết phiếu
+{{0}} 선택 해제	Deselect {{0}}	Bỏ chọn {{0}}
+티켓 없이 저장합니다. 연결하려면 체크를 해제하고 티켓을 새로 선택하세요. 이전 선택은 복원되지 않습니다.	Save without a ticket. To link one, uncheck this option and select tickets again. Previous selections will not be restored.	Lưu không kèm phiếu. Để liên kết, bỏ chọn tùy chọn này và chọn lại phiếu. Không khôi phục lựa chọn trước.
+선택한 모든 티켓의 회의록 목록에 표시됩니다. 라벨의 ×를 눌러 선택을 해제할 수 있습니다.	The notes appear in every selected ticket’s meeting list. Select × on a label to remove it.	Biên bản hiện trong danh sách họp của mọi phiếu đã chọn. Bấm × trên nhãn để bỏ phiếu.
+검색 결과를 체크하면 아래에 선택한 티켓이 표시됩니다. 연결이 필요 없으면 ‘티켓 없음’을 체크하세요.	Check results to select tickets. If no link is needed, select No ticket.	Đánh dấu kết quả để chọn phiếu. Nếu không cần liên kết, chọn Không có phiếu.
+{{0}} 선택	Select {{0}}	Chọn {{0}}
+검색 결과 {{0}}개 · 처음 30개 표시 (검색어를 입력해 좁혀 주세요)	{{0}} results · Showing the first 30. Narrow your search to see others.	{{0}} kết quả · Hiện 30 mục đầu. Thu hẹp tìm kiếm để xem mục khác.
+검색 결과 {{0}}개	{{0}} results	{{0}} kết quả
+회의록 속성을 읽지 못했습니다. 원본은 변경하지 않았습니다.	Could not read meeting-note properties. The original was not changed.	Không đọc được thuộc tính biên bản họp. Bản gốc không thay đổi.
+티켓별 AI 분석 자료 대신 원본 회의록에서 티켓 연결을 변경해 주세요.	Change ticket links in the original meeting note rather than in the per-ticket AI analysis.	Đổi liên kết phiếu trong biên bản họp gốc, không phải bản phân tích AI theo phiếu.
+다른 화면에서 티켓 연결이 변경되었습니다. 창을 다시 열어 확인해 주세요.	Ticket links changed in another view. Reopen this dialog to review them.	Liên kết phiếu đã đổi ở màn hình khác. Mở lại hộp thoại để kiểm tra.
+회의록 티켓 연결 편집	Edit meeting ticket links	Sửa liên kết phiếu của cuộc họp
+기존 회의록에 티켓을 나중에 연결하거나 변경·해제할 수 있습니다. 파일과 PDF는 이동·복사하지 않으며, 회의 내용은 그대로 유지합니다.	Add, change, or remove ticket links on existing meeting notes. Files and PDFs stay in place and meeting content is kept.	Thêm, đổi hoặc bỏ liên kết phiếu cho biên bản hiện có. Tệp và PDF không di chuyển; nội dung cuộc họp được giữ.
+연결 저장	Save links	Lưu liên kết
+회의록 티켓 연결을 저장했습니다.{{0}}	Saved the meeting ticket links.{{0!}}	Đã lưu liên kết phiếu của cuộc họp.{{0!}}
+새 회의록 추가	Add meeting notes	Thêm biên bản họp
+{{0}} 새 회의록 추가	{{0}} Add meeting notes	{{0}} Thêm biên bản họp
+Google Docs에서 마크다운(.md)으로 내려받아 등록하는 방식을 권장합니다. PDF는 원본 보관용으로 함께 선택할 수 있습니다.	Download the Google Doc as Markdown (.md). Optionally add a PDF to keep the original appearance.	Tải Google Docs dưới dạng Markdown (.md). Có thể thêm PDF để giữ giao diện bản gốc.
+권장 · Markdown — 제목, 체크박스, 링크, 스크립트 시간을 정확히 보존	Recommended: Markdown preserves headings, checkboxes, links, and transcript times.	Khuyên dùng Markdown để giữ tiêu đề, ô chọn, liên kết và thời gian lời thoại.
+선택 · PDF — 보기 좋은 원본을 회의록 노트와 함께 보관	Optional: keep a PDF copy alongside the meeting note.	Tùy chọn: lưu PDF bên cạnh ghi chú cuộc họp.
+1. 회의록 파일 선택	1. Select meeting files	1. Chọn tệp cuộc họp
+.md 또는 .txt 1개 + 선택 PDF 1개	One .md or .txt, plus one optional PDF	Một tệp .md hoặc .txt và một PDF tùy chọn
+선택된 파일 없음	No file selected	Chưa chọn tệp
+회의 제목 (선택)	Meeting title (optional)	Tiêu đề cuộc họp (tùy chọn)
+{{0}} 회의	{{0}} meeting	Cuộc họp {{0}}
+회의 일시 (선택)	Meeting date and time (optional)	Ngày giờ họp (tùy chọn)
+회의 제목	Meeting title	Tiêu đề cuộc họp
+회의록 만들기	Create meeting notes	Tạo biên bản họp
+회의록 Markdown 파일을 선택해 주세요.	Select the meeting’s Markdown file.	Chọn tệp Markdown của cuộc họp.
+회의록 만드는 중…	Creating meeting notes…	Đang tạo biên bản họp…
+{{0}} 회의록을 만들었습니다.	Created {{0!}} meeting notes.	Đã tạo biên bản họp {{0!}}.
+티켓 {{0}}개에 연결된	linked to {{0}} tickets	đã liên kết với {{0}} phiếu
+티켓 없는	without a ticket	không liên kết phiếu
+회의록 생성 실패: {{0}}	Could not create meeting notes: {{0}}	Không tạo được biên bản họp: {{0}}
+{{0}} Google Drive 회의록 가져오기	{{0}} Import meeting notes from Google Drive	{{0}} Nhập biên bản họp từ Google Drive
+Google Drive 회의록 가져오기	Import meeting notes from Google Drive	Nhập biên bản họp từ Google Drive
+회의록을 고르고 아래에서 관련 티켓을 검색·체크하세요. 자동 검색은 선택 티켓이 1개면 해당 번호의 Gemini 회의록을, 그 외에는 Gemini 회의록 전체를 찾습니다. 주간 보고 등은 파일 제목으로 직접 검색할 수 있습니다.	Choose the meeting notes and select related tickets below. Automatic search looks for Gemini notes for a single selected ticket, or all Gemini notes otherwise. Search weekly reports by title.	Chọn biên bản và phiếu liên quan bên dưới. Tự tìm sẽ tìm biên bản Gemini cho một phiếu đã chọn; nếu không sẽ tìm tất cả. Tìm báo cáo tuần theo tiêu đề.
+Google Drive 파일 제목 직접 검색	Search directly by Google Drive file title	Tìm trực tiếp theo tiêu đề tệp Google Drive
+직접 검색	Search by title	Tìm theo tiêu đề
+자동 검색	Automatic search	Tìm tự động
+'{{0}}' 검색 중…	Searching for “{{0}}”…	Đang tìm “{{0}}”…
+Google Drive에서 회의록을 찾는 중…	Finding meeting notes on Google Drive…	Đang tìm biên bản họp trên Google Drive…
+자동 검색 기준: {{0}} · Gemini가 작성한 회의록	Automatic search: {{0}} · Notes by Gemini	Tìm tự động: {{0}} · Biên bản do Gemini tạo
+회의록 검색 실패: {{0}}	Could not search for meeting notes: {{0}}	Không tìm được biên bản họp: {{0}}
+검색할 Google Drive 파일 제목을 입력해 주세요.	Enter a Google Drive file title to search.	Nhập tiêu đề tệp Google Drive để tìm.
+입력한 제목과 일치하는 Google Docs를 찾지 못했습니다.	No Google Docs match that title.	Không có Google Docs khớp tiêu đề.
+조건에 맞는 Gemini 회의록을 찾지 못했습니다.	No Gemini meeting notes match these filters.	Không có biên bản Gemini phù hợp.
+1. 가져올 회의록 선택	1. Select meeting notes to import	1. Chọn biên bản họp để nhập
+이름 없는 Google Docs	Untitled Google Doc	Google Docs chưa có tiêu đề
+추가됨	Added	Đã thêm
+회의 일시 {{0}} · 수정 {{1}}{{2}}	Meeting {{0!}} · Updated {{1!}}{{2!}}	Họp {{0!}} · Cập nhật {{1!}}{{2!}}
+확인 불가	Unavailable	Không xác định
+선택한 회의록 추가	Add selected meeting notes	Thêm biên bản đã chọn
+추가할 회의록을 선택해 주세요.	Select meeting notes to add.	Chọn biên bản để thêm.
+회의록 가져오는 중…	Importing meeting notes…	Đang nhập biên bản họp…
+{{0}} 회의록 {{1}}건을 추가했습니다.{{2}}	{{0}} Added {{1}} meeting notes.{{2}}	{{0}} Đã thêm {{1}} biên bản họp.{{2}}
+티켓 {{0}}개에	To {{0}} tickets	Cho {{0}} phiếu
+주간·공통 회의로	As a weekly or general meeting	Dưới dạng cuộc họp tuần hoặc họp chung
+회의록 가져오기 실패: {{0}}	Could not import meeting notes: {{0}}	Không nhập được biên bản họp: {{0}}
+{{0}} AI 회의록 분석	{{0}} Analyze meeting notes with AI	{{0}} Phân tích biên bản họp bằng AI
+분석에 포함할 회의록을 선택하세요. 기본적으로 전체 회의록이 선택됩니다.	Choose meeting notes for the analysis. All are selected by default.	Chọn biên bản cần phân tích. Mặc định chọn tất cả.
+이미 분석됨	Already analyzed	Đã phân tích
+분석할 Gemini 회의록이 없습니다.	No Gemini meeting notes to analyze.	Không có biên bản Gemini để phân tích.
+기존 분석 자료를 기준으로 새 회의만 이어서 분석	Use the previous analysis and process only new meetings	Dùng kết quả trước và chỉ phân tích cuộc họp mới
+이미 분석된 회의록은 기존 분석 자료를 바탕으로 합니다. 이 옵션을 해제하면 선택한 원본 회의록 전체를 처음부터 다시 분석합니다.	Use the existing analysis for meetings already processed. Turn this off to analyze all selected original notes again.	Dùng kết quả hiện có cho cuộc họp đã phân tích. Tắt để phân tích lại mọi biên bản gốc đã chọn.
+AI 회의록 분석 프롬프트 펼치기	Show AI meeting analysis prompt	Hiện lời nhắc AI phân tích cuộc họp
+프롬프트 복사	Copy prompt	Sao chép lời nhắc
+AI 회의록 분석 프롬프트를 복사했습니다.	Copied the AI meeting analysis prompt.	Đã sao chép lời nhắc AI phân tích cuộc họp.
+프롬프트 생성	Generate prompt	Tạo lời nhắc
+분석할 회의록을 하나 이상 선택해 주세요.	Select at least one set of meeting notes.	Chọn ít nhất một biên bản họp.
+프롬프트 생성 중…	Generating prompt…	Đang tạo lời nhắc…
+AI 회의록 분석 프롬프트 생성 실패: {{0}}	Could not generate the meeting analysis prompt: {{0}}	Không tạo được lời nhắc phân tích cuộc họp: {{0}}
+DS XLSX 파일이 손상되었거나 지원하지 않는 압축 형식입니다.	The DS XLSX file is damaged or uses unsupported compression.	Tệp DS XLSX bị hỏng hoặc dùng định dạng nén không được hỗ trợ.
+개발	Development	Phát triển
+메인 테스트가 아닌 후보 테스트 진행	Run preliminary tests, separate from the main tests	Chạy kiểm thử sơ bộ, riêng với kiểm thử chính
+DS 문서 작성	Write the DS document	Soạn tài liệu DS
+Test Automation System을 통한 테스트	Test with the Test Automation System	Kiểm thử bằng Test Automation System
+코드 리뷰	Code review	Rà soát mã
+테스트 진행 (주로 Tester 팀 담당)	Run tests, usually owned by the Tester team	Chạy kiểm thử, thường do nhóm Tester phụ trách
+QA 일정 진행\n- FS·DS 문서 작성\n- CTASK 생성\n- ServiceNow에서 QA Complete으로 전환	Run the QA schedule\n- Write FS and DS documents\n- Create CTASK\n- Move to QA Complete in ServiceNow	Thực hiện lịch QA\n- Soạn tài liệu FS và DS\n- Tạo CTASK\n- Chuyển sang QA Complete trên ServiceNow
+ServiceNow에서 Approved for Production으로 전환	Move to Approved for Production in ServiceNow	Chuyển sang Approved for Production trên ServiceNow
+세레나 리퀘스트 상태를 Staging으로 전환	Move the Serena request to Staging	Chuyển yêu cầu Serena sang Staging
+세레나 리퀘스트를 Ready for Prod로 전환	Move the Serena request to Ready for Prod	Chuyển yêu cầu Serena sang Ready for Prod
+ServiceNow에서 Implemented로 전환	Move to Implemented in ServiceNow	Chuyển sang Implemented trên ServiceNow
+일정 탭을 읽으려면 Google Sheets 또는 XLSX 형식의 DS가 필요합니다.	To read the schedule, use a Google Sheets or XLSX DS file.	Để đọc lịch, cần DS định dạng Google Sheets hoặc XLSX.
+{{0}} 탭의 파일 위치를 읽을 수 없습니다.	Could not read the file location of tab {{0}}.	Không đọc được vị trí tệp của trang {{0}}.
+DS 일정 탭 경로가 올바르지 않습니다.	The DS schedule tab path is invalid.	Đường dẫn trang lịch DS không hợp lệ.
+{{0}} 탭의 내용이 없습니다.	The {{0}} tab is empty.	Trang {{0}} không có nội dung.
+Activity·PIC·Start·End 열을 찾지 못했습니다.	Could not find the Activity, PIC, Start, and End columns.	Không tìm thấy các cột Activity, PIC, Start và End.
+DS에 Schedule 또는 PROD Schedule 탭이 없습니다.	The DS has no Schedule or PROD Schedule tab.	DS không có trang Schedule hay PROD Schedule.
+{{0}} DS 일정 → To-Do	{{0}} DS schedule to To-Dos	{{0}} Tạo việc cần làm từ lịch DS
+열 때마다 DS를 다시 다운로드합니다. 생성은 이 티켓의 To-Do에만 반영되며 ServiceNow·세레나 상태는 변경하지 않습니다.	The latest DS is downloaded each time you open this. Only this ticket’s To-Dos are changed. ServiceNow and Serena are not updated.	Lần nào mở cũng tải DS mới nhất. Chỉ thay đổi việc cần làm của phiếu này. Không cập nhật ServiceNow hay Serena.
+DS 다시 다운로드	Download DS again	Tải lại DS
+최신 DS를 다운로드하고 일정을 읽는 중…	Downloading the latest DS and reading its schedule…	Đang tải DS mới nhất và đọc lịch…
+DS 최신 다운로드 완료 · {{0}} · {{1}}	Latest DS downloaded · {{0}} · {{1}}	Đã tải DS mới nhất · {{0}} · {{1}}
+일정 불러오기 실패: {{0}} (이전 DS로 대신 생성하지 않습니다.)	Could not load schedule: {{0}}. An older DS will not be used instead.	Không tải được lịch: {{0}}. Không dùng DS cũ thay thế.
+DS 일정 탭	DS schedule tab	Trang lịch DS
+생성 상태	Initial status	Trạng thái ban đầu
+To-Do 생성 상태	Initial To-Do status	Trạng thái ban đầu của việc cần làm
+완료 예정일 기준	Due-date basis	Tiêu chí hạn hoàn thành
+DS 완료 예정일 기준	DS due-date basis	Tiêu chí hạn hoàn thành từ DS
+선택한 Start/End를 완료 예정일로 사용합니다. 날짜만 있으면 생성 시점의 현재 시각을 채우고, 원본에 시간이 있으면 유지합니다. 날짜가 없으면 미지정입니다. 이미 생성된 일정은 건너뛰며 기존 To-Do는 덮어쓰지 않습니다.	Use the selected Start or End as the due date. Keep the source time if provided, otherwise use the time of creation. An empty date stays unset. Existing linked To-Dos are skipped.	Dùng Start hoặc End đã chọn làm hạn hoàn thành. Giữ giờ gốc nếu có, nếu không dùng giờ lúc tạo. Ngày trống vẫn chưa đặt. Bỏ qua việc đã liên kết.
+리뷰 준비 추가	Add review preparation	Thêm chuẩn bị rà soát
+리뷰 준비 추가 (선택)	Add review preparation (optional)	Thêm chuẩn bị rà soát (tùy chọn)
+리뷰 준비 목표일	Review preparation target date	Ngày mục tiêu chuẩn bị rà soát

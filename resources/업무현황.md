@@ -25,6 +25,14 @@ const container = dv.container;
 container.innerHTML = "";
 container.classList.add("opus-dashboard");
 
+function dashboardCaption(message) {
+    return app.plugins?.getPlugin?.("servicenow-manage")?.uiCaption?.(message) ?? message;
+}
+
+function dashboardNotice(message, timeout) {
+    return new Notice(dashboardCaption(message), timeout);
+}
+
 // Layout nodes must not pass through dv.el: even empty Markdown renders a span.
 function dashboardElement(tag, text = "", options = {}) {
     const parent = options.container || container;
@@ -55,7 +63,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.5";
+const DASHBOARD_RUNTIME_VERSION = "2.11.6";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const editableDateColumns = new Set(["releaseDate", "scheduledDate", "lastChecked"]);
@@ -4992,7 +5000,7 @@ ticketActivitySelect.addEventListener("change", async () => {
     settings.ticketScope = ticketActivitySelect.value;
     saveSettings(); ticketActivitySelect.disabled = true;
     try { await ensureVisibleTicketDetails(); await refreshAllTodoItems(); renderAll(); }
-    catch (error) { new Notice(`업무 이력 읽기 실패: ${error.message || error}`); }
+    catch (error) { dashboardNotice(`업무 이력 읽기 실패: ${error.message || error}`); }
     finally { ticketActivitySelect.disabled = false; }
 });
 
@@ -6545,7 +6553,7 @@ function renderFieldMenu() {
             if (
                 pendingVisible.size === 0
             ) {
-                new Notice(
+                dashboardNotice(
                     "최소 한 개의 필드는 표시해야 합니다."
                 );
 
@@ -7112,7 +7120,7 @@ function createWorkLogEntryElement(
             event.stopPropagation();
             const sharedPlugin = app.plugins.getPlugin("servicenow-manage");
             if (typeof sharedPlugin?.deleteTicketWorkLog !== "function") {
-                new Notice("플러그인을 다시 로드한 뒤 삭제해 주세요.");
+                dashboardNotice("플러그인을 다시 로드한 뒤 삭제해 주세요.");
                 return;
             }
             if (remove.dataset.confirm !== "true") {
@@ -7132,7 +7140,7 @@ function createWorkLogEntryElement(
                 await sharedPlugin.deleteTicketWorkLog(sourcePath, log);
                 entry.dispatchEvent(new CustomEvent("clt-worklog-deleted", { bubbles: true }));
             } catch (error) {
-                new Notice(`작업 일지 삭제 실패: ${error?.message || error}`, 8000);
+                dashboardNotice(`작업 일지 삭제 실패: ${error?.message || error}`, 8000);
                 remove.disabled = false;
             }
         });
@@ -7293,7 +7301,7 @@ function openTodoCreateModal(preselectedItem = null, preselectedStatus = "pendin
     saveButton.addEventListener("click", async () => {
         const selectedItem = pages.find(item => item.page.file.path === ticketSelect.value) || null;
         if (!contentInput.value.trim()) {
-            new Notice("할 일을 입력해 주세요.");
+            dashboardNotice("할 일을 입력해 주세요.");
             contentInput.focus();
             return;
         }
@@ -7301,11 +7309,11 @@ function openTodoCreateModal(preselectedItem = null, preselectedStatus = "pendin
         saveButton.textContent = "추가 중…";
         try {
             await addTodo(selectedItem, contentInput.value, dateInput.value, statusSelect.value, detailInput.value, resultInput.value, waitingEditor.values());
-            new Notice(selectedItem ? `${selectedItem.page.id || selectedItem.page.file.name}에 To-Do를 추가했습니다.` : "To-Do를 추가했습니다.");
+            dashboardNotice(selectedItem ? `${selectedItem.page.id || selectedItem.page.file.name}에 To-Do를 추가했습니다.` : "To-Do를 추가했습니다.");
             close();
             if (activeView === "todo") renderTodoBoard();
         } catch (error) {
-            new Notice(`To-Do 추가 실패: ${error?.message || error}`);
+            dashboardNotice(`To-Do 추가 실패: ${error?.message || error}`);
             saveButton.disabled = false;
             saveButton.textContent = "To-Do 추가";
         }
@@ -7517,9 +7525,9 @@ function openTicketTodoListModal(item) {
         copyButton.addEventListener("click", async () => {
             try {
                 await navigator.clipboard.writeText([selectedTask.text, selectedTask.details, selectedTask.result].filter(Boolean).join("\n\n"));
-                new Notice("To-Do 내용을 복사했습니다.");
+                dashboardNotice("To-Do 내용을 복사했습니다.");
             } catch (error) {
-                new Notice(`복사 실패: ${error?.message || error}`);
+                dashboardNotice(`복사 실패: ${error?.message || error}`);
             }
         });
         const openButton = document.createElement("button");
@@ -7716,7 +7724,7 @@ function openTodoDetailModal(task, afterSaved = null) {
         saveButton.className = "opus-note-action-button primary";
         saveButton.textContent = "저장";
         saveButton.addEventListener("click", async () => {
-            if (!contentInput.value.trim()) return new Notice("할 일을 입력해 주세요.");
+            if (!contentInput.value.trim()) return dashboardNotice("할 일을 입력해 주세요.");
             saveButton.disabled = true;
             saveButton.textContent = "저장 중…";
             try {
@@ -7732,9 +7740,9 @@ function openTodoDetailModal(task, afterSaved = null) {
                 renderTodoBoard();
                 render();
                 if (typeof afterSaved === "function") await afterSaved(task);
-                new Notice(`${task.ticketId || "To-Do"}를 수정했습니다.`);
+                dashboardNotice(`${task.ticketId || "To-Do"}를 수정했습니다.`);
             } catch (error) {
-                new Notice(`To-Do 수정 실패: ${error?.message || error}`);
+                dashboardNotice(`To-Do 수정 실패: ${error?.message || error}`);
                 saveButton.disabled = false;
                 saveButton.textContent = "저장";
             }
@@ -7743,16 +7751,16 @@ function openTodoDetailModal(task, afterSaved = null) {
         deleteButton.className = "opus-note-action-button danger";
         deleteButton.textContent = "삭제";
         deleteButton.addEventListener("click", async () => {
-            if (!window.confirm(`${task.ticketId ? `${task.ticketId}의 ` : ""}이 To-Do를 삭제하시겠습니까?\n\n${task.text || ""}`)) return;
+            if (!window.confirm(dashboardCaption(`${task.ticketId ? `${task.ticketId}의 ` : ""}이 To-Do를 삭제하시겠습니까?\n\n${task.text || ""}`))) return;
             deleteButton.disabled = true;
             try {
                 await deleteTodo(task);
                 if (typeof afterSaved === "function") await afterSaved({ ...task, deleted: true });
-                new Notice(`${task.ticketId || "To-Do"}를 삭제했습니다.`);
+                dashboardNotice(`${task.ticketId || "To-Do"}를 삭제했습니다.`);
                 close();
                 renderTodoBoard();
             } catch (error) {
-                new Notice(`To-Do 삭제 실패: ${error?.message || error}`);
+                dashboardNotice(`To-Do 삭제 실패: ${error?.message || error}`);
                 deleteButton.disabled = false;
             }
         });
@@ -8237,7 +8245,7 @@ function openWorkLogModal(item) {
                 addInput.value.trim();
 
             if (!content) {
-                new Notice(
+                dashboardNotice(
                     "작업 내용을 입력해 주세요."
                 );
 
@@ -8264,7 +8272,7 @@ function openWorkLogModal(item) {
                 renderWorkLogBody();
                 renderTable();
 
-                new Notice(
+                dashboardNotice(
                     "작업 일지가 추가되었습니다."
                 );
             } catch (error) {
@@ -8273,7 +8281,7 @@ function openWorkLogModal(item) {
                     error
                 );
 
-                new Notice(
+                dashboardNotice(
                     error?.message
                     ?? "작업 일지를 저장하지 못했습니다."
                 );
@@ -8756,11 +8764,11 @@ function renderTable() {
                                         event.target.value || "";
                                 }
                             );
-                        new Notice(
+                        dashboardNotice(
                             `${item.page.id || file.basename} ${field}을 저장했습니다.`
                         );
                     } catch (error) {
-                        new Notice(
+                        dashboardNotice(
                             `${field} 저장 실패: ${error?.message || error}`
                         );
                     } finally {
@@ -8799,9 +8807,9 @@ function renderTable() {
                         );
                         const input = button.parentElement?.querySelector(".opus-inline-date");
                         if (input) input.value = today;
-                        new Notice(`${item.page.id || file.basename} 마지막확인을 오늘로 저장했습니다.`);
+                        dashboardNotice(`${item.page.id || file.basename} 마지막확인을 오늘로 저장했습니다.`);
                     } catch (error) {
-                        new Notice(`마지막확인 저장 실패: ${error?.message || error}`);
+                        dashboardNotice(`마지막확인 저장 실패: ${error?.message || error}`);
                     } finally {
                         button.disabled = false;
                     }
@@ -8841,11 +8849,11 @@ function renderTable() {
                                         event.target.value || "";
                                 }
                             );
-                        new Notice(
+                        dashboardNotice(
                             `${item.page.id || file.basename} Priority를 ${event.target.value || "미지정"}(으)로 저장했습니다.`
                         );
                     } catch (error) {
-                        new Notice(
+                        dashboardNotice(
                             `Priority 저장 실패: ${error?.message || error}`
                         );
                     } finally {
@@ -8893,7 +8901,7 @@ function renderTable() {
                 const ticketId = String(item?.page?.id || item?.page?.file?.name || "");
                 const sharedPlugin = app.plugins.getPlugin("servicenow-manage");
                 if (!ticketId || typeof sharedPlugin?.openMeetingListModal !== "function") {
-                    new Notice("회의록 기능을 사용하려면 ServiceNow Manage 플러그인을 최신 버전으로 업데이트해 주세요.");
+                    dashboardNotice("회의록 기능을 사용하려면 ServiceNow Manage 플러그인을 최신 버전으로 업데이트해 주세요.");
                     return;
                 }
                 sharedPlugin.openMeetingListModal(ticketId);
@@ -8912,7 +8920,7 @@ function handleTodoQuickAddClick(event) {
         String(pageItem.page.id || pageItem.page.file.name) === ticketId
     );
     if (!item) {
-        new Notice(`${ticketId || "선택한"} 티켓 노트를 찾을 수 없습니다.`);
+        dashboardNotice(`${ticketId || "선택한"} 티켓 노트를 찾을 수 없습니다.`);
         return true;
     }
     openTodoCreateModal(item);
@@ -8929,7 +8937,7 @@ function handleTodoListClick(event) {
         String(pageItem.page.id || pageItem.page.file.name) === ticketId
     );
     if (!item) {
-        new Notice(`${ticketId || "선택한"} 티켓 노트를 찾을 수 없습니다.`);
+        dashboardNotice(`${ticketId || "선택한"} 티켓 노트를 찾을 수 없습니다.`);
         return true;
     }
     openTicketTodoListModal(item);
@@ -9007,9 +9015,9 @@ async function changeTodoStatus(task, nextStatus, sourceElement = null) {
         await updateTodoStatus(task, nextStatus);
         renderTodoBoard();
         const label = TODO_STATUSES.find(status => status.key === nextStatus)?.label || nextStatus;
-        new Notice(`${task.ticketId || "To-Do"} 할 일을 '${label}' 상태로 변경했습니다.`);
+        dashboardNotice(`${task.ticketId || "To-Do"} 할 일을 '${label}' 상태로 변경했습니다.`);
     } catch (error) {
-        new Notice(`할 일 상태 변경 실패: ${error?.message || error}`);
+        dashboardNotice(`할 일 상태 변경 실패: ${error?.message || error}`);
         if (sourceElement) sourceElement.disabled = false;
     }
 }
@@ -9453,7 +9461,7 @@ function jiraWeeklyPeriod(period) {
 function openJiraWeeklyReportArchive(opener) {
     const plugin = app.plugins.getPlugin("servicenow-manage");
     if (!plugin?.listJiraWeeklyReports || !plugin?.readJiraWeeklyReport) {
-        new Notice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
+        dashboardNotice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
         return;
     }
     const el = (tag, text, className) => {
@@ -9569,8 +9577,8 @@ function openJiraWeeklyReportArchive(opener) {
                     const format = formats.value;
                     const payload = buildSavedJiraReportPayload(report, format, language);
                     await (format === "table" ? copyJiraExportPayload(payload) : copyJiraCellTextPayload(payload));
-                    new Notice(`저장된 보고 ${payload.rows.length}행을 복사했습니다.`);
-                } catch (error) { new Notice(`보고 복사 실패: ${error.message || error}`); }
+                    dashboardNotice(`저장된 보고 ${payload.rows.length}행을 복사했습니다.`);
+                } catch (error) { dashboardNotice(`보고 복사 실패: ${error.message || error}`); }
             });
             copy.className = "mod-cta";
             toolbar.append(formats);
@@ -9848,9 +9856,9 @@ function openJiraExportModal() {
 
     const orderedFields = () => fieldOrder.map(key => JIRA_EXPORT_FIELDS.find(field => field.key === key)).filter(field => field && selectedFieldKeys.has(field.key));
     const persistFields = () => {
-        if (!exportPlugin?.saveJiraExportFields) { new Notice("필드 순서를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
+        if (!exportPlugin?.saveJiraExportFields) { dashboardNotice("필드 순서를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
         void exportPlugin.saveJiraExportFields({ order: [...fieldOrder], selected: [...selectedFieldKeys] })
-            .catch(error => new Notice(`Export 필드 설정을 저장하지 못했습니다: ${error.message || error}`));
+            .catch(error => dashboardNotice(`Export 필드 설정을 저장하지 못했습니다: ${error.message || error}`));
     };
     function taskDate(task) {
         if (dateBasis === "created") return String(task.dateTime || "").slice(0, 10);
@@ -9940,7 +9948,7 @@ function openJiraExportModal() {
         if (!translateTodoToEnglish || !needsTodoTranslation()) return true;
         const plugin = app.plugins.getPlugin("servicenow-manage");
         if (typeof plugin?.translateTextForExport !== "function") {
-            new Notice("ServiceNow Manage 또는 Translate 플러그인을 다시 활성화한 뒤 시도해 주세요.");
+            dashboardNotice("ServiceNow Manage 또는 Translate 플러그인을 다시 활성화한 뒤 시도해 주세요.");
             return false;
         }
         translationWorking = true;
@@ -9985,7 +9993,7 @@ function openJiraExportModal() {
             translateTodoToEnglish = false;
             translationCheckbox.checked = false;
             translationHelp.textContent = "번역을 적용하지 못했습니다. 설정의 번역 엔진을 확인해 주세요.";
-            new Notice(`Jira Export 영어 번역 실패: ${error.message || error}`, 9000);
+            dashboardNotice(`Jira Export 영어 번역 실패: ${error.message || error}`, 9000);
             return false;
         } finally {
             translationWorking = false;
@@ -10059,7 +10067,7 @@ function openJiraExportModal() {
         editor.finish();
         if (translateTodoToEnglish) await ensureEnglishTranslations();
         renderPreview();
-        new Notice("수정 내용을 현재 Export에 적용했습니다. 원본 노트는 변경하지 않습니다.");
+        dashboardNotice("수정 내용을 현재 Export에 적용했습니다. 원본 노트는 변경하지 않습니다.");
     }
     function openExportCellEditor(requestedRow, requestedField) {
         if (translationWorking) return;
@@ -10137,7 +10145,7 @@ function openJiraExportModal() {
         const tasks = exportTasks(), fields = orderedFields();
         if (!tasks.length) return;
         let initial;
-        try { initial = buildJiraEditableJson(tasks, fields); } catch (error) { new Notice(error.message); return; }
+        try { initial = buildJiraEditableJson(tasks, fields); } catch (error) { dashboardNotice(error.message); return; }
         const editor = createExportEditor("Jira Export JSON 편집", "opus-jira-json-dialog");
         const help = document.createElement("p");
         help.className = "opus-jira-edit-help";
@@ -10171,7 +10179,7 @@ function openJiraExportModal() {
             uniqueTasks.push(task);
         });
         if (!uniqueTasks.length) {
-            new Notice("메모를 입력할 티켓을 먼저 선택해 주세요.");
+            dashboardNotice("메모를 입력할 티켓을 먼저 선택해 주세요.");
             return;
         }
         let selectedKey = memoKey(uniqueTasks[0]);
@@ -10274,7 +10282,7 @@ function openJiraExportModal() {
             memoConfirm.disabled = true;
             closeEditor();
             if (translateTodoToEnglish) await ensureEnglishTranslations();
-            new Notice("메모 변경 사항을 현재 Jira Export에 반영했습니다. 원본 노트에는 저장하지 않습니다.");
+            dashboardNotice("메모 변경 사항을 현재 Jira Export에 반영했습니다. 원본 노트에는 저장하지 않습니다.");
         });
         closeMemo.addEventListener("click", closeEditor);
         memoBackdrop.addEventListener("click", event => { if (event.target === memoBackdrop) closeEditor(); });
@@ -10503,7 +10511,7 @@ function openJiraExportModal() {
     });
     saveWeeklyButton.addEventListener("click", async () => {
         if (savingWeekly || translationWorking) return;
-        if (!exportPlugin?.saveJiraWeeklyReport) { new Notice("주간 보고를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
+        if (!exportPlugin?.saveJiraWeeklyReport) { dashboardNotice("주간 보고를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
         savingWeekly = true;
         renderPreview();
         try {
@@ -10531,9 +10539,9 @@ function openJiraExportModal() {
                 displayLanguage: englishRequested ? "en" : "original", format: exportFormat,
                 period: { start: startDate, end: endDate, basis: dateBasis }
             });
-            new Notice(`주간 보고 ${rows.original.length}행${bilingual ? " · 원문과 영어" : ""}을 저장했습니다. ‘저장된 주간 보고’에서 다시 열 수 있습니다.`);
+            dashboardNotice(`주간 보고 ${rows.original.length}행${bilingual ? " · 원문과 영어" : ""}을 저장했습니다. ‘저장된 주간 보고’에서 다시 열 수 있습니다.`);
         } catch (error) {
-            new Notice(`주간 보고 저장 실패: ${error.message || error}`);
+            dashboardNotice(`주간 보고 저장 실패: ${error.message || error}`);
         } finally {
             savingWeekly = false;
             if (!modalClosed) renderPreview();
@@ -10549,9 +10557,9 @@ function openJiraExportModal() {
                 : exportFormat === "json" ? buildJiraJsonPayload(tasks, fields) : buildJiraExportPayload(tasks, fields);
             if (exportFormat === "cellText" || exportFormat === "json") await copyJiraCellTextPayload(payload);
             else await copyJiraExportPayload(payload);
-            new Notice(`${exportFormat === "cellText" ? "한 셀용 텍스트" : exportFormat === "json" ? "JSON" : "Jira 표"} ${payload.rows.length}건을 복사했습니다.`);
+            dashboardNotice(`${exportFormat === "cellText" ? "한 셀용 텍스트" : exportFormat === "json" ? "JSON" : "Jira 표"} ${payload.rows.length}건을 복사했습니다.`);
         } catch (error) {
-            new Notice(`Jira 표 복사 실패: ${error.message || error}`);
+            dashboardNotice(`Jira 표 복사 실패: ${error.message || error}`);
         }
     });
     document.body.appendChild(backdrop);
@@ -10649,7 +10657,7 @@ function renderTodoCalendar(tasks) {
         dates.push(anchor);
     }
 
-    const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+    const weekdays = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
     const grid = document.createElement("div");
     grid.className = `opus-todo-calendar view-${view}`;
     if (view !== "day") {
@@ -10676,7 +10684,7 @@ function renderTodoCalendar(tasks) {
         if (view === "month" && date.getMonth() !== anchor.getMonth()) day.classList.add("is-outside");
         const dayLabel = document.createElement("div");
         dayLabel.className = "opus-todo-calendar-day-label";
-        dayLabel.textContent = view === "day" ? `${weekdays[date.getDay()]}요일` : String(date.getDate());
+        dayLabel.textContent = view === "day" ? weekdays[date.getDay()] : String(date.getDate());
         day.appendChild(dayLabel);
         let dayTasks = (tasksByDate.get(key) || []).sort((left, right) =>
             String(left.dueDate || "").localeCompare(String(right.dueDate || ""))
@@ -11143,7 +11151,7 @@ function renderMeetingOverview() {
     drive.addEventListener("click", () => {
         const plugin = app.plugins.getPlugin("servicenow-manage");
         if (typeof plugin?.openGlobalDriveMeetingModal === "function") plugin.openGlobalDriveMeetingModal(renderMeetingOverview);
-        else new Notice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
+        else dashboardNotice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
     });
     const add = document.createElement("button");
     add.className = "mod-cta";
@@ -11151,7 +11159,7 @@ function renderMeetingOverview() {
     add.addEventListener("click", () => {
         const plugin = app.plugins.getPlugin("servicenow-manage");
         if (typeof plugin?.openGlobalMeetingImportModal === "function") plugin.openGlobalMeetingImportModal(renderMeetingOverview);
-        else new Notice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
+        else dashboardNotice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
     });
     actions.append(sort, drive, refresh, add);
     toolbar.append(search, kinds, actions);
@@ -11227,7 +11235,7 @@ function renderMeetingOverview() {
                     event.preventDefault(); event.stopPropagation();
                     const plugin = dashboardActivityPlugin();
                     if (typeof plugin?.openMeetingTicketLinksModal === "function") plugin.openMeetingTicketLinksModal(meeting.file.path, renderMeetingOverview);
-                    else new Notice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
+                    else dashboardNotice("ServiceNow Manage 플러그인을 다시 활성화해 주세요.");
                 });
                 cardActions.appendChild(edit);
             }
@@ -11395,7 +11403,7 @@ statusRefreshButton.addEventListener(
             typeof plugin?.syncAllTicketStatuses
             !== "function"
         ) {
-            new Notice(
+            dashboardNotice(
                 "ServiceNow Manage 플러그인을 켜 주세요."
             );
             return;

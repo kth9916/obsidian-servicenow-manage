@@ -1,0 +1,102 @@
+# Source caption	English	Vietnamese
+OAuth scope · 선택	OAuth scope (optional)	Phạm vi OAuth (tùy chọn)
+관리자가 지정한 경우만 입력	Enter only if your administrator assigned one	Chỉ nhập nếu quản trị viên đã chỉ định
+저장 후 연결 확인	Save and verify connection	Lưu và kiểm tra kết nối
+Google Drive 문서 검색을 사용할 때만 등록하세요. Desktop OAuth JSON 파일을 선택하거나 JSON 원문을 붙여넣을 수 있습니다.	Set this up only if you need Google Drive document search. Choose a desktop OAuth JSON file or paste its contents.	Chỉ thiết lập nếu cần tìm tài liệu Google Drive. Chọn tệp OAuth JSON dành cho máy tính hoặc dán nội dung tệp.
+Google 로그인 설정 등록됨	Google sign-in configuration saved	Đã lưu cấu hình đăng nhập Google
+인증 확인 중…	Checking authorization…	Đang kiểm tra quyền…
+다운로드 권한 다시 승인	Authorize download access again	Cấp lại quyền tải xuống
+Google Drive 연결	Connect Google Drive	Kết nối Google Drive
+OAuth JSON 교체	Replace OAuth JSON	Thay OAuth JSON
+JSON 제거	Remove JSON	Xóa JSON
+Google 계정 연결은 초기 설정 완료 후 일반 설정에서도 언제든 진행할 수 있습니다.	You can connect a Google account in settings any time after setup.	Bạn có thể kết nối tài khoản Google bất kỳ lúc nào trong cài đặt sau khi thiết lập.
+OAuth JSON 파일 선택	Choose OAuth JSON file	Chọn tệp OAuth JSON
+JSON을 붙여넣은 경우 ‘다음’을 누를 때 자동으로 검증하고 저장합니다. 비워 두면 이 단계를 건너뜁니다.	Select Next to verify and save pasted JSON. Leave this blank to skip the step.	Chọn Tiếp theo để kiểm tra và lưu JSON đã dán. Để trống để bỏ qua.
+붙여넣은 JSON 등록	Register pasted JSON	Đăng ký JSON đã dán
+Google 계정을 연결하지 않아도 ServiceNow, 로컬 노트, 업무현황과 To-Do 기능은 사용할 수 있습니다.	ServiceNow, local notes, the dashboard, and To-Dos work without a Google account.	Vẫn dùng được ServiceNow, ghi chú cục bộ, bảng tổng quan và việc cần làm mà không cần tài khoản Google.
+업무가이드팩이 있나요? 조직에서 별도로 제공한 업무가이드팩이 있으면 등록하세요. 상태별 업무 가이드와 조직 AI 템플릿은 팩이 있을 때만 표시됩니다.	If your organization supplied a guide pack, register it here. Status guides and organization-specific AI templates appear only with a pack.	Nếu tổ chức cấp gói hướng dẫn, hãy đăng ký tại đây. Hướng dẫn theo trạng thái và mẫu AI của tổ chức chỉ hiện khi có gói.
+업무가이드팩 등록됨 · {{0}}{{1}}	Guide pack registered · {{0}}{{1}}	Đã đăng ký gói hướng dẫn · {{0}}{{1}}
+팩 ID: {{0}} · 상태별 가이드 및 AI 프롬프트가 활성화됩니다.	Pack ID: {{0}}. Enables status guides and AI prompts.	ID gói: {{0}}. Bật hướng dẫn trạng thái và lời nhắc AI.
+업무가이드팩이 없어도 ServiceNow 조회, 워킹노트, 업무현황과 To-Do는 정상적으로 사용할 수 있습니다.	You can use ServiceNow, work notes, the dashboard, and To-Dos without a guide pack.	Có thể dùng ServiceNow, ghi chú công việc, bảng tổng quan và việc cần làm mà không cần gói hướng dẫn.
+업무가이드팩을 붙여넣은 경우 ‘다음’을 누를 때 자동으로 검증하고 저장합니다. 비워 두면 건너뜁니다.	Select Next to verify and save a pasted guide pack. Leave it blank to skip.	Chọn Tiếp theo để kiểm tra và lưu gói hướng dẫn đã dán. Để trống để bỏ qua.
+붙여넣은 업무가이드팩 등록	Register pasted guide pack	Đăng ký gói hướng dẫn đã dán
+AI Wiki는 선택 사항입니다. AI를 쓰지 않거나 나중에 설정하려면 켜지 않고 건너뛰세요. ServiceNow·업무현황·To-Do 기능에 영향을 주지 않습니다.	AI Wiki is optional. Leave it off to skip for now. ServiceNow, the dashboard, and To-Dos are unaffected.	AI Wiki là tùy chọn. Để tắt nếu muốn bỏ qua. Không ảnh hưởng đến ServiceNow, bảng tổng quan hay việc cần làm.
+켜고 다음을 누르면 {{0}}/{{1}}에 Wiki와 시작 안내를 준비합니다. 기본은 저장 전 확인이며 외부 AI나 API를 자동 호출하지 않습니다.	If enabled, Next prepares the Wiki and start guide in {{0}}/{{1}}. Saving requires confirmation by default. It does not call an external AI or API automatically.	Nếu bật, Tiếp theo sẽ chuẩn bị Wiki và hướng dẫn tại {{0}}/{{1}}. Mặc định cần xác nhận trước khi lưu. Không tự gọi AI hay API bên ngoài.
+설정 완료 후 AI Wiki 메뉴 → AI 시작·연결 안내에서 AI 선택·프롬프트 복사·읽기 확인을 진행할 수 있습니다. 기존 AI 설정은 바꾸지 않으며 로그인·폴더 접근은 직접 확인합니다. 나중에도 플러그인 설정에서 켜고 끌 수 있습니다.	After setup, open AI Wiki → AI setup and connection guide to choose an AI, copy a prompt, and verify read access. Check sign-in and folder access yourself. You can enable or disable the Wiki later in settings.	Sau khi thiết lập, vào AI Wiki → Hướng dẫn thiết lập và kết nối AI để chọn AI, sao chép lời nhắc và kiểm tra quyền đọc. Tự kiểm tra đăng nhập và quyền thư mục. Có thể bật hoặc tắt Wiki sau trong cài đặt.
+설정 완료 후에도 설정 → ServiceNow Manage → 초기 설정 도우미에서 다시 실행할 수 있습니다.	You can reopen the wizard in Settings → ServiceNow Manage after setup.	Bạn có thể mở lại trình hướng dẫn trong Cài đặt → ServiceNow Manage sau khi thiết lập.
+ServiceNow Manage 초기 설정을 완료했습니다.	ServiceNow Manage setup is complete.	Đã thiết lập xong ServiceNow Manage.
+초기 설정을 닫았습니다. 설정에서 언제든 다시 열 수 있습니다.	Setup closed. You can reopen it in settings.	Đã đóng thiết lập. Có thể mở lại trong cài đặt.
+ServiceNow 주소·Token, 선택 Google OAuth JSON과 업무가이드팩을 단계별로 다시 확인합니다.	Review the ServiceNow address and token, optional Google OAuth JSON, and organization guide pack step by step.	Kiểm tra từng bước địa chỉ và token ServiceNow, OAuth JSON Google tùy chọn và gói hướng dẫn của tổ chức.
+읽기 화면을 선택하면 티켓 노트의 To-Do 보드와 작업 버튼이 새 탭에서 바로 표시됩니다. 기존에 열린 탭에는 영향을 주지 않습니다.	With reading view enabled, the board and action buttons appear in new ticket tabs. Existing open tabs are unchanged.	Khi bật chế độ đọc, bảng việc và nút thao tác sẽ hiện ở tab phiếu mới. Các tab đang mở không thay đổi.
+To-Do·작업 일지·회의록·Jira Export 등 내용이 많은 팝업에 공통 적용합니다. 앱 창 너비 기준이며, 좁은 창에서는 자동으로 화면에 맞춥니다.	Applies to larger dialogs such as To-Dos, work logs, meeting notes, and Jira Export. Dialogs automatically fit narrow windows.	Áp dụng cho hộp thoại lớn như việc cần làm, nhật ký, biên bản họp và Jira Export. Hộp thoại tự vừa với cửa sổ hẹp.
+(기본)	(default)	(mặc định)
+팝업 너비 저장 실패: {{0}}	Could not save dialog width: {{0}}	Không lưu được chiều rộng hộp thoại: {{0}}
+티켓·업무현황·업무가이드 템플릿이 위치할 기준 폴더입니다. 대상 폴더가 이미 있으면 기존 내용을 유지한 채 해당 폴더를 사용합니다.	Base folder for tickets, the dashboard, and workflow templates. If it already exists, its contents are kept.	Thư mục gốc cho phiếu, bảng tổng quan và mẫu quy trình. Nội dung của thư mục hiện có được giữ nguyên.
+활성 업무 · 보관 이력	Active tickets and archive	Phiếu đang hoạt động và kho lưu trữ
+이 Vault의 모든 티켓에 동일하게 적용합니다. 원본 노트를 직접 열면 자동 활성화됩니다.	Applies to all tickets in this vault. Opening a ticket note directly makes it active.	Áp dụng cho mọi phiếu trong vault này. Mở trực tiếp ghi chú phiếu sẽ đưa phiếu về trạng thái hoạt động.
+상태 이름·사용 여부·순서를 업무현황과 원본 노트에 공통 적용합니다.	Status names, availability, and order apply to both the dashboard and ticket notes.	Tên, trạng thái bật/tắt và thứ tự áp dụng cho cả bảng tổng quan và ghi chú phiếu.
+상태별 업무 가이드, 조직 전용 SLA와 AI 분석 템플릿은 공개 플러그인에 포함되지 않습니다. 조직에서 제공한 ServiceNow Manage 업무가이드팩(JSON)을 별도로 가져오세요.	Organization-specific guides, SLAs, and AI templates are not included in the public plugin. Import the ServiceNow Manage guide-pack JSON provided by your organization.	Plugin công khai không kèm hướng dẫn, SLA và mẫu AI riêng của tổ chức. Hãy nhập tệp JSON gói hướng dẫn ServiceNow Manage do tổ chức cung cấp.
+등록됨 · {{0}} ({{1}}){{2}}	Registered · {{0}} ({{1}}){{2!}}	Đã đăng ký · {{0}} ({{1}}){{2!}}
+등록되지 않음 · 기본 ServiceNow 및 To-Do 기능은 계속 사용할 수 있습니다.	No pack registered. Basic ServiceNow and To-Do features remain available.	Chưa đăng ký gói. Các tính năng cơ bản của ServiceNow và việc cần làm vẫn sử dụng được.
+팩 교체	Replace guide pack	Thay gói hướng dẫn
+JSON 가져오기	Import JSON	Nhập JSON
+등록된 팩의 상태 가이드, SLA 규칙과 AI 프롬프트 기능을 표시합니다. 팩이 없으면 활성화할 수 없습니다.	Show the guide pack’s status guides, SLA rules, and AI prompts. Requires a registered pack.	Hiển thị hướng dẫn trạng thái, quy tắc SLA và lời nhắc AI của gói. Cần đăng ký gói trước.
+https://회사인스턴스.service-now.com 형식만 입력합니다. /now 또는 화면 경로는 제외합니다.	Enter only the instance URL, e.g. https://your-instance.service-now.com. Omit /now and other page paths.	Chỉ nhập URL phiên bản, ví dụ https://your-instance.service-now.com. Bỏ /now và các đường dẫn trang khác.
+관리자 등록이 없으면 기존 Bearer Token 직접 입력을 사용하세요.	If your administrator has not registered OAuth, enter an existing bearer token.	Nếu quản trị viên chưa đăng ký OAuth, hãy nhập bearer token hiện có.
+기존 Bearer Token 직접 입력	Enter an existing bearer token	Nhập bearer token hiện có
+OAuth PKCE 로그인	OAuth PKCE sign-in	Đăng nhập OAuth PKCE
+ServiceNow 관리자가 발급한 Public Client ID. Client Secret은 입력하지 않습니다.	Public client ID issued by your ServiceNow administrator. Do not enter a client secret.	Client ID công khai do quản trị viên ServiceNow cấp. Không nhập client secret.
+관리자 발급 후 입력	Enter an administrator-issued ID	Nhập ID do quản trị viên cấp
+관리자가 지정한 읽기 전용 scope. 지정받지 않았다면 비워둘 수 있습니다.	Read-only scope assigned by your administrator. Leave blank if none was assigned.	Phạm vi chỉ đọc do quản trị viên chỉ định. Để trống nếu chưa được chỉ định.
+예: clt_worknotes_read	Example: clt_worknotes_read	Ví dụ: clt_worknotes_read
+ServiceNow Application Registry에 동일하게 등록해야 합니다. 기본값은 이 PC의 로컬 주소입니다.	Use the same address in the ServiceNow Application Registry. The default is a local address on this PC.	Đăng ký cùng địa chỉ trong ServiceNow Application Registry. Mặc định là địa chỉ cục bộ trên máy này.
+고급 ServiceNow API 설정	Advanced ServiceNow API settings	Cài đặt API ServiceNow nâng cao
+회사별 ServiceNow 테이블 이름이 다를 때만 변경하세요.	Change only if your organization uses different ServiceNow table names.	Chỉ thay đổi nếu tổ chức dùng tên bảng ServiceNow khác.
+{{0}}/티켓/<Ticket ID>/<Ticket ID>.md 형식의 새 CR/SR/INC 원본 노트에 워킹노트를 만들고 링크 속성을 자동 추가합니다.	Creates and automatically links work notes to new CR/SR/INC ticket notes at {{0}}/티켓/<Ticket ID>/<Ticket ID>.md.	Tạo và tự liên kết ghi chú công việc với phiếu CR/SR/INC mới tại {{0}}/티켓/<Ticket ID>/<Ticket ID>.md.
+적용을 누르면 기존 워킹노트도 새 폴더로 이동합니다. 비우고 적용하면 각 티켓 노트 폴더로 되돌립니다.	Apply moves existing work notes to the new folder. Clear the field and apply to move them back to their ticket folders.	Áp dụng chuyển ghi chú công việc hiện có sang thư mục mới. Xóa nội dung trường rồi áp dụng để đưa chúng về thư mục phiếu.
+예: ServiceNow/워킹노트	Example: ServiceNow/Work Notes	Ví dụ: ServiceNow/Work Notes
+Description의 BS 링크와 Google Drive의 FS·DS·UT 문서 검색 기능을 표시합니다. 회사별 문서 규칙이 다르면 끌 수 있습니다.	Show BS links from the description and search Google Drive for FS, DS, and UT. Disable it if your organization follows different document rules.	Hiện liên kết BS trong mô tả và tìm FS, DS, UT trên Google Drive. Có thể tắt nếu quy tắc tài liệu của tổ chức khác.
+새 CR/SR/INC 티켓을 처음 만들 때만 BS·FS·DS·UT를 검색합니다. 끄더라도 티켓 노트의 문서 갱신 버튼으로 직접 검색할 수 있습니다.	Search for BS, FS, DS, and UT only when first creating a CR/SR/INC note. You can still refresh documents manually from the ticket note.	Chỉ tìm BS, FS, DS và UT khi tạo ghi chú CR/SR/INC lần đầu. Vẫn có thể cập nhật tài liệu thủ công từ ghi chú phiếu.
+Google Drive 문서 연결	Google Drive document access	Truy cập tài liệu Google Drive
+선택 기능입니다. 파일명 규칙에 맞는 FS·DS·UT 검색과 AI 분석용 원본 다운로드에 사용합니다. BS처럼 별도 권한이 필요한 문서는 사용자가 직접 내려받을 수 있습니다.	Optional. Search by filename for FS, DS, and UT, and download originals for AI analysis. Download permission-restricted documents such as BS yourself.	Tùy chọn. Tìm FS, DS, UT theo tên tệp và tải bản gốc để AI phân tích. Tự tải các tài liệu cần quyền riêng như BS.
+OAuth JSON 등록됨 · {{0}}	OAuth JSON registered · {{0}}	Đã đăng ký OAuth JSON · {{0}}
+Google Cloud Console에서 받은 Desktop OAuth JSON 파일을 먼저 선택하세요.	First choose the desktop OAuth JSON file from Google Cloud Console.	Trước tiên chọn tệp OAuth JSON dành cho máy tính từ Google Cloud Console.
+OAuth JSON 선택	Choose OAuth JSON	Chọn OAuth JSON
+Obsidian이 열려 있을 때 {{0}}/티켓의 상태·기본정보·워킹노트를 지정 시간 이후 하루 한 번 갱신합니다.	While Obsidian is open, refresh status, details, and work notes under {{0}}/티켓 once a day after the scheduled time.	Khi Obsidian đang mở, cập nhật trạng thái, thông tin và ghi chú trong {{0}}/티켓 mỗi ngày một lần sau giờ đã định.
+Obsidian이 열려 있을 때 등록된 티켓의 상태·기본정보와 워킹노트를 자동 갱신합니다.	Automatically refresh ticket status, details, and work notes while Obsidian is open.	Tự cập nhật trạng thái, thông tin phiếu và ghi chú công việc khi Obsidian đang mở.
+워킹노트 자동 갱신이 켜진 경우 상태·기본정보·워킹노트를 매 정각에 순차적으로 갱신합니다.	When auto-refresh is enabled, update status, details, and work notes in sequence at the start of each hour.	Khi bật tự cập nhật, lần lượt cập nhật trạng thái, thông tin và ghi chú vào đầu mỗi giờ.
+마지막 성공 이후 날짜가 바뀌었으면 Obsidian 실행 후 상태·기본정보·워킹노트를 한 번 갱신합니다.	If the date has changed since the last successful refresh, update status, details, and work notes once at startup.	Nếu ngày đã thay đổi kể từ lần cập nhật thành công gần nhất, cập nhật trạng thái, thông tin và ghi chú một lần khi khởi động.
+기본 번역 언어를 저장하지 못했습니다.	Could not save the default translation language.	Không lưu được ngôn ngữ dịch mặc định.
+🟢 Dataview와 JavaScript Queries가 정상 활성화되어 있습니다.	🟢 Dataview and JavaScript Queries are enabled.	🟢 Dataview và JavaScript Queries đã bật.
+🔴 Dataview가 설치되어 있으나 ‘Enable JavaScript Queries’가 꺼져 있어 업무현황이 표시되지 않습니다.	🔴 Dataview is installed, but JavaScript Queries must be enabled to show the dashboard.	🔴 Đã cài Dataview nhưng cần bật JavaScript Queries để hiển thị bảng tổng quan.
+Dataview가 설치되지 않았습니다. 업무 목록과 To-Do 보드를 표시하려면 설치가 필요합니다.	Install Dataview to show the ticket list and To-Do board.	Cài Dataview để hiển thị danh sách phiếu và bảng việc cần làm.
+Dataview JavaScript Queries를 활성화했습니다.	Dataview JavaScript Queries enabled.	Đã bật Dataview JavaScript Queries.
+Dataview 설정 실패: {{0}}	Could not configure Dataview: {{0}}	Không thiết lập được Dataview: {{0}}
+Dataview 설치하기	Install Dataview	Cài Dataview
+업무현황.md의 코드를 플러그인 최신 런타임(v2.6.8: 순서 변경 모드 및 노스크롤 팝업 지원)으로 갱신합니다.	Update the dashboard code to the runtime bundled with this plugin.	Cập nhật mã bảng tổng quan theo phiên bản đi kèm plugin.
+대시보드 템플릿 갱신	Update dashboard template	Cập nhật mẫu bảng tổng quan
+업무현황 대시보드를 최신 버전(v2.6.8)으로 갱신했습니다.	Dashboard updated to the bundled runtime.	Đã cập nhật bảng tổng quan theo phiên bản đi kèm.
+업무현황 대시보드가 이미 최신 버전(v2.6.8)입니다.	The dashboard already uses the bundled runtime.	Bảng tổng quan đã dùng phiên bản đi kèm.
+업무현황 갱신 실패: {{0}}	Dashboard update failed: {{0}}	Cập nhật bảng tổng quan thất bại: {{0}}
+Nager.Date 공개 자료로 대한민국 공휴일을 현재 연도와 다음 연도 기준으로 자동 관리합니다.{{0}}	Automatically use Nager.Date public data for South Korean holidays this year and next.{{0}}	Tự dùng dữ liệu công khai của Nager.Date cho ngày nghỉ Hàn Quốc năm nay và năm sau.{{0}}
+저장: {{0}}년 {{1}}일	Saved: {{1}} days in {{0}}	Đã lưu: {{1}} ngày trong năm {{0}}
+아직 저장된 공휴일이 없습니다.	No holidays have been saved yet.	Chưa lưu ngày nghỉ nào.
+회사 휴무일 또는 자동 목록의 누락분을 YYYY-MM-DD 형식으로 추가합니다.	Add company holidays and missing dates in YYYY-MM-DD format.	Thêm ngày nghỉ của công ty và ngày còn thiếu theo định dạng YYYY-MM-DD.
+토큰 저장됨{{0}}	Token saved{{0!}}	Đã lưu token{{0!}}
+· 마지막 확인 {{0}}	· Last checked {{0}}	· Kiểm tra lần cuối {{0}}
+토큰 교체	Replace token	Thay token
+토큰 입력	Enter token	Nhập token
+연결	Connect	Kết nối
+티켓 노트를 먼저 여세요.	Open a ticket note first.	Hãy mở ghi chú phiếu trước.
+유효한 ticket 번호가 없습니다.	No valid ticket number found.	Không tìm thấy số phiếu hợp lệ.
+＋ To-Do로 만들기	＋ Create To-Dos	＋ Tạo việc cần làm
+Action Items에서 생성할 할 일을 찾지 못했습니다.	No action items to turn into To-Dos were found.	Không tìm thấy mục hành động để tạo việc cần làm.
+To-Do 정렬	To-Do sort order	Thứ tự việc cần làm
+To-Do 정렬 저장 실패: {{0}}	Could not save To-Do ordering: {{0}}	Không lưu được thứ tự việc cần làm: {{0}}
+보고서가 너무 큽니다. 선택한 행을 나누어 저장해 주세요.	The report is too large. Save the selected rows in smaller groups.	Báo cáo quá lớn. Hãy lưu các hàng đã chọn thành nhóm nhỏ hơn.
+잘못된 보고서 ID입니다.	Invalid report ID.	ID báo cáo không hợp lệ.
+저장된 보고서 정보를 확인할 수 없습니다.	Could not verify the saved report.	Không kiểm tra được báo cáo đã lưu.
+AI Wiki를 사용하려면 Vault 안의 일반 업무 루트 폴더를 지정하세요.	To use AI Wiki, choose a work root folder inside the vault.	Để dùng AI Wiki, hãy chọn thư mục công việc trong vault.
+지원하지 않는 Wiki 표시 방식입니다.	Unsupported Wiki view mode.	Chế độ xem Wiki không được hỗ trợ.
+보기 설정을 저장하지 못해 이전 방식으로 되돌렸습니다. {{0}}	Could not save the view. The previous setting was restored. {{0}}	Không lưu được chế độ xem. Đã khôi phục cài đặt trước. {{0}}
+AI Wiki 설정을 저장하지 못했습니다. 파일은 생성·갱신하지 않았습니다. {{0}}	Could not save AI Wiki settings. No files were created or updated. {{0}}	Không lưu được cài đặt AI Wiki. Không có tệp nào được tạo hay cập nhật. {{0}}
