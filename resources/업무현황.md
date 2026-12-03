@@ -25,6 +25,61 @@ const container = dv.container;
 container.innerHTML = "";
 container.classList.add("opus-dashboard");
 
+// BEGIN SHARED TICKET PROPERTY ACCESS
+// Stored keys are independent of the display language. Aliases are read for
+// existing Vaults; new writes use the same English key in every language.
+const TICKET_PROPERTY_ALIASES = Object.freeze({
+  scheduled_work_date: Object.freeze(["작업예정일"]),
+  last_checked: Object.freeze(["마지막확인", "마지막 확인"]),
+  related_documents: Object.freeze(["관련 문서"]),
+  test_documents: Object.freeze(["테스트 문서"]),
+  work_notes: Object.freeze(["워킹노트"]),
+  bs_translation: Object.freeze(["BS-한글"]),
+  service_now_url: Object.freeze(["서비스나우"]),
+  deployment_date: Object.freeze(["배포일", "deployment_finish"]),
+  jira_comments: Object.freeze(["Jira 댓글"]),
+  report_materials: Object.freeze(["보고자료"])
+});
+const LEGACY_TICKET_PROPERTY_KEYS = Object.freeze(Object.fromEntries(
+  Object.entries(TICKET_PROPERTY_ALIASES).flatMap(([key, aliases]) => aliases.map(alias => [alias, key]))
+));
+
+function canonicalTicketProperty(key) {
+  return Object.hasOwn(LEGACY_TICKET_PROPERTY_KEYS, key) ? LEGACY_TICKET_PROPERTY_KEYS[key] : key;
+}
+
+function ticketPropertyAliases(key) {
+  return Object.hasOwn(TICKET_PROPERTY_ALIASES, key) ? TICKET_PROPERTY_ALIASES[key] : [];
+}
+
+function readTicketProperty(record, key) {
+  const canonical = canonicalTicketProperty(key);
+  if (Object.hasOwn(record || {}, canonical)) return record[canonical];
+  // An explicitly emptied canonical field must not resurrect a stale alias.
+  const aliases = ticketPropertyAliases(canonical);
+  const present = aliases.filter(alias => Object.hasOwn(record || {}, alias));
+  return present.length ? record[present.find(alias => hasTicketPropertyValue(record[alias])) ?? present[0]] : undefined;
+}
+
+function hasTicketPropertyValue(value) {
+  return value != null && (typeof value !== "string" || value.trim() !== "")
+    && (!Array.isArray(value) || value.length > 0);
+}
+
+function setTicketProperty(record, key, value) {
+  const canonical = canonicalTicketProperty(key);
+  const previous = readTicketProperty(record, canonical);
+  record[canonical] = value;
+  for (const alias of ticketPropertyAliases(canonical)) {
+    if (!Object.hasOwn(record, alias)) continue;
+    // An edit may retire the old representation of the very field it edits.
+    // Preserve an independently set, conflicting value for manual resolution.
+    const legacy = record[alias];
+    if (!hasTicketPropertyValue(legacy) || JSON.stringify(legacy) === JSON.stringify(previous)) delete record[alias];
+  }
+}
+// END SHARED TICKET PROPERTY ACCESS
+
 function dashboardCaption(message) {
     return app.plugins?.getPlugin?.("servicenow-manage")?.uiCaption?.(message) ?? message;
 }
@@ -63,10 +118,11 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.6";
+const DASHBOARD_RUNTIME_VERSION = "2.11.7";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
-const editableDateColumns = new Set(["releaseDate", "scheduledDate", "lastChecked"]);
+const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
+const editableDateColumns = new Set(Object.keys(ticketDateProperties));
 function tableColumnWidth(key, value) {
     const width = Number(value ?? DEFAULT_COLUMN_WIDTHS[key] ?? 100);
     return Math.max(editableDateColumns.has(key) ? TABLE_EDITABLE_DATE_MIN_WIDTH : 36, Number.isFinite(width) ? width : 100);
@@ -481,7 +537,7 @@ const columns = [
     {
         key: "releaseDate",
         label: "배포일",
-        value: page => page["배포일"] || page.release_date || page.releaseDate,
+        value: page => readTicketProperty(page, "deployment_date") ?? page.release_date ?? page.releaseDate,
         type: "date",
         filterType: "date",
         sortType: "date"
@@ -489,7 +545,7 @@ const columns = [
     {
         key: "scheduledDate",
         label: "작업예정일",
-        value: page => page["작업예정일"],
+        value: page => readTicketProperty(page, "scheduled_work_date"),
         type: "date",
         filterType: "date",
         sortType: "date"
@@ -497,7 +553,7 @@ const columns = [
     {
         key: "lastChecked",
         label: "마지막확인",
-        value: page => page["마지막확인"],
+        value: page => readTicketProperty(page, "last_checked"),
         type: "date",
         filterType: "date",
         sortType: "date"
@@ -529,7 +585,7 @@ const columns = [
     {
         key: "serviceNow",
         label: "ServiceNow",
-        value: page => page["서비스나우"],
+        value: page => readTicketProperty(page, "service_now_url"),
         type: "external",
         filterType: "presence",
         sortType: "presence",
@@ -547,7 +603,7 @@ const columns = [
     {
         key: "workingNotes",
         label: "워킹노트",
-        value: page => page["워킹노트"],
+        value: page => readTicketProperty(page, "work_notes"),
         type: "smartLink",
         filterType: "presence",
         sortType: "presence",
@@ -592,7 +648,7 @@ const columns = [
     {
         key: "relatedDocument",
         label: "관련 문서",
-        value: page => page["관련 문서"],
+        value: page => readTicketProperty(page, "related_documents"),
         type: "documentIcon",
         filterType: "presence",
         sortType: "text",
@@ -601,7 +657,7 @@ const columns = [
     {
         key: "testDocument",
         label: "테스트 문서",
-        value: page => page["테스트 문서"],
+        value: page => readTicketProperty(page, "test_documents"),
         type: "documentIcon",
         filterType: "presence",
         sortType: "text",
@@ -630,9 +686,9 @@ const mappedTemplateProperties = new Set([
     "ticket_creator", "ticket_requester", "service_now_created", "assignment_group",
     "assigned_person", "service_now_category", "service_now_updated",
     "estimated_qa_completion_date", "target_qa_completion_date", "actual_release_date",
-    "배포일", "작업예정일",
-    "마지막확인", "서비스나우", "jira", "BS", "FS", "DS", "ut", "관련 문서",
-    "테스트 문서", "워킹노트", "created", "updated"
+    "deployment_date", "scheduled_work_date",
+    "last_checked", "service_now_url", "jira", "BS", "FS", "DS", "ut", "related_documents",
+    "test_documents", "work_notes", "created", "updated"
 ]);
 const hiddenTemplateProperties = new Set(["change_complexity", "status_changed", "sla_basis"]);
 const ticketTemplateFile = app.vault.getAbstractFileByPath(`${ROOT_FOLDER}/Templates/티켓 템플릿.md`);
@@ -641,15 +697,18 @@ if (ticketTemplateFile?.extension === "md") {
         const templateSource = await app.vault.cachedRead(ticketTemplateFile);
         const frontmatter = templateSource.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] || "";
         const propertyNames = [...frontmatter.matchAll(/^([^\s:#][^:]*):/gm)]
-            .map(match => match[1].trim())
+            .map(match => canonicalTicketProperty(match[1].trim().replace(/^["']|["']$/g, "")))
             .filter(Boolean);
         for (const property of propertyNames) {
             if (mappedTemplateProperties.has(property) || hiddenTemplateProperties.has(property)) continue;
-            const key = `template:${property}`;
+            // Column IDs outlive schema names: saved widths, filters and
+            // Jira report field order still refer to these original IDs.
+            const oldName = ticketPropertyAliases(property)[0] || property;
+            const key = `template:${oldName}`;
             columns.push({
                 key,
-                label: property,
-                value: page => page[property],
+                label: property === "bs_translation" ? "BS 번역본" : oldName,
+                value: page => readTicketProperty(page, property),
                 type: "text",
                 filterType: "text",
                 sortType: "text"
@@ -1340,14 +1399,14 @@ async function touchTodoLastChecked(file) {
     if (app.fileManager?.processFrontMatter) {
         try {
             await app.fileManager.processFrontMatter(file, frontmatter => {
-                frontmatter["마지막확인"] = today;
+                setTicketProperty(frontmatter, "last_checked", today);
             });
         } catch (_) {}
     }
     const pageItem = typeof pages !== "undefined"
         ? pages.find(item => item.page?.file?.path === file.path)
         : null;
-    if (pageItem?.page) pageItem.page["마지막확인"] = today;
+    if (pageItem?.page) pageItem.page.last_checked = today;
     return today;
 }
 
@@ -1488,7 +1547,7 @@ async function addTodo(item, content, dueDate = "", status = "pending", details 
     ));
     if (item?.page) {
         const today = await touchTodoLastChecked(file);
-        item.page["마지막확인"] = today;
+        item.page.last_checked = today;
         item.todos = await readTodos(item.page);
     }
     await refreshAllTodoItems();
@@ -1661,12 +1720,11 @@ async function addWorkLog(
     await app.fileManager.processFrontMatter(
         file,
         frontmatter => {
-            frontmatter["마지막확인"] =
-                dateTime.slice(0, 10);
+            setTicketProperty(frontmatter, "last_checked", dateTime.slice(0, 10));
         }
     );
 
-    item.page["마지막확인"] = dateTime.slice(0, 10);
+    item.page.last_checked = dateTime.slice(0, 10);
 
     item.workLogs =
         await readWorkLogs(item.page);
@@ -5542,7 +5600,7 @@ function formatCell(
                         type="date"
                         value="${escapeAttribute(normalizeDate(value))}"
                         data-inline-date-index="${rowIndex}"
-                        data-inline-date-field="${column.key === "scheduledDate" ? "작업예정일" : column.key === "releaseDate" ? "배포일" : "마지막확인"}"
+                        data-inline-date-field="${ticketDateProperties[column.key]}"
                         title="날짜를 바로 수정"
                     >
                 `;
@@ -8753,23 +8811,24 @@ function renderTable() {
                             item.page.file.path
                         )
                         : null;
-                    if (!file || !field) return;
+                    if (!file || !Object.values(ticketDateProperties).includes(field)) return;
+                    const fieldLabel = columns.find(column => ticketDateProperties[column.key] === field)?.label || field;
                     input.disabled = true;
                     try {
                         await app.fileManager
                             .processFrontMatter(
                                 file,
                                 frontmatter => {
-                                    frontmatter[field] =
-                                        event.target.value || "";
+                                    setTicketProperty(frontmatter, field, event.target.value || "");
                                 }
                             );
+                        item.page[field] = event.target.value || "";
                         dashboardNotice(
-                            `${item.page.id || file.basename} ${field}을 저장했습니다.`
+                            `${item.page.id || file.basename} ${fieldLabel}을 저장했습니다.`
                         );
                     } catch (error) {
                         dashboardNotice(
-                            `${field} 저장 실패: ${error?.message || error}`
+                            `${fieldLabel} 저장 실패: ${error?.message || error}`
                         );
                     } finally {
                         input.disabled = false;
@@ -8802,9 +8861,10 @@ function renderTable() {
                         await app.fileManager.processFrontMatter(
                             file,
                             frontmatter => {
-                                frontmatter["마지막확인"] = today;
+                                setTicketProperty(frontmatter, "last_checked", today);
                             }
                         );
+                        item.page.last_checked = today;
                         const input = button.parentElement?.querySelector(".opus-inline-date");
                         if (input) input.value = today;
                         dashboardNotice(`${item.page.id || file.basename} 마지막확인을 오늘로 저장했습니다.`);
@@ -9150,13 +9210,13 @@ const JIRA_EXPORT_FIELDS = [
     { key: "dueDate", label: "Due Date (완료 예정일)", jiraLabel: "Due Date", value: task => task.dueDate },
     { key: "createdAt", label: "To-Do Created (등록일)", jiraLabel: "To-Do Created", value: task => task.dateTime },
     { key: "completedAt", label: "To-Do Completed (완료일)", jiraLabel: "To-Do Completed", value: task => task.completedAt },
-    { key: "releaseDate", label: "Deploy Date (배포일)", jiraLabel: "Deploy Date", value: (_task, page) => page?.["배포일"] ?? page?.release_date ?? page?.releaseDate ?? "" },
+    { key: "releaseDate", label: "Deploy Date (배포일)", jiraLabel: "Deploy Date", value: (_task, page) => readTicketProperty(page, "deployment_date") ?? page?.release_date ?? page?.releaseDate ?? "" },
     { key: "actualReleaseDate", label: "Actual Release Date", jiraLabel: "Actual Release Date", value: (_task, page) => page?.actual_release_date ?? page?.actualReleaseDate ?? page?.["Actual Release Date"] ?? "" },
     { key: "uiInterfaceId", label: "UI & I/F ID", jiraLabel: "UI & I/F ID", value: (_task, page) => page?.ui_interface_id ?? page?.uiInterfaceId ?? page?.["UI & I/F ID"] ?? "" },
     { key: "estimatedQaCompletionDate", label: "Estimated QA Completion Date", jiraLabel: "Estimated QA Completion Date", value: (_task, page) => page?.estimated_qa_completion_date ?? page?.estimated_qa_completion ?? page?.estimatedQaCompletionDate ?? page?.["Estimated QA Completion Date"] ?? "" },
     { key: "targetQaCompletionDate", label: "Target QA Completion Date", jiraLabel: "Target QA Completion Date", value: (_task, page) => page?.target_qa_completion_date ?? page?.target_qa_completion ?? page?.targetQaCompletionDate ?? page?.["Target QA Completion Date"] ?? "" },
-    { key: "scheduledDate", label: "Scheduled Date (작업예정일)", jiraLabel: "Scheduled Date", value: (_task, page) => page?.["작업예정일"] ?? "" },
-    { key: "lastChecked", label: "Last Checked (마지막확인)", jiraLabel: "Last Checked", value: (_task, page) => page?.["마지막확인"] ?? "" },
+    { key: "scheduledDate", label: "Scheduled Date (작업예정일)", jiraLabel: "Scheduled Date", value: (_task, page) => readTicketProperty(page, "scheduled_work_date") ?? "" },
+    { key: "lastChecked", label: "Last Checked (마지막확인)", jiraLabel: "Last Checked", value: (_task, page) => readTicketProperty(page, "last_checked") ?? "" },
     { key: "priority", label: "Priority (업무 Priority)", jiraLabel: "Priority", value: (_task, page) => page?.priority ?? "" },
     { key: "serviceNowPriority", label: "ServiceNow Priority", jiraLabel: "ServiceNow Priority", value: (_task, page) => page?.service_now_priority ?? "" },
     { key: "purpose", label: "Purpose", jiraLabel: "Purpose", value: (_task, page) => page?.purpose ?? "" },
@@ -9179,15 +9239,15 @@ const JIRA_EXPORT_FIELDS = [
             return log.text || log.dateTime || "";
         }
     },
-    { key: "serviceNow", label: "ServiceNow", jiraLabel: "ServiceNow", value: (_task, page) => page?.["서비스나우"] ?? "" },
+    { key: "serviceNow", label: "ServiceNow", jiraLabel: "ServiceNow", value: (_task, page) => readTicketProperty(page, "service_now_url") ?? "" },
     { key: "jira", label: "Jira", jiraLabel: "Jira", value: (_task, page) => page?.jira ?? "" },
-    { key: "workingNotes", label: "Work Notes (워킹노트)", jiraLabel: "Work Notes", value: (_task, page) => page?.["워킹노트"] ?? "" },
+    { key: "workingNotes", label: "Work Notes (워킹노트)", jiraLabel: "Work Notes", value: (_task, page) => readTicketProperty(page, "work_notes") ?? "" },
     { key: "bs", label: "BS", jiraLabel: "BS", value: (_task, page) => page?.BS ?? "" },
     { key: "fs", label: "FS", jiraLabel: "FS", value: (_task, page) => page?.FS ?? "" },
     { key: "ds", label: "DS", jiraLabel: "DS", value: (_task, page) => page?.DS ?? "" },
     { key: "ut", label: "UT", jiraLabel: "UT", value: (_task, page) => page?.ut ?? "" },
-    { key: "relatedDocument", label: "Related Documents (관련 문서)", jiraLabel: "Related Documents", value: (_task, page) => page?.["관련 문서"] ?? "" },
-    { key: "testDocument", label: "Test Documents (테스트 문서)", jiraLabel: "Test Documents", value: (_task, page) => page?.["테스트 문서"] ?? "" },
+    { key: "relatedDocument", label: "Related Documents (관련 문서)", jiraLabel: "Related Documents", value: (_task, page) => readTicketProperty(page, "related_documents") ?? "" },
+    { key: "testDocument", label: "Test Documents (테스트 문서)", jiraLabel: "Test Documents", value: (_task, page) => readTicketProperty(page, "test_documents") ?? "" },
     { key: "created", label: "Created Date (생성일)", jiraLabel: "Created Date", value: (_task, page) => page?.created ?? "" },
     { key: "updated", label: "Updated Date (수정일)", jiraLabel: "Updated Date", value: (_task, page) => page?.updated ?? "" }
 ];
@@ -9626,6 +9686,9 @@ function openJiraExportModal() {
         "워킹노트": "Work Notes",
         "관련 문서": "Related Documents",
         "테스트 문서": "Test Documents",
+        "BS 번역본": "BS Translation",
+        "Jira 댓글": "Jira Comments",
+        "보고자료": "Report Materials",
         "생성일": "Created Date",
         "수정일": "Updated Date",
         "ServiceNow 생성일": "ServiceNow Created",

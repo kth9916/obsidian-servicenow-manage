@@ -14,6 +14,7 @@ function run(args) {
 }
 
 await run(["--check", "main.js"]);
+await run(["scripts/embed-ticket-properties.mjs", "--check"]);
 await run(["scripts/embed-jira-workspace.mjs", "--check"]);
 await run(["scripts/embed-interface-locales.mjs", "--check"]);
 const tests = (await readdir(path.join(root, "tests")))

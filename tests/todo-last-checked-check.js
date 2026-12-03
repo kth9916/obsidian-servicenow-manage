@@ -13,7 +13,7 @@ if (!dashboard.includes("async function touchTodoLastChecked(file)")) throw new 
 if ((dashboard.match(/await touchTodoLastChecked\(file\)/g) || []).length < 3) {
   throw new Error("Dashboard To-Do add/edit/delete paths do not all update last checked");
 }
-if (!dashboard.includes('frontmatter["마지막확인"] = today')) throw new Error("Last checked frontmatter update is missing");
+if (!dashboard.includes('setTicketProperty(frontmatter, "last_checked", today)')) throw new Error("Last checked frontmatter update is missing");
 if (!dashboard.includes("background: transparent !important") || !dashboard.includes("background-image: none !important")) {
   throw new Error("To-Do collapse button theme reset is missing");
 }

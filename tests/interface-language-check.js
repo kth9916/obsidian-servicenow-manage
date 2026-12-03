@@ -9,7 +9,7 @@ const range = (from, to) => {
   return source.slice(start, end);
 };
 class File { constructor(path) { this.path = path; } }
-const api = new Function("TFile", "parseWikiLink", "normalizeTicketId", "normalizePath",
+const api = new Function("TFile", "parseWikiLink", "normalizeTicketId", "normalizePath", "readTicketProperty",
   range("const INTERFACE_LANGUAGES", "class InterfaceLocaleRenderChild") +
   range("function defaultWorkNotesTemplate(", "function defaultAiPromptTemplate(") +
   "return { interfaceLanguage, interfaceCaption, createInterfaceLocaleSurface, watchDashboardInterfaceDialogs, localizedWorkNoteBasename, defaultWorkNotesTemplate, " +
@@ -18,7 +18,8 @@ const api = new Function("TFile", "parseWikiLink", "normalizeTicketId", "normali
   range("  async resolveExistingWorkNotes(", "  rootTicketIdFromFile(") +
   range("  async readNewWorkNotesTemplate(", "  async openOrCreateWorkNotes(") +
   "}};"
-)(File, value => value?.replace(/^\[\[|\]\]$/g,""), value => /^(?:CR|SR|INC)\d+$/.test(value) ? value : "", value => value);
+)(File, value => value?.replace(/^\[\[|\]\]$/g,""), value => /^(?:CR|SR|INC)\d+$/.test(value) ? value : "", value => value,
+  require("../resources/ticket-properties.js").readTicketProperty);
 
 assert.equal(api.interfaceLanguage("ru"), "ko");
 assert.equal(api.interfaceCaption("en", "✅ To-Do 보드"), "✅ To-do board");

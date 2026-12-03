@@ -208,6 +208,22 @@ After the wizard, change the CR/SR API table names under advanced settings if th
 
 Never use a browser session cookie or another person's token as an API token.
 
+### Ticket note properties
+
+Stored property names do not change when you switch the display language. New
+tickets use English keys such as `scheduled_work_date`, `last_checked`,
+`work_notes`, and `bs_translation`. The plugin continues to read older Korean
+keys, with the English key taking priority if both exist. File names, links,
+and written content are not renamed by a property change.
+
+For a one-time conversion of an existing vault, close Obsidian and run
+`node scripts/migrate-ticket-properties.mjs "<vault>" "<work root>"` to preview
+the affected notes. Review the plan and re-run with `--apply <digest> --backup
+"<new directory outside the vault>"`. The tool will not apply a plan with
+conflicting keys, and copies all affected files before changing them. It does
+not change services, tokens, or the attached work-note files. Keep the backup
+in a private location.
+
 ## Work guide packs
 
 A work guide pack is a local JSON file supplied separately by an organization. It can contain:

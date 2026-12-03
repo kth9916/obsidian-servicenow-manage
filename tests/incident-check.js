@@ -1,7 +1,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
 const dashboard = fs.readFileSync(path.join(__dirname, '../resources/업무현황.md'), 'utf8');
-const context = vm.createContext({ console, TFile: class {}, normalizePath: x => x });
+const context = vm.createContext({ ...require('../resources/ticket-properties.js'), console, TFile: class {}, normalizePath: x => x });
 for (const name of ['TABLE_BY_PREFIX', 'INC_STATES', 'INCIDENT_FIELDS']) {
   vm.runInContext(source.match(new RegExp('const '+name+' = [^]*?;'))[0], context);
 }

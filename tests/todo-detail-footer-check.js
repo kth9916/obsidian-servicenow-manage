@@ -19,6 +19,7 @@ class Modal {
 }
 let confirmedDelete, copied = "", saves = [], deletes = 0, opened = 0, callbacks = 0;
 const context = vm.createContext({
+  ...require("../resources/ticket-properties.js"),
   Modal, Notice: class {}, ConfirmDeleteModal: class { constructor(app, options) { confirmedDelete = options; } open() {} },
   fillTodoStatusSelect: (select, plugin, status) => { select.value = status; },
   createRichMarkdownEditor: (app, owner, parent, value) => { const field = parent.createDiv({ cls: "clt-rich-markdown-editor" }); field.value = value; return field; },

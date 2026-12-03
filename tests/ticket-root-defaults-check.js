@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "../main.js"), "utf8");
 const getMethod = (start, next) => source.slice(source.indexOf(start), source.indexOf(next, source.indexOf(start)));
 const ctx = vm.createContext({
+  ...require("../resources/ticket-properties.js"),
   normalizeTicketId: id => /^(?:CR|SR|INC)\d+$/.test(String(id || "").trim().toUpperCase()) ? id.trim().toUpperCase() : "",
   queueMicrotask, console: { warn: () => {} }
 });

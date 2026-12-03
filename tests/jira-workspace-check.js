@@ -2,6 +2,7 @@ const assert=require("assert"),fs=require("fs"),path=require("path"),vm=require(
 const main=fs.readFileSync(path.join(__dirname,"../main.js"),"utf8"),source=fs.readFileSync(path.join(__dirname,"../resources/jira-workspace.js"),"utf8");
 class TFile{constructor(path){this.path=path;}}
 const context=vm.createContext({crypto,URL,Buffer,setTimeout,clearTimeout,https:{},Modal:class{},MarkdownRenderChild:class{},TFile,PLUGIN_ID:"test",normalizePath:p=>p.replace(/\\/g,"/"),normalizeTicketId:t=>String(t||"").toUpperCase(),parseYaml:()=>({}),safeFileName:n=>n.replace(/[\\/<>:"|?*]/g,"-"),atlassianTarget:(_p,v,site)=>{if(/^EXAMPLE-\d+$/.test(v))return v;const u=new URL(v);if(u.origin!==site)throw Error("target");return u.pathname.split("/").pop()},atlassianError:code=>Object.assign(Error(code),{atlassianCode:code}),localIsoDateTime:()=>"2026-10-29T16:40:00",decodeTodoDetail:v=>Buffer.from(v,"base64").toString(),encodeTodoDetail:v=>Buffer.from(v).toString("base64"),stripCltTodoMetadata:v=>v.replace(/<!--.*?-->/g,""),appendEntryToMarkdownSection:(text,heading,entry)=>text+"\n"+entry});
+Object.assign(context, require("../resources/ticket-properties.js"));
 vm.runInContext(source+";globalThis.api={JiraTicketWorkspace,JiraWorkspaceModal,jiraDate,jiraMarkdown,jiraNormalizeIssue,jiraHasTicket,jiraTimeline,jiraPromptHistory,jiraDownloadUrl,jiraImageBytes,jiraJqlPhrase};",context);
 const api=context.api,ticket="CR0000000",site="https://example.atlassian.net",plain=v=>JSON.parse(JSON.stringify(v));let count=0;
 const check=(value,label)=>{count++;assert(value,label)};

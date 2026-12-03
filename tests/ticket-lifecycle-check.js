@@ -1,7 +1,7 @@
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert"), crypto = require("crypto");
 const source = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
 const dashboard = fs.readFileSync(path.join(__dirname, "..", "resources", "업무현황.md"), "utf8");
-const context = vm.createContext({ crypto, Date, Map, Set, Promise, console, normalizePath: value => value, PLUGIN_ID: "example", Notice: class {} });
+const context = vm.createContext({ ...require("../resources/ticket-properties.js"), crypto, Date, Map, Set, Promise, console, normalizePath: value => value, PLUGIN_ID: "example", Notice: class {} });
 vm.runInContext(source.slice(source.indexOf("// BEGIN TICKET LIFECYCLE HELPERS"), source.indexOf("// END TICKET LIFECYCLE HELPERS")), context);
 const classify = vm.runInContext("classifyTicketActivity", context), signature = vm.runInContext("ticketBusinessSignature", context), noteSignature = vm.runInContext("ticketNoteSignature", context);
 context.cleanDashboardFrontmatter = value => value;

@@ -51,7 +51,7 @@ if (!dashboard.includes(".markdown-preview-sizer:has(.opus-dashboard)")) throw n
 if (!dashboard.includes('summaryCard.className = "opus-worklog-ticket-summary"')) throw new Error("Work-log ticket summary is missing");
 if (!dashboard.includes("max-height: min(400px, 46vh)")) throw new Error("Work-log summary height guard is missing");
 if (!dashboard.includes("max-height: min(260px, 30vh)")) throw new Error("Expanded work-log description scroll guard is missing");
-if (!dashboard.includes('item.page["마지막확인"] = dateTime.slice(0, 10)')) throw new Error("Work-log last-checked live refresh is missing");
+if (!dashboard.includes('item.page.last_checked = dateTime.slice(0, 10)')) throw new Error("Work-log last-checked live refresh is missing");
 if (!dashboard.includes("async function deleteTodo(task)")) throw new Error("Dashboard To-Do delete fallback is missing");
 
 console.log("Dashboard rendered UI checks passed");

@@ -352,7 +352,11 @@ class JiraTicketWorkspace {
     if(file)await this.plugin.app.vault.process(file,text=>{if(bundle.site!==this.connection.prefs.site||!this.enabled())throw Error("연결이 변경되었습니다.");const start=text.indexOf("<!-- snm-jira-comments:start -->"),end=text.indexOf("<!-- snm-jira-comments:end -->");if(start<0||end<start)throw Error("Jira 댓글 관리 영역을 확인해 주세요.");return text.slice(0,start)+body+text.slice(end+"<!-- snm-jira-comments:end -->".length)});
     else file=await this.plugin.app.vault.create(path,`---\ncategory: Jira Comments\nticket: ${bundle.ticketId}\nParent: "[[${root.path.replace(/\.md$/,"")}]]"\n---\n\n${body}\n`);
     bundle.notePath=file.path;await this.save(bundle);
-    await this.plugin.app.fileManager.processFrontMatter(root,fm=>{if(!fm["Jira 댓글"] || String(fm["Jira 댓글"]).includes(file.path.replace(/\.md$/,"")))fm["Jira 댓글"]=`[[${file.path.replace(/\.md$/,"")}]]`});this.plugin.refreshViews(bundle.ticketId);
+    await this.plugin.app.fileManager.processFrontMatter(root,fm=>{
+      const current=readTicketProperty(fm,"jira_comments"),target=file.path.replace(/\.md$/,"");
+      if(!current || String(current).includes(target))setTicketProperty(fm,"jira_comments",`[[${target}]]`);
+    });
+    this.plugin.refreshViews(bundle.ticketId);
   }
   async translate(ticket,comments,language,{isCurrent=()=>true}={}) {
     if(!["ko","en"].includes(language))throw Error("번역 언어를 확인해 주세요.");

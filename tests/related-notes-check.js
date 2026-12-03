@@ -7,7 +7,7 @@ function method(name) {
   return rest.slice(0, end + 1).trim();
 }
 class TFile { constructor(value) { this.path = value; this.basename = value.split("/").pop().replace(/\.md$/i, ""); this.extension = "md"; this.stat = { mtime: 1 }; } }
-const context = vm.createContext({ TFile, console, Set, Map, Date,
+const context = vm.createContext({ ...require("../resources/ticket-properties.js"), TFile, console, Set, Map, Date,
   normalizeTicketId: value => String(value || "").trim().toUpperCase(), normalizePath: value => String(value).replace(/\\/g, "/"),
   parseYaml: value => JSON.parse(value), stringifyYaml: value => JSON.stringify(value), localIsoDateTime: () => "2026-10-19T16:30:00" });
 for (const name of ["parseWikiLink", "safeFileName", "relatedNoteTitle", "relatedDocumentValues", "relatedNoteFrontmatter", "updateRelatedNotesIndexMarkdown"]) vm.runInContext(functionSource(name), context);
@@ -34,7 +34,8 @@ plugin.app = { vault: { read: async file => text.get(file.path), getAbstractFile
 (async () => {
   const first = await plugin.createTicketRelatedNote("CR0000000", "배포 점검 자료");
   assert.equal(files.size, 3); assert.equal(first.note.basename, "배포 점검 자료"); assert(first.note.path.startsWith("ServiceNow/티켓/CR0000000/관련 문서/"));
-  assert.equal(metadata(root)["관련 문서"], `[[${first.index.path}]]`); assert.equal(metadata(root).custom, "keep"); assert(text.get(root.path).endsWith("Manual root content\n"));
+  assert.equal(metadata(root).related_documents, `[[${first.index.path}]]`);
+  assert(!Object.hasOwn(metadata(root), "관련 문서")); assert.equal(metadata(root).custom, "keep"); assert(text.get(root.path).endsWith("Manual root content\n"));
   assert.equal(metadata(first.index).Parent, `[[${root.path}]]`);
   assert.equal(metadata(first.note).Parent, `[[${first.index.path}]]`); assert.equal(metadata(first.note)["원본 노트"], `[[${root.path}]]`); assert.equal(metadata(first.note).title, "배포 점검 자료");
   assert(text.get(first.note.path).endsWith("# 배포 점검 자료\n\n")); assert(text.get(first.index.path).includes("```clt-related-note-actions\nticket: CR0000000"));
@@ -79,7 +80,7 @@ plugin.app = { vault: { read: async file => text.get(file.path), getAbstractFile
   failRootWrite = true; text.set(root.path, pack({ "관련 문서": externalRef }, "Manual root content\n"));
   let rootFailure; try { await plugin.createTicketRelatedNote("CR0000000", "원본 연결 복구"); } catch (error) { rootFailure = error.relatedNote; }
   assert(rootFailure?.note); assert.equal(metadata(root)["관련 문서"], externalRef); failRootWrite = false;
-  await plugin.linkRelatedNoteToIndex("CR0000000", rootFailure.index, rootFailure.note); assert.equal(metadata(root)["관련 문서"], `[[${rootFailure.index.path}]]`);
+  await plugin.linkRelatedNoteToIndex("CR0000000", rootFailure.index, rootFailure.note); assert.equal(metadata(root).related_documents, `[[${rootFailure.index.path}]]`);
   text.set(root.path, pack({ "관련 문서": externalRef }, "Manual root content\n")); changeRootDuringWrite = true;
   let conflict; try { await plugin.createTicketRelatedNote("CR0000000", "동시 수정"); } catch (error) { conflict = error.relatedNote; assert.match(error.message, /변경되었습니다/); }
   assert(conflict?.note); assert.equal(metadata(root)["관련 문서"], "https://example.com/concurrent-reference");
