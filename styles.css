@@ -2661,3 +2661,17 @@ button.mod-warning:hover {
   .snm-translation-notice-spinner { animation: none; }
   .snm-translation-notice progress:indeterminate { animation: none; }
 }
+.snm-setup-translation-optional {
+  margin-block: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.snm-setup-translation-optional > summary {
+  cursor: pointer;
+  font-weight: var(--font-semibold, 600);
+}
+.snm-setup-translation-optional > p,
+.snm-translation-recommendation {
+  margin: 8px 0;
+}

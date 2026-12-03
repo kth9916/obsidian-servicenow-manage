@@ -2528,6 +2528,12 @@ Google 계정 연결|Connect Google account|Kết nối tài khoản Google
 Translate 설정 열기|Open Translate settings|Mở cài đặt Translate
 Translate 설치하기|Install Translate|Cài đặt Translate
 번역 엔진|Translation engine|Công cụ dịch
+번역 설정 (선택)|Translation setup (optional)|Thiết lập dịch thuật (không bắt buộc)
+승인된 Codex CLI 또는 Claude CLI를 사용할 수 있다면 먼저 연결하세요. 사용할 수 없으면 Translate 플러그인을 선택하세요.|Start with an approved Codex CLI or Claude CLI connection if available. Otherwise, choose the Translate plugin.|Ưu tiên kết nối Codex CLI hoặc Claude CLI nếu được phê duyệt. Nếu không, hãy chọn plugin Translate.
+번역을 연결하지 않아도 티켓과 원문 워크노트를 사용할 수 있습니다. 지금은 건너뛰고 나중에 설정할 수 있습니다.|You can use tickets and read original work notes without translation. Skip this now and set it up later.|Bạn có thể dùng phiếu và đọc ghi chú gốc mà không cần dịch. Có thể bỏ qua và thiết lập sau.
+설정에서 적용된 엔진을 사용합니다. 번역할 언어는 화면 언어와 별도로 선택합니다.|New translations use the active engine. Choose the target language separately from the interface language.|Bản dịch mới dùng công cụ đang hoạt động. Chọn ngôn ngữ đích riêng với ngôn ngữ giao diện.
+Translate 플러그인 (대안)|Translate plugin (alternative)|Plugin Translate (phương án thay thế)
+현재 번역 엔진 미연결|No translation engine connected|Chưa kết nối công cụ dịch
 모델 목록 새로고침|Refresh model list|Làm mới danh sách mô hình
 설치된 CLI의 모델을 확인하는 중…|Checking installed CLI models…|Đang kiểm tra mô hình của CLI…
 이 CLI에서 모델 목록을 확인하지 못했습니다. 현재 설정은 유지됩니다.|Could not load models from this CLI. Current settings are unchanged.|Không đọc được danh sách mô hình từ CLI này. Cài đặt hiện tại không thay đổi.
@@ -2783,27 +2789,30 @@ function interfaceLanguage(value) {
 function bundledUserGuide(locale) {
   const guides = {
     ko: [
-      ["시작하기", "Obsidian에서 ServiceNow Manage를 켜고 초기 설정 도우미를 엽니다. 업무 루트와 ServiceNow 연결을 설정하고, 업무현황에 필요한 Dataview의 JavaScript 쿼리를 활성화합니다."],
+      ["시작하기", "초기 설정 도우미에서 화면 언어와 업무 루트 폴더를 선택합니다. 업무현황에 필요한 Dataview의 JavaScript Queries를 켜고 승인된 ServiceNow 주소와 토큰으로 연결을 확인하세요. Google Drive, 업무가이드팩, 번역, AI Wiki는 건너뛸 수 있습니다."],
       ["티켓 접수와 추적", "새 CR/SR/INC 티켓 노트에서 번호로 등록합니다. 업무현황에서 상태를 갱신하고, 원본 노트에서 작업 일지·To-Do·관련 문서를 관리합니다."],
       ["업무 기록과 댓글", "티켓의 업무 기록·댓글에서 ServiceNow 워크노트와 Jira 댓글을 전환합니다. Jira는 연결과 접근 권한이 필요합니다. 언어를 선택해 원문 또는 번역을 보고 필요한 부분을 복사합니다."],
+      ["번역 엔진 선택", "승인된 Codex CLI 또는 Claude CLI를 우선 사용하세요. Codex는 CLI의 ChatGPT 로그인, Claude는 CLI가 인식하는 승인된 Anthropic API 키가 필요합니다. 둘 다 사용할 수 없으면 Translate를 설정하거나 원문을 사용하세요. 새 번역은 적용된 엔진을 사용하고, 저장된 번역은 재사용합니다."],
       ["분석과 AI Wiki", "AI 티켓 분석 프롬프트를 검토한 뒤 승인된 AI 도구에 전달합니다. AI Wiki는 선택 기능이며, 연결 도우미로 폴더 접근을 확인합니다. 상세 근거는 Wiki에, 요약과 링크는 작업 일지에 남깁니다."],
-      ["주간 보고", "To-Do 보드의 Jira Export에서 행과 필드를 선택합니다. 주간 보고 저장을 누르면 당시 표를 보관하고, 저장된 주간 보고에서 다시 열거나 복사할 수 있습니다."],
+      ["주간 보고", "To-Do 보드의 Jira Export에서 행과 필드를 선택합니다. Memo에 베트남어를 입력하고 영어 번역을 켜면 적용된 엔진이 영어 초안을 만듭니다. 검토 후 복사하거나 주간 보고 저장으로 다시 열 수 있습니다. 원본 To-Do와 Jira는 수정하지 않습니다."],
       ["언어와 권한", "기본 언어는 내장 가이드, 지원되는 메뉴와 새 워크노트·Jira 댓글 노트 이름에 적용됩니다. 기존 노트·조직 가이드·원격 댓글은 원문을 유지합니다. 본문 번역과 Jira 직접 편집은 별도 설정입니다."]
     ],
     en: [
-      ["Set up your workspace", "Enable ServiceNow Manage in Obsidian and open the setup wizard. Choose a work root and configure your ServiceNow connection. Enable Dataview JavaScript queries for the dashboard."],
+      ["Set up your workspace", "Open the setup wizard and choose an interface language and a vault folder for work. Enable Dataview JavaScript Queries for the dashboard. Verify your connection with the approved ServiceNow address and token. You can skip Google Drive, the organization guide pack, translation, and AI Wiki."],
       ["Register and track tickets", "Create a ticket note by entering a CR, SR, or INC number. Refresh status in the dashboard. Keep a work log, To-Dos, and related documents in the ticket note."],
       ["Read work notes and comments", "Open Work Records & Comments to switch between ServiceNow work notes and Jira comments. Jira requires a connection and access to the issue. Choose a display language to view or copy the original or translation."],
+      ["Choose a translation engine", "Start with approved Codex CLI or Claude CLI if available. Codex uses your ChatGPT sign-in in the CLI. Claude needs an approved Anthropic API key configured for the CLI. Otherwise, use the Translate plugin or read the original. New requests use the active engine. Saved translations are reused."],
       ["Analyze a ticket and build an AI Wiki", "Review the ticket analysis prompt before sharing it with an approved AI tool. AI Wiki is optional. Use its connection wizard to check folder access, save detailed evidence in the Wiki, and link a short summary in the work log."],
-      ["Save a weekly report", "From the To-Do board, open Jira Export and select rows and fields. Save weekly report keeps the current output; use Saved weekly reports to reopen or copy it."],
+      ["Save a weekly report", "Open Jira Export from the To-Do board and select rows and fields. Enter a Memo in Vietnamese, enable English translation, and review the preview. Copy the table or use Save weekly report to reopen it later. The export leaves the original To-Do and Jira unchanged."],
       ["Language and permissions", "Default language changes this guide, supported interface labels, and new work-note and Jira-comment filenames. Existing notes, organization guides, and remote comments stay in their original language. Content translation and direct Jira editing are separate settings."]
     ],
     vi: [
-      ["Thiết lập không gian làm việc", "Bật ServiceNow Manage trong Obsidian và mở trình hướng dẫn thiết lập. Chọn thư mục công việc và cấu hình kết nối ServiceNow. Bật truy vấn JavaScript trong Dataview để dùng bảng tổng quan."],
+      ["Thiết lập không gian làm việc", "Mở trình hướng dẫn và chọn ngôn ngữ giao diện, thư mục công việc. Bật truy vấn JavaScript của Dataview cho bảng tổng quan. Kiểm tra kết nối bằng địa chỉ ServiceNow và token đã được phê duyệt. Có thể bỏ qua Google Drive, gói hướng dẫn, dịch thuật và AI Wiki."],
       ["Đăng ký và theo dõi phiếu", "Tạo ghi chú bằng số CR, SR hoặc INC. Cập nhật trạng thái trong bảng tổng quan. Quản lý nhật ký, việc cần làm và tài liệu liên quan trong ghi chú của phiếu."],
       ["Đọc ghi chú và bình luận", "Mở mục ghi chú công việc và bình luận để chuyển giữa ServiceNow và Jira. Jira cần kết nối và quyền truy cập phiếu. Chọn ngôn ngữ hiển thị để xem hoặc sao chép bản gốc hay bản dịch."],
+      ["Chọn công cụ dịch", "Ưu tiên Codex CLI hoặc Claude CLI đã được phê duyệt. Codex dùng tài khoản ChatGPT đã đăng nhập trong CLI. Claude cần khóa API Anthropic đã được phê duyệt và cấu hình cho CLI. Nếu không dùng được, hãy chọn plugin Translate hoặc đọc bản gốc. Bản dịch đã lưu được dùng lại."],
       ["Phân tích phiếu và xây dựng AI Wiki", "Xem lại lời nhắc phân tích phiếu trước khi gửi cho công cụ AI được phê duyệt. AI Wiki là tùy chọn. Dùng trình hướng dẫn để kiểm tra quyền đọc thư mục, lưu bằng chứng chi tiết vào Wiki và liên kết bản tóm tắt trong nhật ký."],
-      ["Lưu báo cáo tuần", "Mở Jira Export từ bảng việc cần làm rồi chọn hàng và cột. Lưu báo cáo tuần để giữ kết quả hiện tại. Mở Báo cáo tuần đã lưu để xem lại hoặc sao chép."],
+      ["Lưu báo cáo tuần", "Mở Jira Export từ bảng việc cần làm rồi chọn hàng và cột. Có thể nhập Memo bằng tiếng Việt và bật dịch sang tiếng Anh. Kiểm tra bản xem trước rồi sao chép hoặc lưu báo cáo để mở lại. Thao tác này không sửa công việc gốc hoặc Jira."],
       ["Ngôn ngữ và quyền truy cập", "Ngôn ngữ mặc định áp dụng cho hướng dẫn này, các mục giao diện được hỗ trợ và tên tệp ghi chú hay bình luận mới. Ghi chú cũ, hướng dẫn nội bộ và bình luận từ xa giữ nguyên bản gốc. Dịch nội dung và chỉnh sửa Jira là các tùy chọn riêng."]
     ]
   };
@@ -2965,13 +2974,14 @@ function renderDescriptionAutoTranslationToggle(container, plugin) {
 
 function renderTranslationEngine(parent, plugin) {
   const box = parent.createDiv({ cls: "snm-translation-engine" });
-  const status = box.createEl("p", { cls: "setting-item-description", attr: { role: "status", "aria-live": "polite" } });
+  box.createEl("p", { cls: "snm-translation-recommendation", text: "승인된 Codex CLI 또는 Claude CLI를 사용할 수 있다면 먼저 연결하세요. 사용할 수 없으면 Translate 플러그인을 선택하세요." });
   const controls = box.createDiv();
+  const status = box.createEl("p", { cls: "setting-item-description", attr: { role: "status", "aria-live": "polite" } });
   const card = box.createDiv({ cls: "snm-setup-dependency-card" });
   let choice = plugin.translationEngine(), revision = 0, select, loginController;
   new Setting(controls).setName("번역 엔진").setDesc("워크노트, Jira 댓글, 주간 보고서 번역에 공통으로 사용합니다.")
     .addDropdown(dropdown => {
-      select = dropdown.addOption("translate", "Translate").addOption("codex", "Codex CLI").addOption("claude", "Claude CLI").setValue(choice);
+      select = dropdown.addOption("codex", "Codex CLI").addOption("claude", "Claude CLI").addOption("translate", "Translate 플러그인 (대안)").setValue(choice);
       dropdown.onChange(async value => {
         loginController?.abort();
         revision++;
@@ -2985,8 +2995,7 @@ function renderTranslationEngine(parent, plugin) {
         draw();
       });
     });
-  box.prepend(controls);
-  const updateStatus = () => status.setText({ codex: "현재 사용 중: Codex CLI", claude: "현재 사용 중: Claude CLI", translate: "현재 사용 중: Translate" }[plugin.translationEngine()]);
+  const updateStatus = () => status.setText({ codex: "현재 사용 중: Codex CLI", claude: "현재 사용 중: Claude CLI", translate: plugin.getTranslateApi()?.canTranslate ? "현재 사용 중: Translate" : "현재 번역 엔진 미연결" }[plugin.translationEngine()]);
   function draw() {
     const current = ++revision;
     updateStatus();
@@ -8154,7 +8163,6 @@ class FirstRunSetupModal extends Modal {
 
   renderWelcome(contentEl) {
     renderInterfaceLanguageSetting(contentEl, this.plugin);
-    renderDescriptionAutoTranslationToggle(contentEl, this.plugin);
     contentEl.createEl("p", {
       text: "처음 사용하는 데 필요한 항목을 순서대로 확인합니다. 모든 항목은 나중에 설정 → ServiceNow Manage에서 다시 변경할 수 있습니다."
     });
@@ -8203,7 +8211,12 @@ class FirstRunSetupModal extends Modal {
     const dataviewButton = dataviewActions.createEl("button", { text: dataview ? "Dataview 설정 열기" : "Dataview 설치 화면 열기" });
     dataviewButton.addEventListener("click", () => this.plugin.openDataviewSetup());
 
-    renderTranslationEngine(contentEl, this.plugin);
+    const optional = contentEl.createEl("details", { cls: "snm-setup-translation-optional" });
+    optional.createEl("summary", { text: "번역 설정 (선택)" });
+    optional.createEl("p", { cls: "setting-item-description", text: "번역을 연결하지 않아도 티켓과 원문 워크노트를 사용할 수 있습니다. 지금은 건너뛰고 나중에 설정할 수 있습니다." });
+    optional.addEventListener("toggle", () => {
+      if (optional.open && !optional.querySelector(".snm-translation-engine")) renderTranslationEngine(optional, this.plugin);
+    });
     contentEl.createDiv({ cls: "snm-setup-note", text: "Obsidian의 제한 모드가 켜져 있으면 먼저 설정 → 커뮤니티 플러그인에서 제한 모드를 해제해 주세요. 보안상 플러그인이 이 설정을 임의로 변경하지는 않습니다." });
   }
 
@@ -8879,6 +8892,7 @@ class WorkNotesSettingTab extends PluginSettingTab {
         }));
 
     renderTranslationEngine(containerEl, this.plugin);
+    containerEl.createEl("p", { cls: "setting-item-description", text: "설정에서 적용된 엔진을 사용합니다. 번역할 언어는 화면 언어와 별도로 선택합니다." });
     renderPersonalTranslationTerms(containerEl, this.plugin);
 
     renderDescriptionAutoTranslationToggle(containerEl, this.plugin);
