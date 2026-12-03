@@ -751,7 +751,17 @@ class JiraWorkspaceModal extends Modal {
   drawFooter(){const bundle=this.bundle;this.footer.empty();
     if(!this.embedded)jiraButton(this.footer,"닫기",()=>this.close());if(!this.embedded&&["timeline","schedule"].includes(this.tab))return;if(bundle?.root)jiraButton(this.footer,"Jira 원본 열기",()=>void shell.openExternal((bundle.issues.find(i=>i.key===this.scope)||bundle.root).url));
     if(!this.embedded)jiraButton(this.footer,"업무 기록·댓글",()=>new ServiceNowWorkNotesModal(this.app,this.plugin,this.ticket).open());
-    if(bundle?.notePath&&this.tab!=="schedule")jiraButton(this.footer,"댓글 노트 열기",()=>{const file=this.app.vault.getAbstractFileByPath(bundle.notePath);if(file)void this.app.workspace.getLeaf(false).openFile(file)});
+    if(bundle?.notePath&&this.tab!=="schedule")jiraButton(this.footer,"댓글 노트 열기",async()=>{
+      const vault=this.app.vault,folder=this.plugin.ticketFolder(this.ticketId);
+      const names=this.plugin.jiraCommentArchiveBasenames?.(this.ticketId)||[];
+      const fallback=names.flatMap(name=>[`${folder}/${name}.md`,`${folder}/${name} (자동).md`]);
+      for(const path of [...new Set([bundle.notePath,...fallback])]){
+        const file=vault.getAbstractFileByPath(path);
+        if(!(file instanceof TFile))continue;
+        if(!String(await vault.read(file)).includes("<!-- snm-jira-comments:start -->"))continue;
+        await this.app.workspace.getLeaf(false).openFile(file);return;
+      }
+    });
   }
   draw(){if(this.closed)return;this.picker?.dispose();this.picker=null;this.commentPicker=null;this.composerEl?.remove();this.clearRenderers();this.body.empty();this.body.classList.remove("is-service-panel");this.contentEl.classList.toggle("snm-jira-shared-view",!this.embedded&&["timeline","schedule"].includes(this.tab));const bundle=this.bundle;this.drawHeader();this.drawFooter();
     if(!this.embedded&&["timeline","schedule"].includes(this.tab)){this.body.addClass("is-service-panel");const key=this.tab==="timeline"?"historyPanel":"schedulePanel";if(!this[key])this[key]=new TicketServicePanel(this.body,this.app,this.plugin,this.ticket,this.tab==="timeline"?"history":"schedule",this.tab==="schedule"?"jira":"primary");else this.body.appendChild(this[key].el);return;}

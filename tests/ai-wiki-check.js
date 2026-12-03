@@ -23,6 +23,7 @@ const plugin = vm.runInContext("({" + methods.map(method).join(",") + "})", cont
 context.plugin = plugin;
 plugin.settings = { rootFolder: "Project A/Operations", aiWikiEnabled: false, aiWikiSubfolder: "LLM WIKI", aiWikiProvider: "codex", aiWikiAllowWrites: false, authMode: "bearer", unchanged: { preserve: true } };
 plugin.rootFolder = () => plugin.settings.rootFolder;
+plugin.dashboardPath = () => `${plugin.rootFolder()}/업무현황.md`;
 plugin.ticketsFolder = () => `${plugin.rootFolder()}/티켓`;
 plugin.ticketFolder = id => `${plugin.ticketsFolder()}/${id}`;
 plugin.absoluteVaultPath = value => `D:/Notes Vault/${value}`;

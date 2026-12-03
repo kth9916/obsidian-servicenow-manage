@@ -8,11 +8,12 @@ function method(name) {
 }
 class TFile { constructor(value) { this.path = value; this.basename = value.split("/").pop().replace(/\.md$/i, ""); this.extension = "md"; this.stat = { mtime: 1 }; } }
 const context = vm.createContext({ ...require("../resources/ticket-properties.js"), TFile, console, Set, Map, Date,
+  interfaceLanguage: value => value || "ko",
   normalizeTicketId: value => String(value || "").trim().toUpperCase(), normalizePath: value => String(value).replace(/\\/g, "/"),
   parseYaml: value => JSON.parse(value), stringifyYaml: value => JSON.stringify(value), localIsoDateTime: () => "2026-10-19T16:30:00" });
 for (const name of ["parseWikiLink", "safeFileName", "relatedNoteTitle", "relatedDocumentValues", "relatedNoteFrontmatter", "updateRelatedNotesIndexMarkdown"]) vm.runInContext(functionSource(name), context);
 const helpers = vm.runInContext("({relatedNoteTitle, relatedNoteFrontmatter, updateRelatedNotesIndexMarkdown})", context);
-const plugin = vm.runInContext(`({${["ticketRelatedNotesFolder", "resolveRelatedDocumentFile", "isTicketRelatedIndex", "createTicketRelatedNote", "linkRelatedNoteToIndex", "uniqueVaultPath"].map(method).join(",")}})`, context);
+const plugin = vm.runInContext(`({${["ticketRelatedNotesFolder", "relatedIndexNames", "resolveRelatedDocumentFile", "isTicketRelatedIndex", "createTicketRelatedNote", "linkRelatedNoteToIndex", "uniqueVaultPath"].map(method).join(",")}})`, context);
 const files = new Map(), text = new Map(), roots = new Map(), folders = [], created = [], refreshed = [];
 let failIndexWrite = false, failRootWrite = false, changeRootDuringWrite = false;
 const pack = (metadata, body = "") => `---\n${JSON.stringify(metadata)}\n---\n${body}`;

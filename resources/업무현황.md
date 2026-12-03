@@ -118,7 +118,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.7";
+const DASHBOARD_RUNTIME_VERSION = "2.11.8";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -691,7 +691,8 @@ const mappedTemplateProperties = new Set([
     "test_documents", "work_notes", "created", "updated"
 ]);
 const hiddenTemplateProperties = new Set(["change_complexity", "status_changed", "sla_basis"]);
-const ticketTemplateFile = app.vault.getAbstractFileByPath(`${ROOT_FOLDER}/Templates/티켓 템플릿.md`);
+const templatePath = app.plugins?.getPlugin?.("servicenow-manage")?.ticketTemplatePath?.() || `${ROOT_FOLDER}/Templates/티켓 템플릿.md`;
+const ticketTemplateFile = app.vault.getAbstractFileByPath(templatePath);
 if (ticketTemplateFile?.extension === "md") {
     try {
         const templateSource = await app.vault.cachedRead(ticketTemplateFile);

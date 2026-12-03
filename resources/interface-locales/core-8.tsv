@@ -83,3 +83,4 @@ Translate 플러그인이 설치되어 있지 않거나 비활성화되어 있�
 · 실패 {{0}}건 (실패 건만 1·5·15분 간격으로 최대 3회 재시도)	· {{0}} failed (up to three retries at 1, 5, and 15 minutes)	· {{0}} lỗi (thử lại tối đa ba lần sau 1, 5 và 15 phút)
 ServiceNow 실패 건 재시도 · 성공 {{0}}건 · 실패 {{1}}건{{2}}	ServiceNow retry · Succeeded {{0}} · Failed {{1}}{{2!}}	Thử lại ServiceNow · Thành công {{0}} · Lỗi {{1}}{{2!}}
 · {{0}}건 자동 재시도 종료 (워킹노트의 실패 이유 확인)	· {{0}} exhausted automatic retries. See work notes for details.	· {{0}} đã hết lượt thử lại. Xem chi tiết trong ghi chú công việc.
+업무공간 자동 정리 완료 · 파일명 {{0}}개 · 속성 {{1}}개	Workspace updated · {{0}} file names · {{1}} properties	Đã cập nhật không gian làm việc · {{0}} tên tệp · {{1}} thuộc tính

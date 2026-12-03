@@ -57,15 +57,16 @@ const brokenDashboard = oldDashboard
   .replace(/const DASHBOARD_RUNTIME_VERSION = "[^"]+";/, 'const DASHBOARD_RUNTIME_VERSION = "2.0.0";')
   .replace('function renderTodoBoard() {', `${legacyDelegation}\nfunction renderTodoBoard() {`);
 const runtimeUpgraded = upgradeDashboardRuntime(brokenDashboard, oldDashboard);
-if (!runtimeUpgraded.includes('const DASHBOARD_RUNTIME_VERSION = "2.11.7";')) throw new Error("Dashboard runtime was not upgraded");
+if (!runtimeUpgraded.includes('const DASHBOARD_RUNTIME_VERSION = "2.11.8";')) throw new Error("Dashboard runtime was not upgraded");
 if (runtimeUpgraded.includes('getPlugin("clt-servicenow-worknotes")')) throw new Error("Legacy duplicate plugin delegation remains");
 if (!runtimeUpgraded.includes("Jira 용 Export")) throw new Error("Jira Export runtime was not installed");
 if (upgradeDashboardRuntime(runtimeUpgraded, oldDashboard) !== runtimeUpgraded) throw new Error("Dashboard runtime migration is not idempotent");
 const missingMeetingLinkEditor = oldDashboard.replaceAll("openMeetingTicketLinksModal", "olderMeetingLinkEditor").replaceAll("sharedPlugin", "previousSharedPlugin");
-const manualWrappedDashboard = `---\ncustom_note: user-owned\n---\n${missingMeetingLinkEditor}\nManual footer`;
+const manualWrappedDashboard = "---\ncustom_note: user-owned\n---\nManual intro\n" + missingMeetingLinkEditor
+  + "\nManual footer\n\n```dataviewjs\n// Another user-owned view\n```";
 const meetingLinkUpgraded = upgradeDashboardRuntime(manualWrappedDashboard, oldDashboard);
 if (!meetingLinkUpgraded.includes("plugin.openMeetingTicketLinksModal(meeting.file.path, renderMeetingOverview)")) throw new Error("Existing same-version dashboards must receive the meeting-link editor");
-if (!meetingLinkUpgraded.includes("custom_note: user-owned") || !meetingLinkUpgraded.endsWith("Manual footer")) throw new Error("Meeting-link migration must preserve user frontmatter and text after the managed runtime");
+if (!meetingLinkUpgraded.startsWith("---\ncustom_note: user-owned\n---\nManual intro\n") || !meetingLinkUpgraded.endsWith("Manual footer\n\n```dataviewjs\n// Another user-owned view\n```")) throw new Error("Dashboard migration must preserve user frontmatter, prose and other code fences");
 if (upgradeDashboardRuntime(meetingLinkUpgraded, oldDashboard) !== meetingLinkUpgraded) throw new Error("Meeting-link dashboard migration must be idempotent");
 const legacyDeploymentFinishDashboard = oldDashboard.replace(
   '    { key: "actualReleaseDate", label: "Actual Release Date", jiraLabel: "Actual Release Date",',

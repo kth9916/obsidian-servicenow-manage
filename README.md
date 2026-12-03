@@ -216,13 +216,19 @@ tickets use English keys such as `scheduled_work_date`, `last_checked`,
 keys, with the English key taking priority if both exist. File names, links,
 and written content are not renamed by a property change.
 
-For a one-time conversion of an existing vault, close Obsidian and run
-`node scripts/migrate-ticket-properties.mjs "<vault>" "<work root>"` to preview
-the affected notes. Review the plan and re-run with `--apply <digest> --backup
-"<new directory outside the vault>"`. The tool will not apply a plan with
-conflicting keys, and copies all affected files before changing them. It does
-not change services, tokens, or the attached work-note files. Keep the backup
-in a private location.
+When you update, the plugin first makes the managed dashboard compatible with
+both formats. It backs up and then converts the legacy keys in original
+tickets in the configured work folder. Nothing needs to be clicked or run.
+Distinct values in competing keys are preserved for safety. Backups are
+local, under the plugin's `workspace-upgrades` directory.
+
+The existing dashboard, templates, and other recognized managed notes change
+their filenames in place for the selected interface language. The original
+ticket IDs, ticket folder paths, and personal notes stay the same. When a
+name is occupied or Obsidian's link preferences prevent a safe automatic
+rename, the plugin keeps using the existing file; it does not make a copy or
+change your application preferences. The legacy command-line migration
+remains available for administrators working with an offline vault.
 
 ## Work guide packs
 
