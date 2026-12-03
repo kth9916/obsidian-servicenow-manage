@@ -54,7 +54,7 @@ function fixture({ locale = "ko", autoLinks = true, backupFails = false, oldDash
   const ticket = make(notePath, original);
   const other = make("Other root/티켓/CR0000000/CR0000000.md", original);
   const dashboardText = dashboard.replaceAll("__SERVICENOW_ROOT_FOLDER__", root);
-  const stale = dashboardText.replace('const DASHBOARD_RUNTIME_VERSION = "2.11.8";', 'const DASHBOARD_RUNTIME_VERSION = "2.11.7";')
+  const stale = dashboardText.replace('const DASHBOARD_RUNTIME_VERSION = "2.11.9";', 'const DASHBOARD_RUNTIME_VERSION = "2.11.8";')
     .replace("?.ticketTemplatePath?.()", "?.oldTemplatePath?.()");
   const front = "---\nmy_tags: example\n---\n\nPersonal dashboard introduction.\n", end = "\nPersonal footer.\n";
   const home = make(`${root}/업무현황.md`, front + (oldDashboard ? stale : dashboardText) + end);

@@ -26,13 +26,14 @@ class Select {
   replaceChildren() { this.options = []; }
   appendChild(option) { this.options.push(option); }
 }
-const context = vm.createContext({ document: { createElement: () => ({}) }, TFile, Map, Set, encodeURIComponent, decodeURIComponent,
+const context = vm.createContext({ document: { createElement: () => ({ setAttribute(name, value) { this[name] = value; } }) }, TFile, Map, Set, encodeURIComponent, decodeURIComponent,
   normalizeTicketId: value => value, localIsoDateTime: () => "2026-10-07 09:00:00",
   appendEntryToMarkdownSection: (text, _section, entry) => text + "\n" + entry });
 vm.runInContext(source.slice(source.indexOf("const DEFAULT_TODO_WORKFLOW ="), source.indexOf("const CR_STATES =")), context);
 for (const name of ["stripCltTodoMetadata", "encodeTodoDetail", "readTodoWaiting", "todoWaitingChanges", "todoWaitingMarker"]) vm.runInContext(fn(name), context);
-const plugin = vm.runInContext("({" + ["getTodoWorkflow", "assertTodoStatusEnabled", "saveTodoWorkflow", "addTodoToGeneral", "addTodoToTicket"].map(method).join(",") + "})", context);
+const plugin = vm.runInContext("({" + ["getTodoWorkflow", "getTodoDisplayWorkflow", "todoWorkflowLabel", "assertTodoStatusEnabled", "saveTodoWorkflow", "addTodoToGeneral", "addTodoToTicket"].map(method).join(",") + "})", context);
 plugin.settings = {};
+plugin.uiCaption = text => text === "진행 전" ? "Not started" : text;
 const events = [];
 let writes = 0, ensured = 0, refreshes = 0, persisted = null, markdown = "## ✅ To-Do\n- [ ] Legacy\n";
 plugin.savePluginData = async () => { persisted = JSON.parse(JSON.stringify(plugin.settings)); };
@@ -43,6 +44,8 @@ plugin.ensureGeneralTodoFile = async () => { ensured++; return new TFile(); };
 plugin.touchTodoLastChecked = async () => {};
 (async () => {
   assert.deepStrictEqual(Array.from(plugin.getTodoWorkflow(), s => s.key), ["pending", "in-progress", "waiting", "done"]);
+  assert.equal(plugin.getTodoDisplayWorkflow()[0].label, "Not started");
+  assert.equal(plugin.getTodoWorkflow()[0].label, "진행 전");
   const configured = [
     { key: "in-progress", label: "작업 중", enabled: true }, { key: "done", label: "처리 완료", enabled: true },
     { key: "waiting", label: "승인 대기", enabled: false }, { key: "pending", label: "준비", enabled: false }

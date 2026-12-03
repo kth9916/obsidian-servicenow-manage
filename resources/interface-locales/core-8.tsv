@@ -84,3 +84,21 @@ Translate 플러그인이 설치되어 있지 않거나 비활성화되어 있�
 ServiceNow 실패 건 재시도 · 성공 {{0}}건 · 실패 {{1}}건{{2}}	ServiceNow retry · Succeeded {{0}} · Failed {{1}}{{2!}}	Thử lại ServiceNow · Thành công {{0}} · Lỗi {{1}}{{2!}}
 · {{0}}건 자동 재시도 종료 (워킹노트의 실패 이유 확인)	· {{0}} exhausted automatic retries. See work notes for details.	· {{0}} đã hết lượt thử lại. Xem chi tiết trong ghi chú công việc.
 업무공간 자동 정리 완료 · 파일명 {{0}}개 · 속성 {{1}}개	Workspace updated · {{0}} file names · {{1}} properties	Đã cập nhật không gian làm việc · {{0}} tên tệp · {{1}} thuộc tính
+변경된 파일명 {{0}}개 · 갱신된 속성 {{1}}개	{{0}} files renamed · {{1}} notes updated	Đã đổi tên {{0}} tệp · Đã cập nhật {{1}} ghi chú
+원본 백업 중…	Backing up original notes…	Đang sao lưu các ghi chú gốc…
+티켓 속성 변환 중…	Updating ticket properties…	Đang cập nhật thuộc tính phiếu…
+파일 이름과 링크 변환 중…	Updating file names and links…	Đang cập nhật tên tệp và liên kết…
+기본 (기한·상태 기준)	Default (due date and status)	Mặc định (hạn và trạng thái)
+완료 예정일 빠른순	Due date: earliest first	Hạn: sớm nhất trước
+완료 예정일 늦은순	Due date: latest first	Hạn: muộn nhất trước
+등록일 최신순	Created: newest first	Ngày tạo: mới nhất trước
+등록일 오래된순	Created: oldest first	Ngày tạo: cũ nhất trước
+제목 가나다순	Title: A to Z	Tiêu đề: A đến Z
+제목 역순	Title: Z to A	Tiêu đề: Z đến A
+완료일 최신순	Completed: newest first	Ngày hoàn tất: mới nhất trước
+다음 확인일 빠른순	Follow-up: earliest first	Ngày theo dõi: sớm nhất trước
+미완료	Open	Chưa hoàn tất
+오늘까지	Due by today	Đến hạn hôm nay
+기한 지남	Overdue	Quá hạn
+다음 확인일	Follow-up date	Ngày theo dõi tiếp theo
+{{0}} · 확인 필요	{{0}} · Follow-up needed	{{0}} · Cần theo dõi

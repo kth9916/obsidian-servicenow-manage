@@ -2198,6 +2198,34 @@ button.mod-warning:hover {
   min-width: 0;
   max-width: 100%;
 }
+/* Keep the native date picker/value and localize its resting display, independently of Obsidian’s locale. */
+input[data-snm-date-caption]:not(:focus) { position: relative; }
+input[data-snm-date-caption]:not(:focus)::before {
+  content: attr(data-snm-date-caption);
+  position: absolute;
+  inset-inline: 8px 2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+input[data-snm-date-caption]:not(:focus)::-webkit-datetime-edit { visibility: hidden; }
+
+.notice-container .notice.snm-batched-link-notice { display: none !important; }
+.snm-workspace-progress {
+  display: grid;
+  gap: 6px;
+  width: min(270px, 65vw);
+}
+.snm-workspace-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--interactive-accent);
+}
+.snm-workspace-progress progress[hidden] { display: none; }
+.snm-workspace-progress small { color: var(--text-muted); }
 .snm-now-button {
   flex: 0 0 auto;
   white-space: nowrap;

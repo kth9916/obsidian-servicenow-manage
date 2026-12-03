@@ -84,6 +84,10 @@ function dashboardCaption(message) {
     return app.plugins?.getPlugin?.("servicenow-manage")?.uiCaption?.(message) ?? message;
 }
 
+function dashboardLocaleTag() {
+    return app.plugins?.getPlugin?.("servicenow-manage")?.uiLocaleTag?.() || "ko-KR";
+}
+
 function dashboardNotice(message, timeout) {
     return new Notice(dashboardCaption(message), timeout);
 }
@@ -118,7 +122,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.8";
+const DASHBOARD_RUNTIME_VERSION = "2.11.9";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -1555,7 +1559,7 @@ async function addTodo(item, content, dueDate = "", status = "pending", details 
     return dateTime;
 }
 
-function todoDueInfo(task, nowValue = new Date()) {
+function todoDueInfo(task, nowValue = new Date(), locale = typeof dashboardLocaleTag === "function" ? dashboardLocaleTag() : "ko-KR") {
     if (!task?.dueDate) return null;
     const hasTime = task.dueDate.includes("T");
     const now = new Date(nowValue);
@@ -1564,43 +1568,49 @@ function todoDueInfo(task, nowValue = new Date()) {
     const startOfDay = value => new Date(value.getFullYear(), value.getMonth(), value.getDate());
     const dayDifference = Math.round((startOfDay(due).getTime() - startOfDay(now).getTime()) / 86400000);
     const timeText = `${String(due.getHours()).padStart(2, "0")}:${String(due.getMinutes()).padStart(2, "0")}`;
-    const dateText = `${due.getMonth() + 1}월 ${due.getDate()}일`;
-    const calendarText = dayDifference === 0
-        ? "오늘"
-        : dayDifference === 1
-            ? "내일"
-            : dayDifference === -1
-                ? "어제"
-                : dateText;
+    const language = locale.slice(0, 2);
+    const dateText = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(due);
+    const words = {
+        ko: { yesterday: "어제", today: "오늘", tomorrow: "내일", overdue: date => `${date} 마감`,
+            due: date => `${date}까지`, late: time => `${time} 지남`, left: time => `${time} 남음` },
+        en: { yesterday: "Yesterday", today: "Today", tomorrow: "Tomorrow", overdue: date => `Due ${date}`,
+            due: date => `Due ${date}`, late: time => `${time} overdue`, left: time => `${time} left` },
+        vi: { yesterday: "Hôm qua", today: "Hôm nay", tomorrow: "Ngày mai", overdue: date => `Hạn ${date}`,
+            due: date => `Hạn ${date}`, late: time => `Quá hạn ${time}`, left: time => `Còn ${time}` }
+    }[language];
+    const calendarText = dayDifference === 0 ? words.today : dayDifference === 1 ? words.tomorrow : dayDifference === -1 ? words.yesterday : dateText;
+    const units = (count, unit) => language === "ko"
+        ? `${count}${{ day: "일", hour: "시간", minute: "분" }[unit]}`
+        : new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(count);
     if (task.status === "done") {
         return { label: `✓ ${calendarText}${hasTime ? ` ${timeText}` : ""}`, tone: "done", difference: dayDifference };
     }
     if (!hasTime) {
         if (dayDifference < 0) {
             const elapsed = Math.abs(dayDifference);
-            return { label: `⏰ ${elapsed === 1 ? "어제 마감" : `${elapsed}일 지남`}`, tone: "overdue", difference: dayDifference };
+            return { label: `⏰ ${elapsed === 1 ? words.overdue(words.yesterday) : words.late(units(elapsed, "day"))}`, tone: "overdue", difference: dayDifference };
         }
-        if (dayDifference === 0) return { label: "⏳ 오늘", tone: "urgent", difference: dayDifference };
-        if (dayDifference === 1) return { label: "⌛ 내일", tone: "soon", difference: dayDifference };
-        return { label: `⌛ ${dateText}까지 · ${dayDifference}일 남음`, tone: dayDifference <= 3 ? "soon" : "future", difference: dayDifference };
+        if (dayDifference === 0) return { label: `⏳ ${words.today}`, tone: "urgent", difference: dayDifference };
+        if (dayDifference === 1) return { label: `⌛ ${words.tomorrow}`, tone: "soon", difference: dayDifference };
+        return { label: `⌛ ${words.due(dateText)} · ${words.left(units(dayDifference, "day"))}`, tone: dayDifference <= 3 ? "soon" : "future", difference: dayDifference };
     }
 
     const remainingMinutes = Math.ceil((due.getTime() - now.getTime()) / 60000);
     const relativeTime = minutes => {
         const absolute = Math.abs(minutes);
-        if (absolute < 60) return `${Math.max(1, absolute)}분`;
-        if (absolute < 2880) return `${Math.ceil(absolute / 60)}시간`;
-        return `${Math.max(1, Math.abs(dayDifference))}일`;
+        if (absolute < 60) return units(Math.max(1, absolute), "minute");
+        if (absolute < 2880) return units(Math.ceil(absolute / 60), "hour");
+        return units(Math.max(1, Math.abs(dayDifference)), "day");
     };
     if (remainingMinutes < 0) {
         return {
-            label: `⏰ ${calendarText} ${timeText} 마감 · ${relativeTime(remainingMinutes)} 지남`,
+            label: `⏰ ${words.overdue(`${calendarText} ${timeText}`)} · ${words.late(relativeTime(remainingMinutes))}`,
             tone: "overdue",
             difference: dayDifference
         };
     }
     return {
-        label: `${dayDifference === 0 ? "⏳" : "⌛"} ${calendarText} ${timeText}까지 · ${relativeTime(remainingMinutes)} 남음`,
+        label: `${dayDifference === 0 ? "⏳" : "⌛"} ${words.due(`${calendarText} ${timeText}`)} · ${words.left(relativeTime(remainingMinutes))}`,
         tone: remainingMinutes <= 1440 ? "urgent" : remainingMinutes <= 4320 ? "soon" : "future",
         difference: dayDifference
     };
@@ -9022,7 +9032,7 @@ const TODO_STATUSES = [
 
 function activeTodoStatuses() {
     const plugin = typeof app !== "undefined" ? app.plugins?.getPlugin?.("servicenow-manage") : null;
-    const workflow = plugin?.getTodoWorkflow?.();
+    const workflow = plugin?.getTodoDisplayWorkflow?.() || plugin?.getTodoWorkflow?.();
     if (workflow) TODO_STATUSES.splice(0, TODO_STATUSES.length, ...workflow);
     return TODO_STATUSES.filter(state => state.enabled !== false);
 }
@@ -9039,7 +9049,8 @@ function fillDashboardTodoStatusSelect(select, desired, preserveDisabled = false
     if (preserveDisabled && current?.enabled === false) {
         const option = document.createElement("option");
         option.value = current.key;
-        option.textContent = `${current.label} (사용 안 함 · 기존 상태)`;
+        option.textContent = dashboardCaption(`${current.label} (사용 안 함 · 기존 상태)`);
+        option.setAttribute("data-no-interface-locale", "");
         option.disabled = true;
         select.appendChild(option);
     }
@@ -9047,6 +9058,7 @@ function fillDashboardTodoStatusSelect(select, desired, preserveDisabled = false
         const option = document.createElement("option");
         option.value = status.key;
         option.textContent = `${status.icon} ${status.label}`;
+        option.setAttribute("data-no-interface-locale", "");
         select.appendChild(option);
     }
     select.value = current && (current.enabled !== false || preserveDisabled) ? desired : active[0].key;
@@ -9123,10 +9135,10 @@ function createTodoCard(task, showTicket) {
         const result = document.createElement("div");
         result.className = "opus-todo-card-detail opus-todo-card-result markdown-rendered";
         const label = document.createElement("strong");
-        label.textContent = "처리 내용";
+        const sharedPlugin = app.plugins.getPlugin("servicenow-manage");
+        label.textContent = sharedPlugin?.uiCaption?.("처리 내용") || "처리 내용";
         result.appendChild(label);
         const body = document.createElement("div");
-        const sharedPlugin = app.plugins.getPlugin("servicenow-manage");
         if (typeof sharedPlugin?.renderMarkdownInto === "function") void sharedPlugin.renderMarkdownInto(body, task.result, task.filePath || "");
         else body.textContent = task.result;
         result.appendChild(body);
@@ -9553,7 +9565,7 @@ function openJiraWeeklyReportArchive(opener) {
     dialog.append(header, body, footer);
     overlay.appendChild(dialog);
     let closed = false, request = 0, listPage = 0;
-    const time = value => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }) + " KST";
+    const time = value => new Date(value).toLocaleString(dashboardLocaleTag(), { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }) + " KST";
     const closeButton = button("닫기", close);
     function handleKey(event) {
         if (event.key === "Escape") {
@@ -10689,12 +10701,14 @@ function renderTodoCalendar(tasks) {
     shell.appendChild(header);
 
     const now = new Date();
+    const locale = dashboardLocaleTag();
+    const asDate = (date, options) => new Intl.DateTimeFormat(locale, options).format(date);
     const todayKey = todoCalendarKey(now);
     const anchor = todoCalendarDate(settings.todoCalendarAnchor) || now;
     const view = settings.todoCalendarView || "month";
     const dates = [];
     if (view === "month") {
-        title.textContent = `${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월`;
+        title.textContent = asDate(anchor, { year: "numeric", month: "long" });
         const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
         const gridStart = new Date(first);
         gridStart.setDate(1 - first.getDay());
@@ -10710,18 +10724,18 @@ function renderTodoCalendar(tasks) {
         start.setDate(anchor.getDate() - anchor.getDay());
         const end = new Date(start);
         end.setDate(start.getDate() + 6);
-        title.textContent = `${start.getMonth() + 1}월 ${start.getDate()}일 – ${end.getMonth() + 1}월 ${end.getDate()}일`;
+        title.textContent = `${asDate(start, { month: "short", day: "numeric" })} – ${asDate(end, { month: "short", day: "numeric" })}`;
         for (let index = 0; index < 7; index += 1) {
             const date = new Date(start);
             date.setDate(start.getDate() + index);
             dates.push(date);
         }
     } else {
-        title.textContent = `${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월 ${anchor.getDate()}일`;
+        title.textContent = asDate(anchor, { year: "numeric", month: "long", day: "numeric" });
         dates.push(anchor);
     }
 
-    const weekdays = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+    const weekdays = Array.from({ length: 7 }, (_, index) => asDate(new Date(2026, 0, 4 + index), { weekday: "long" }));
     const grid = document.createElement("div");
     grid.className = `opus-todo-calendar view-${view}`;
     if (view !== "day") {
@@ -10846,7 +10860,7 @@ function renderTodoBoard() {
         ["all", "전체"],
         ["open", "미완료"],
         ...activeStatuses.filter(state => state.key !== "done").map(state => [state.key, state.label]),
-        ...(activeStatuses.some(state => state.key === "waiting") ? [["follow-up", `${todoStatusLabel("waiting")} · 확인 필요`]] : []),
+        ...(activeStatuses.some(state => state.key === "waiting") ? [["follow-up", dashboardCaption(`${todoStatusLabel("waiting")} · 확인 필요`)]] : []),
         ["today", "오늘까지"],
         ["overdue", "기한 지남"],
         ...activeStatuses.filter(state => state.key === "done").map(state => [state.key, state.label])
@@ -10854,6 +10868,7 @@ function renderTodoBoard() {
         const option = document.createElement("option");
         option.value = value;
         option.textContent = label;
+        if (activeStatuses.some(state => state.key === value) || value === "follow-up") option.setAttribute("data-no-interface-locale", "");
         option.selected = settings.todoQuickView === value;
         quickView.appendChild(option);
     });
@@ -11028,14 +11043,16 @@ function renderTodoBoard() {
         status.key,
         filteredTodoItems.filter(task => task.status === status.key).length
     ]));
-    const resultLabel = filteredTodoItems.length === todoItems.length
+    const resultLabel = dashboardCaption(filteredTodoItems.length === todoItems.length
         ? `전체 ${todoItems.length}개`
-        : `검색 ${filteredTodoItems.length}개 / 전체 ${todoItems.length}개`;
+        : `검색 ${filteredTodoItems.length}개 / 전체 ${todoItems.length}개`);
+    const statusCounts = activeStatuses.map(state => `${state.label} ${counts[state.key]}`).join(" · ");
+    summary.setAttribute("data-no-interface-locale", "");
 
     if (settings.todoDisplayMode === "calendar") {
         todoBoardArea.appendChild(renderTodoCalendar(filteredTodoItems));
         const scheduled = filteredTodoItems.filter(task => todoCalendarDate(settings.todoDateBasis === "follow-up" ? task.followUpDate : task.dueDate)).length;
-        summary.textContent = `${resultLabel} · 달력 표시 ${scheduled}개 · ${activeStatuses.map(state => `${state.label} ${counts[state.key]}`).join(" · ")}`;
+        summary.textContent = dashboardCaption(`${resultLabel} · 달력 표시 ${scheduled}개 · ${statusCounts}`);
         return;
     }
 
@@ -11076,6 +11093,7 @@ function renderTodoBoard() {
         chevron.textContent = isCollapsed ? "▶" : "▼";
         const label = document.createElement("span");
         label.textContent = `${status.icon} ${status.label}`;
+        label.setAttribute("data-no-interface-locale", "");
         toggle.append(chevron, label);
         const count = document.createElement("span");
         count.className = "opus-todo-count";
@@ -11163,7 +11181,7 @@ function renderTodoBoard() {
     }
 
     todoBoardArea.appendChild(board);
-    summary.textContent = `${resultLabel} · ${activeStatuses.map(state => `${state.label} ${counts[state.key]}`).join(" · ")}`;
+    summary.textContent = `${resultLabel} · ${statusCounts}`;
 }
 
 
@@ -11586,6 +11604,12 @@ const todoWorkflowRef = app.workspace.on("servicenow-manage:todo-workflow-change
     await refreshAllTodoItems();
     renderAll();
 });
+const interfaceLanguageRef = app.workspace.on("servicenow-manage:interface-language-changed", () => {
+    if (!dv.container.isConnected) { app.workspace.offref(interfaceLanguageRef); return; }
+    renderAll();
+});
+if (typeof dv.component?.registerEvent === "function") dv.component.registerEvent(interfaceLanguageRef);
+else dv.component?.register?.(() => app.workspace.offref(interfaceLanguageRef));
 const aiWikiRef = app.workspace.on("servicenow-manage:ai-wiki-changed", syncAiWikiButton);
 if (typeof dv.component?.registerEvent === "function") dv.component.registerEvent(aiWikiRef);
 else dv.component?.register?.(() => app.workspace.offref(aiWikiRef));

@@ -745,7 +745,7 @@ class JiraWorkspaceModal extends Modal {
     const focused=["change","schedule"].includes(this.tab)&&bundle?.issues.find(i=>i.key===this.scope)||bundle?.root;
     this.summary.createEl("strong",{text:focused?`${focused.key} · ${focused.title}`:this.busy?"메인 업무를 자동으로 찾고 있습니다…":"연결할 메인 업무 확인"});
     if(focused)this.summary.createEl("small",{text:`${this.scope?"선택 이슈":"원본"} · ${focused.status} · 기한 ${focused.due||"미지정"}`});
-    this.summary.createEl("small",{text:bundle?.syncedAt?`마지막 조회 ${new Date(bundle.syncedAt).toLocaleString()}${bundle.stale?" · 최신 확인 필요":""}`:"메인 업무 연결 대기"});
+    this.summary.createEl("small",{text:bundle?.syncedAt?`마지막 조회 ${new Date(bundle.syncedAt).toLocaleString(this.plugin.uiLocaleTag?.())}${bundle.stale?" · 최신 확인 필요":""}`:"메인 업무 연결 대기"});
     this.tabs.hidden=this.embedded||!bundle?.root;this.mobileViewField.hidden=this.embedded||!bundle?.root;this.mobileView.value=this.tab;this.relink.hidden=!bundle?.root;for(const button of this.tabs.children){const active=button.dataset.tab===this.tab;button.classList.toggle("is-active",active);button.setAttribute("aria-selected",String(active));}
   }
   drawFooter(){const bundle=this.bundle;this.footer.empty();
