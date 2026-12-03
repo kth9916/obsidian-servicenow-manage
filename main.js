@@ -3955,6 +3955,10 @@ const INTERFACE_LOCALE_ROWS = [
   ["기한 지남","Overdue","Quá hạn"],
   ["다음 확인일","Follow-up date","Ngày theo dõi tiếp theo"],
   ["{{0}} · 확인 필요","{{0}} · Follow-up needed","{{0}} · Cần theo dõi"],
+  ["업무현황 탭 자동 고정","Automatically pin Work Dashboard","Tự động ghim Tổng quan công việc"],
+  ["켜두면 지금과 Obsidian 시작 시 업무현황 탭을 열어 고정합니다. 이미 열려 있는 탭을 사용하며, 언어를 바꿔도 고정을 유지합니다.","Pin the Work Dashboard now and whenever Obsidian starts. Reuses an open tab and keeps it pinned when you change languages.","Ghim Tổng quan công việc ngay và mỗi khi mở Obsidian. Dùng lại thẻ đang mở và giữ ghim khi bạn đổi ngôn ngữ."],
+  ["업무현황 탭을 지금 고정하지 못했습니다. 다음 시작 때 다시 확인합니다.","Could not pin the Work Dashboard now. We’ll check again at the next startup.","Chưa thể ghim Tổng quan công việc. Sẽ kiểm tra lại khi khởi động lần sau."],
+  ["업무현황 탭 고정 설정을 저장하지 못했습니다.","Could not save the Work Dashboard pin setting.","Không lưu được cài đặt ghim Tổng quan công việc."],
   ["티켓 번호","Ticket number","Số phiếu"],
   ["구분","Type","Loại"],
   ["업무 Priority","Ticket priority","Ưu tiên của phiếu"],
@@ -4517,6 +4521,10 @@ for (const [key, en, vi] of INTERFACE_LOCALE_ROWS) {
 }
 INTERFACE_PATTERNS.sort((a, b) => b.weight - a.weight);
 
+function isManagedWorkspaceDashboard(text) {
+  return /const ROOT_FOLDER\s*=/.test(text) && text.includes("opus-dashboard") && /^```dataviewjs\b/m.test(text);
+}
+
 function interfaceLanguage(value) {
   return Object.hasOwn(INTERFACE_LANGUAGES, value) ? value : "ko";
 }
@@ -4998,6 +5006,7 @@ function renderPersonalTranslationTerms(parent, plugin) {
 
 const DEFAULT_SETTINGS = {
   interfaceLanguage: "ko",
+  dashboardAutoPin: false,
   translationEngine: "translate",
   translationTerms: [],
   cliTranslationModels: {},
@@ -10796,6 +10805,27 @@ class WorkNotesSettingTab extends PluginSettingTab {
       .onClick(() => this.plugin.openDataviewSetup()));
 
     new Setting(containerEl)
+      .setName("업무현황 탭 자동 고정")
+      .setDesc("켜두면 지금과 Obsidian 시작 시 업무현황 탭을 열어 고정합니다. 이미 열려 있는 탭을 사용하며, 언어를 바꿔도 고정을 유지합니다.")
+      .addToggle(toggle => toggle
+        .setValue(this.plugin.settings.dashboardAutoPin === true)
+        .onChange(async (value) => {
+          const previous = this.plugin.settings.dashboardAutoPin;
+          this.plugin.settings.dashboardAutoPin = value;
+          toggle.setDisabled(true);
+          try {
+            await this.plugin.savePluginData();
+            if (value && !await this.plugin.ensurePinnedDashboardTab()) {
+              new Notice("업무현황 탭을 지금 고정하지 못했습니다. 다음 시작 때 다시 확인합니다.");
+            }
+          } catch (_) {
+            this.plugin.settings.dashboardAutoPin = previous;
+            toggle.setValue(previous === true);
+            new Notice("업무현황 탭 고정 설정을 저장하지 못했습니다.");
+          } finally { toggle.setDisabled(false); }
+        }));
+
+    new Setting(containerEl)
       .setName("업무현황 대시보드 템플릿")
       .setDesc("업무현황.md의 코드를 플러그인 최신 런타임(v2.6.8: 순서 변경 모드 및 노스크롤 팝업 지원)으로 갱신합니다.")
       .addButton((button) => button
@@ -11172,6 +11202,7 @@ class CltServiceNowWorkNotes extends Plugin {
       await this.prepareTicketActivity();
       this.recordTicketOpened(this.app.workspace.getActiveFile());
       await this.ensureWorkspaceScaffold();
+      await this.ensurePinnedDashboardTab();
       await this.migrateDeploymentFinishFields();
       await this.migrateMeetingParentLinks();
       await this.normalizeTodoMetadataOnce();
@@ -12061,6 +12092,7 @@ class CltServiceNowWorkNotes extends Plugin {
     this.refreshTodoWorkflowViews?.();
     this.app?.workspace?.trigger?.("servicenow-manage:interface-language-changed");
     await this.reconcileWorkspaceLocale?.();
+    await this.ensurePinnedDashboardTab?.();
     if (this.settings.aiWikiEnabled && this.ensureAiWikiScaffold) {
       try { await this.ensureAiWikiScaffold(); }
       catch (error) { console.warn("[ServiceNow Manage] Wiki workspace refresh could not finish", error); }
@@ -12356,9 +12388,8 @@ class CltServiceNowWorkNotes extends Plugin {
     const add = (names, folders, owned, rootFile, field) => specs.push({ names, folders, owned, rootFile, field });
     const template = this.templateFolder(), guides = normalizePath(`${root}/지침`);
     const workNotes = text => /^```(?:servicenow-manage|clt-servicenow-worknotes)(?=\s|$)/m.test(text);
-    const dashboard = text => /const ROOT_FOLDER\s*=/.test(text) && text.includes("opus-dashboard") && /^```dataviewjs\b/m.test(text);
     const wiki = text => text.includes("<!-- snm-ai-wiki:begin -->") && text.includes("<!-- snm-ai-wiki:end -->");
-    add(WORKSPACE_NOTE_NAMES.dashboard, [root], dashboard);
+    add(WORKSPACE_NOTE_NAMES.dashboard, [root], isManagedWorkspaceDashboard);
     add(WORKSPACE_NOTE_NAMES.ticketTemplate, [template], text => /{{\s*ticketId\s*}}/.test(text));
     add(WORKSPACE_NOTE_NAMES.workNotesTemplate, [template], workNotes);
     add(WORKSPACE_NOTE_NAMES.aiPrompt, [guides], text => /\b(?:CR|SR|INC)_TEMPLATE\.md\b/.test(text));
@@ -12475,11 +12506,16 @@ class CltServiceNowWorkNotes extends Plugin {
           recorded = [...(notes.get(item.rootFile.path) || []).slice(-7), { from, to, field: item.field }];
           notes.set(item.rootFile.path, recorded);
         }
+        const dashboardPins = item.names === WORKSPACE_NOTE_NAMES.dashboard ? this.capturePinnedDashboardTabs?.(from) : null;
         this.workspaceLocaleRenames.add(file);
         try {
           await fileManager.renameFile(file, to);
           if (file.path !== to) { result.pending = true; continue; }
           result.renamed++;
+          if (dashboardPins?.length && current()) {
+            try { await this.restorePinnedDashboardTabs(file, from, dashboardPins); }
+            catch (error) { console.warn("[ServiceNow Manage] Dashboard tab pin could not be restored", error); }
+          }
           await this.verifyRenamedTicketLink(item);
         } finally {
           if (recorded && file.path !== to) recorded.pop();
@@ -12559,6 +12595,69 @@ class CltServiceNowWorkNotes extends Plugin {
 
   dashboardPath() {
     return this.workspaceNotePath("dashboard", this.rootFolder());
+  }
+
+  dashboardTabStates() {
+    const workspace = this.app.workspace, tabs = [];
+    workspace?.iterateAllLeaves?.(leaf => {
+      const state = leaf.getViewState?.();
+      if (state) tabs.push({ leaf, state });
+    });
+    return tabs;
+  }
+
+  capturePinnedDashboardTabs(path) {
+    // getViewState works for background tabs whose Markdown view is deferred.
+    return this.dashboardTabStates().filter(({ state }) => state.type === "markdown" && state.state?.file === path && state.pinned === true)
+      .map(({ leaf, state }) => ({ leaf, state: { ...state, state: { ...state.state } } }));
+  }
+
+  async pinDashboardFileTab(file) {
+    if (this.syncDisposed) return false;
+    const matches = this.dashboardTabStates().filter(({ state }) => state.type === "markdown" && state.state?.file === file.path);
+    if (matches.some(({ state }) => state.pinned === true)) return true;
+    const tab = matches[0]?.leaf || this.app.workspace.getLeaf?.("tab");
+    if (!tab?.setPinned) return false;
+    if (!matches.length) await tab.openFile(file, { active: false });
+    const opened = tab.getViewState?.();
+    if (this.syncDisposed || opened?.type !== "markdown" || opened.state?.file !== file.path) return false;
+    tab.setPinned(true);
+    return true;
+  }
+
+  async restorePinnedDashboardTabs(file, oldPath, pins) {
+    let restored = false;
+    for (const { leaf, state } of pins) {
+      if (this.syncDisposed) return false;
+      const live = this.dashboardTabStates().find(tab => tab.leaf === leaf)?.state;
+      if (!live) continue;
+      if ((live.type === "markdown" && live.state?.file === oldPath) || (live.type === "empty" && !live.state?.file)) {
+        await leaf.setViewState({ ...state, active: false, pinned: true, state: { ...state.state, file: file.path } });
+      }
+      const updated = leaf.getViewState?.();
+      if (updated?.type === "markdown" && updated.state?.file === file.path) {
+        if (updated.pinned !== true) leaf.setPinned(true);
+        restored = true;
+      }
+    }
+    // If Obsidian discarded the old tab, reuse an open dashboard or restore one
+    // background tab. Never replace a tab the user navigated somewhere else.
+    return restored || this.pinDashboardFileTab(file);
+  }
+
+  async ensurePinnedDashboardTab() {
+    if (this.settings.dashboardAutoPin !== true || this.syncDisposed || this.app.workspace.layoutReady === false) return false;
+    if (this.dashboardPinWork) return this.dashboardPinWork;
+    const task = (async () => {
+      const path = this.dashboardPath();
+      const vault = this.app.vault, file = vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile) || !isManagedWorkspaceDashboard(await vault.read(file))) return false;
+      if (this.settings.dashboardAutoPin !== true || this.syncDisposed || file.path !== this.dashboardPath()) return false;
+      return this.pinDashboardFileTab(file);
+    })().catch(error => { console.warn("[ServiceNow Manage] Dashboard tab could not be pinned", error); return false; });
+    this.dashboardPinWork = task;
+    try { return await task; }
+    finally { if (this.dashboardPinWork === task) this.dashboardPinWork = null; }
   }
 
   async readBundledDashboard() {

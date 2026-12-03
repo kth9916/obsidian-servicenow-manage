@@ -46,7 +46,7 @@ function fixture({ locale = "ko", autoLinks = true, backupFails = false, oldDash
     interfaceLanguage: value => ["ko", "en", "vi"].includes(value) ? value : "ko",
     relatedNoteFrontmatter: fields
   });
-  const helpers = ["cleanDashboardFrontmatter", "upgradeDashboardRuntime", "retargetWorkspaceWikiLinks", "ticketNoteSignature"];
+  const helpers = ["cleanDashboardFrontmatter", "upgradeDashboardRuntime", "retargetWorkspaceWikiLinks", "ticketNoteSignature", "isManagedWorkspaceDashboard"];
   const plugin = vm.runInContext(src + "\nconst ticketActivityHash = value => crypto.createHash('sha256').update(String(value)).digest('hex');\n"
     + helpers.map(functionSource).join("\n") + ";\nnew (class {\n" + methods.map(method).join("\n") + "\n})();", context);
   const notePath = `${tickets}/${id}/${id}.md`;
