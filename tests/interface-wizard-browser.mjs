@@ -11,7 +11,8 @@ const slice = (start, end) => {
   assert(offset >= 0 && stop > offset, start);
   return main.slice(offset, stop);
 };
-const source = slice("const INTERFACE_LANGUAGES", "class InterfaceLocaleRenderChild") +
+const defaultDashboardPin = /^  dashboardAutoPin: true,$/m.test(main);
+const source = "const FIRST_RUN_SETUP_VERSION = 1;\n" + slice("const INTERFACE_LANGUAGES", "class InterfaceLocaleRenderChild") +
   slice("function renderInterfaceLanguageSetting(", "const DESCRIPTION_TRANSLATION_LANGUAGES") +
   slice("class FirstRunSetupModal extends Modal", "\nclass ") +
   "return { FirstRunSetupModal, createInterfaceLocaleSurface, watchDashboardInterfaceDialogs };";
@@ -21,7 +22,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 900, height: 740 } });
   await page.setContent('<main id="fixture"></main><aside id="other">설정 완료</aside>');
   await page.addStyleTag({ content: readFileSync(new URL("../styles.css", import.meta.url), "utf8") });
-  await page.evaluate(code => {
+  await page.evaluate(({ code, defaultDashboardPin }) => {
     Object.assign(HTMLElement.prototype, {
       createEl(tag, options = {}) {
         const el = document.createElement(tag);
@@ -75,10 +76,14 @@ try {
       addDropdown(fn) { return this.add("select", "", fn); }
       addButton(fn) { return this.add("button", "button", fn); }
     }
-    const api = new Function("Modal", "Setting", "ACCESS_TOKEN_KEY", "GOOGLE_CLIENT_SECRET_KEY", "GOOGLE_ACCESS_TOKEN_KEY", "GOOGLE_REFRESH_TOKEN_KEY", code)(Modal, Setting, "sn", "drive", "drive-auth", "drive-refresh");
+    const api = new Function("Modal", "Setting", "Notice", "ACCESS_TOKEN_KEY", "GOOGLE_CLIENT_SECRET_KEY", "GOOGLE_ACCESS_TOKEN_KEY", "GOOGLE_REFRESH_TOKEN_KEY", code)(Modal, Setting, class {}, "sn", "drive", "drive-auth", "drive-refresh");
     const plugin = {
       app: { plugins: { plugins: { dataview: { settings: { enableDataviewJs: true } } } } },
-      settings: { rootFolder: "Demo", authMode: "bearer", interfaceLanguage: "ko" },
+      settings: { rootFolder: "Demo", authMode: "bearer", interfaceLanguage: "ko", dashboardAutoPin: defaultDashboardPin, setupWizardVersion: 0 },
+      saved: [], pinChecks: [],
+      async savePluginData() { this.saved.push({ ...this.settings }); },
+      async ensureWorkspaceScaffold() {},
+      async ensurePinnedDashboardTab() { this.pinChecks.push({ enabled: this.settings.dashboardAutoPin, setupVersion: this.settings.setupWizardVersion }); },
       isReadingViewDefault: () => true, getSecret: () => "", hasOrganizationPack: () => false,
       getGooglePermissionInfo: () => ({ badge: "", hasDownloadPermission: false, permissionLabel: "", needsReauth: false }),
       rootFolder: () => "Demo", aiWikiFolder: () => "Demo/LLM WIKI",
@@ -89,7 +94,7 @@ try {
     const next = (step, locale) => { wizard.step = step; wizard.render(); surface.setLanguage(locale); };
     window.localeHarness = { api, plugin, wizard, surface, next };
     next(0, "ko");
-  }, source);
+  }, { code: source, defaultDashboardPin });
 
   const title = page.locator("#fixture .modal-title");
   const selector = page.locator("#fixture select").first();
@@ -98,6 +103,14 @@ try {
   assert.equal(await selector.inputValue(), "en");
   assert.equal(await page.locator("#fixture progress").getAttribute("aria-label"), "Setup progress");
   assert.equal(await page.locator("#other").textContent(), "설정 완료");
+  const pinToggle = page.locator("#fixture .setting-item")
+    .filter({ has: page.getByText("Automatically pin Work Dashboard", { exact: true }) }).locator('input[type="checkbox"]');
+  assert.equal(await pinToggle.isChecked(), true, "Automatically pin is on by default on page one");
+  await pinToggle.uncheck();
+  await page.waitForFunction(() => localeHarness.plugin.saved.at(-1)?.dashboardAutoPin === false);
+  assert.equal(await page.evaluate(() => localeHarness.plugin.pinChecks.length), 0, "The first setup step must not open an automatic tab");
+  await selector.selectOption("vi");
+  assert.equal(await page.locator("#fixture .setting-item").filter({ has: page.getByText("Tự động ghim Tổng quan công việc", { exact: true }) }).locator('input[type="checkbox"]').isChecked(), false);
 
   const leftovers = [];
   for (const locale of ["en", "vi"]) {
@@ -114,6 +127,18 @@ try {
     }
   }
   assert.deepEqual(leftovers, []);
+  for (const [locale, expected] of [["en", "Enabled"], ["vi", "Đã bật"]]) {
+    const pinSummary = await page.evaluate(async locale => {
+      const { plugin, next } = localeHarness;
+      plugin.settings.dashboardAutoPin = true;
+      next(7, locale);
+      await Promise.resolve();
+      const value = document.querySelectorAll("#fixture .snm-setup-summary-row")[1].querySelector("span").textContent;
+      plugin.settings.dashboardAutoPin = false;
+      return value;
+    }, locale);
+    assert.equal(pinSummary, expected);
+  }
 
   for (const locale of ["en", "vi"]) {
     const configured = await page.evaluate(async locale => {
@@ -164,5 +189,14 @@ try {
     return [...seen, wizard.titleEl.textContent];
   });
   assert.deepEqual(portal, ["3. Xem trước", "Nhập ghi chú", "메모 입력", "ServiceNow Manage 초기 설정 · 시작"]);
-  console.log("PASS localized Chromium wizard: 8 steps in English and Vietnamese, connected branches, immediate switch, portal, and original text.");
+  const completion = await page.evaluate(async () => {
+    const { wizard, plugin } = localeHarness;
+    wizard.close = () => {};
+    await wizard.complete(true);
+    plugin.settings.dashboardAutoPin = true;
+    await wizard.complete(false);
+    return plugin.pinChecks;
+  });
+  assert.deepEqual(completion, [{ enabled: false, setupVersion: 1 }, { enabled: true, setupVersion: 1 }]);
+  console.log("PASS localized Chromium wizard: 8 steps in English and Vietnamese, default dashboard pin and opt-out, connected branches, immediate switch, portal, and original text.");
 } finally { await browser.close(); }

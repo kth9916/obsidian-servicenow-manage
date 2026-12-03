@@ -24,6 +24,7 @@ const container = dv.container;
 
 container.innerHTML = "";
 container.classList.add("opus-dashboard");
+app.plugins?.getPlugin?.("servicenow-manage")?.bindDashboardInterfaceLocale?.(container, dv.component);
 
 // BEGIN SHARED TICKET PROPERTY ACCESS
 // Stored keys are independent of the display language. Aliases are read for
@@ -122,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.9";
+const DASHBOARD_RUNTIME_VERSION = "2.11.10";
 const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };

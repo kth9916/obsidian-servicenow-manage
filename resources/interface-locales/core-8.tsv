@@ -103,6 +103,8 @@ ServiceNow 실패 건 재시도 · 성공 {{0}}건 · 실패 {{1}}건{{2}}	Servi
 다음 확인일	Follow-up date	Ngày theo dõi tiếp theo
 {{0}} · 확인 필요	{{0}} · Follow-up needed	{{0}} · Cần theo dõi
 업무현황 탭 자동 고정	Automatically pin Work Dashboard	Tự động ghim Tổng quan công việc
+자동 고정 켜짐	Enabled	Đã bật
+기본으로 켜져 있습니다. 초기 설정을 마치면 업무현황 탭을 열어 고정합니다. 원하지 않으면 끄세요.	On by default. Opens and pins Work Dashboard when setup finishes. Turn it off to skip this.	Bật theo mặc định. Mở và ghim Tổng quan công việc khi thiết lập xong. Tắt nếu bạn không muốn.
 켜두면 지금과 Obsidian 시작 시 업무현황 탭을 열어 고정합니다. 이미 열려 있는 탭을 사용하며, 언어를 바꿔도 고정을 유지합니다.	Pin the Work Dashboard now and whenever Obsidian starts. Reuses an open tab and keeps it pinned when you change languages.	Ghim Tổng quan công việc ngay và mỗi khi mở Obsidian. Dùng lại thẻ đang mở và giữ ghim khi bạn đổi ngôn ngữ.
 업무현황 탭을 지금 고정하지 못했습니다. 다음 시작 때 다시 확인합니다.	Could not pin the Work Dashboard now. We’ll check again at the next startup.	Chưa thể ghim Tổng quan công việc. Sẽ kiểm tra lại khi khởi động lần sau.
 업무현황 탭 고정 설정을 저장하지 못했습니다.	Could not save the Work Dashboard pin setting.	Không lưu được cài đặt ghim Tổng quan công việc.

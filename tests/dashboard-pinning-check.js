@@ -45,12 +45,12 @@ function fixture({ behavior = "drops-pin", locale = "ko", open = true, pinned = 
       return fresh;
     }
   };
-  const context = vm.createContext({ TFile, console, normalizePath: value => value, WORKSPACE_NOTE_NAMES: { dashboard: names },
+  const context = vm.createContext({ TFile, console, normalizePath: value => value, WORKSPACE_NOTE_NAMES: { dashboard: names }, FIRST_RUN_SETUP_VERSION: 1,
     interfaceLanguage: value => value in names ? value : "ko", activeInterfaceLanguage: locale });
   const methods = ["dashboardTabStates", "capturePinnedDashboardTabs", "restorePinnedDashboardTabs", "pinDashboardFileTab",
     "ensurePinnedDashboardTab", "dashboardPath", "workspaceNotePath", "upgradeWorkspaceNoteNames", "setInterfaceLanguage"];
   const plugin = vm.runInContext(fn("isManagedWorkspaceDashboard") + "\nnew (class {\n" + methods.map(method).join("\n") + "\n})()", context);
-  plugin.settings = { dashboardAutoPin: automatic, interfaceLanguage: locale };
+  plugin.settings = { dashboardAutoPin: automatic, interfaceLanguage: locale, setupWizardVersion: 1 };
   plugin.rootFolder = () => root;
   plugin.savePluginData = async () => {};
   plugin.workspaceUsesAutomaticLinkUpdates = async () => true;
@@ -146,7 +146,16 @@ function fixture({ behavior = "drops-pin", locale = "ko", open = true, pinned = 
   loading.workspace.layoutReady = false;
   assert.equal(await loading.plugin.ensurePinnedDashboardTab(), false);
   assert(!loading.events.includes("new-tab"));
+  const firstRun = fixture({ open: false, automatic: true });
+  firstRun.plugin.settings.setupWizardVersion = 0;
+  assert.equal(await firstRun.plugin.ensurePinnedDashboardTab(), false, "Wait for the user to see the first setup page");
+  await firstRun.plugin.setInterfaceLanguage("vi");
+  assert(!firstRun.events.includes("new-tab"), "Choosing a setup language does not open the dashboard early");
+  firstRun.plugin.settings.setupWizardVersion = 1;
+  assert.equal(await firstRun.plugin.ensurePinnedDashboardTab(), true);
+  assert(firstRun.tabs.some(tab => tab.data.state?.file === dashboardPath("vi") && tab.data.pinned));
   assert.match(source, /await this\.ensureWorkspaceScaffold\(\);\s+await this\.ensurePinnedDashboardTab\(\);/);
   assert.match(source, /setName\("업무현황 탭 자동 고정"\)/);
+  assert.match(source, /const DEFAULT_SETTINGS = \{\s+interfaceLanguage: "ko",\s+dashboardAutoPin: true,/);
   console.log("Dashboard pinning: three language switches, preserved/deferred/empty/reused tabs, native pin, background recovery, startup, opt-in and unrelated tabs.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

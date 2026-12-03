@@ -16,6 +16,7 @@ const slice = (source, from, until) => {
   return source.slice(start, end);
 };
 const localeCode = slice(main, "const INTERFACE_LANGUAGES", "class InterfaceLocaleRenderChild");
+const dashboardInit = slice(dashboard, "const container = dv.container;", "// BEGIN SHARED TICKET PROPERTY ACCESS");
 const stylesheet = dashboard.match(/\.textContent = `\s*(\/\*[^]*?)`;/)?.[1];
 const code = (localeCode.includes("let activeInterfaceLanguage") ? "" : 'let activeInterfaceLanguage = "ko";\n') +
   localeCode +
@@ -23,7 +24,8 @@ const code = (localeCode.includes("let activeInterfaceLanguage") ? "" : 'let act
   slice(main, "const DEFAULT_TODO_WORKFLOW", "function fillTodoStatusSelect") +
   ["isWorkspaceRenameLinkNotice", "watchWorkspaceRenameNotices", "createWorkspaceLocaleNotice", "installDateTimeNowControls"]
     .map(name => fn(main, name)).join("\n") +
-  "\nclass Plugin {\n" + ["getTodoWorkflow", "todoWorkflowLabel", "getTodoDisplayWorkflow", "uiCaption", "uiLocaleTag", "renderTodoSortControl", "setInterfaceLanguage"].map(method).join("\n") + "\n}\n" +
+  "\nclass Plugin {\n" + ["getTodoWorkflow", "todoWorkflowLabel", "getTodoDisplayWorkflow", "uiCaption", "uiLocaleTag", "renderTodoSortControl", "setInterfaceLanguage",
+    "mountInterfaceLocaleSurface", "dashboardTabStates", "pinDashboardFileTab", "bindDashboardInterfaceLocale"].map(method).join("\n") + "\n}\n" +
   slice(dashboard, "const TODO_STATUSES", "async function openTodoTicket") +
   ["dashboardCaption", "dashboardLocaleTag", "todoDueInfo", "todoFollowUpInfo", "renderTodoWaitingInfo",
     "createTodoCard", "todoCalendarDate", "todoCalendarKey", "moveTodoCalendarAnchor", "renderTodoCalendar", "renderTodoBoard"]
@@ -36,12 +38,12 @@ try {
   await page.clock.setFixedTime(new Date("2026-12-03T09:00:00+09:00"));
   await page.setContent('<main class="opus-dashboard"><output id="summary"></output><div id="board"></div></main><section class="modal snm-jira-date-fixture"><input id="jira-date" aria-label="시작일" type="date" value="2026-12-01"></section><input id="external" type="date"><div class="notice-container"></div>');
   await page.addStyleTag({ content: (stylesheet || "") + "\n" + read("styles.css") });
-  await page.evaluate(source => {
-    const initialize = new Function(source + `
-      const container = document.querySelector(".opus-dashboard");
+  await page.evaluate(({ source, init }) => {
+    const initialize = new Function("initializeDashboard", source + `
+      let container = document.querySelector(".opus-dashboard");
       const jira = document.querySelector(".snm-jira-date-fixture");
-      const todoBoardArea = document.querySelector("#board");
-      const summary = document.querySelector("#summary");
+      let todoBoardArea = document.querySelector("#board");
+      let summary = document.querySelector("#summary");
       const pages = [];
       const todoItems = [
         { id: "a", ticketId: "CR0000001", text: "검토 준비", details: "확인한 원본 내용을 유지", result: "완료", status: "pending", dueDate: "2026-12-07T11:55" },
@@ -65,7 +67,32 @@ try {
       plugin.settings = { interfaceLanguage: "ko", todoWorkflow: normalizeTodoWorkflow([]).map(state => state.key === "waiting" ? { ...state, enabled: false } : state) };
       plugin.openTodoWorkflowSettings = openTodoWorkflowSettings;
       plugin.savePluginData = async () => {};
-      plugin.interfaceLocaleSurfaces = new Map([container, jira].map(el => [el, { surface: createInterfaceLocaleSurface(el) }]));
+      const releaseOriginalDashboard = plugin.mountInterfaceLocaleSurface(container);
+      plugin.mountInterfaceLocaleSurface(jira);
+      const dashboardFile = { path: "Demo/Work Dashboard.md" };
+      const dashboardCleanup = [];
+      const dashboardComponent = { register(dispose) { dashboardCleanup.push(dispose); } };
+      const redraw = () => {
+        initializeDashboard(app, { container, component: dashboardComponent });
+        summary = document.createElement("output"); summary.id = "summary";
+        todoBoardArea = document.createElement("div"); todoBoardArea.id = "board";
+        container.append(summary, todoBoardArea);
+        renderTodoBoard();
+      };
+      const leaf = {
+        getViewState() { return { type: "markdown", state: { file: dashboardFile.path }, pinned: this.pinned === true }; },
+        setPinned(value) {
+          this.pinned = value;
+          releaseOriginalDashboard();
+          // The host's Markdown scan can run before this plain container gets
+          // a Dataview class. The new runtime itself must apply the locale.
+          const next = document.createElement("main");
+          container.replaceWith(next);
+          container = next;
+          redraw();
+        },
+      };
+      app.workspace.iterateAllLeaves = visit => visit(leaf);
       plugin.dateTimeNowDocuments = new Map([[document, installDateTimeNowControls(document, () => plugin.settings.interfaceLanguage)]]);
       const addNotice = message => {
         const el = document.createElement("div");
@@ -80,10 +107,13 @@ try {
       switcher.addEventListener("change", () => plugin.setInterfaceLanguage(switcher.value));
       document.body.prepend(switcher);
       renderTodoBoard();
-      return { plugin, addNotice, createWorkspaceLocaleNotice, watchWorkspaceRenameNotices, isWorkspaceRenameLinkNotice, renderTodoBoard, todoItems };
+      return { plugin, addNotice, createWorkspaceLocaleNotice, watchWorkspaceRenameNotices, isWorkspaceRenameLinkNotice, renderTodoBoard, todoItems,
+        pin: () => plugin.pinDashboardFileTab(dashboardFile), redraw,
+        dashboardLocaleOwnerCount: () => dashboardCleanup.length,
+        unloadDashboard: () => { dashboardCleanup.splice(0).forEach(dispose => dispose()); return plugin.interfaceLocaleSurfaces.has(container); } };
     `);
-    window.harness = initialize();
-  }, code);
+    window.harness = initialize(new Function("app", "dv", init));
+  }, { source: code, init: dashboardInit });
 
   const matches = {
     ko: { state: ["진행 전", "진행 중", "완료"], sort: "기본 (기한·상태 기준)", result: "처리 내용", date: "날짜 선택", due: /12월 7일.*4일 남음/, relative: /내일/, late: /12월 1일.*지남/, month: /2026년 12월/, weekday: "일요일" },
@@ -145,6 +175,17 @@ try {
   }
   assert.equal(await page.evaluate(() => JSON.stringify([harness.plugin.settings.todoWorkflow, harness.todoItems])), original);
   await page.locator("#test-language").selectOption("en");
+  assert.equal(await page.evaluate(() => harness.pin()), true);
+  assert.equal(await page.evaluate(() => harness.plugin.settings.interfaceLanguage), "en");
+  assert.equal(await page.locator(".opus-todo-date-clear").textContent(), "Clear dates", "Pin-triggered dashboard remount must stay in English");
+  assert.equal(await page.locator(".opus-todo-search").getAttribute("placeholder"), "Search by ticket number or To-Do");
+  await page.evaluate(() => { harness.redraw(); harness.redraw(); });
+  assert.equal(await page.evaluate(() => harness.dashboardLocaleOwnerCount()), 1, "Dataview refreshes must not accumulate locale watchers");
+  assert.equal(await page.locator(".opus-todo-date-clear").textContent(), "Clear dates");
+  await page.locator("#test-language").selectOption("vi");
+  assert(!/[가-힣]/.test(await page.locator(".opus-todo-date-clear").textContent()), "The remounted dashboard follows later language changes");
+  assert.equal(await page.locator("[data-todo-id=a] .opus-todo-card-text").textContent(), "검토 준비");
+  await page.locator("#test-language").selectOption("en");
   await page.evaluate(() => {
     // A custom label identical to another built-in caption is still user text.
     harness.plugin.settings.todoWorkflow.find(state => state.key === "pending").label = "완료";
@@ -194,7 +235,8 @@ try {
     assert.equal(await page.locator("#after").isVisible(), true);
     await page.evaluate(() => noticeBatch.progress.close());
   }
-  console.log("Chromium workspace language switch: Korean -> English -> Vietnamese -> Korean; board, calendar, dates, custom labels and batched link notices.");
+  assert.equal(await page.evaluate(() => harness.unloadDashboard()), false, "Release the dashboard locale observer when Dataview unloads");
+  console.log("Chromium workspace language switch: board, calendar, dates, pin-triggered remount, refresh cleanup, original text and batched link notices.");
   console.log(JSON.stringify(observed, null, 2));
 } finally {
   await browser.close();
