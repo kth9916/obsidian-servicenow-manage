@@ -204,3 +204,32 @@ Plan Start Date 편집 필드를 확인하지 못했습니다. 연결 설정의 
 선택 일정 → To-Do 생성	Create To-Dos from selected schedules	Tạo việc cần làm từ lịch đã chọn
 일정을 선택해 주세요.	Select a schedule.	Chọn lịch.
 {{0}}건 생성 · 이미 연결된 {{1}}건 제외 · Jira 원본 변경 없음	Created {{0}} · Skipped {{1}} already linked · Jira unchanged	Đã tạo {{0}} · Bỏ qua {{1}} đã liên kết · Jira không đổi
+Jira 업무	Jira work	Công việc Jira
+업무 정보 수정	Edit work details	Sửa thông tin công việc
+담당자 · 보고자 · 상태 · 일정	Assignee, reporter, status and schedule	Người được giao, người báo cáo, trạng thái và lịch
+이슈 번호, 제목, 담당자 또는 보고자 검색	Search by issue key, title, assignee or reporter	Tìm theo mã, tiêu đề, người được giao hoặc người báo cáo
+수정할 Jira 업무 검색	Find Jira work to edit	Tìm công việc Jira để sửa
+수정할 Jira 업무 목록	Editable Jira work	Danh sách công việc Jira
+표시 {{0}}건 / 전체 {{1}}건	Showing {{0}} of {{1}}	Hiện {{0}} trên {{1}}
+상태 셀에서 새 상태를 선택하고 Jira에 저장하세요. 담당자·보고자·날짜는 해당 행의 상세 수정에서 바꿀 수 있습니다.	Choose a new status in its cell, then save to Jira. Use Edit details on the same row to change people or dates.	Chọn trạng thái mới trong ô rồi lưu vào Jira. Dùng Sửa chi tiết trên cùng dòng để đổi người phụ trách hoặc ngày.
+검색 조건에 맞는 Jira 업무가 없습니다.	No Jira work matches the search.	Không có công việc Jira phù hợp.
+상세 수정	Edit details	Sửa chi tiết
+{{0}} · 상세 수정	{{0}} · Edit details	{{0}} · Sửa chi tiết
+{{0}} · 상태 변경	{{0}} · Change status	{{0}} · Đổi trạng thái
+{{0}} 상태 변경: {{1}}	{{0}} status: {{1}} (change)	Trạng thái {{0}}: {{1}} (đổi)
+변경 가능한 Jira 상태를 확인하는 중…	Checking available Jira statuses…	Đang kiểm tra trạng thái Jira có thể chọn…
+Jira가 상태 전환 목록을 반환하지 않았습니다.	Jira did not return a list of transitions.	Jira không trả về danh sách chuyển trạng thái.
+현재 Jira 상태를 확인하지 못했습니다.	Could not verify the current Jira status.	Không xác minh được trạng thái Jira hiện tại.
+현재 Jira 상태: {{0}}	Current Jira status: {{0}}	Trạng thái Jira hiện tại: {{0}}
+현재 계정으로 이 업무에서 변경할 수 있는 다른 상태가 없습니다.	There are no other statuses this account can select for this issue.	Tài khoản hiện tại không thể chọn trạng thái khác cho công việc này.
+변경하려면 Jira 원본에서 필수 정보를 입력해야 합니다.	Enter the required information in Jira to change this status.	Nhập thông tin bắt buộc trên Jira để đổi trạng thái.
+변경할 상태	New status	Trạng thái mới
+변경할 상태 선택	Choose a new status	Chọn trạng thái mới
+{{0}} · Jira에서 추가 입력 필요	{{0}} · More information required in Jira	{{0}} · Cần nhập thêm trên Jira
+현재 상태 또는 전환 대상이 바뀌었습니다. 최신 상태를 다시 확인해 주세요.	The current status or transition changed. Check the latest status again.	Trạng thái hiện tại hoặc đích chuyển đã thay đổi. Hãy kiểm tra trạng thái mới nhất.
+Jira에 저장	Save to Jira	Lưu vào Jira
+Jira에 저장하고 결과를 확인하는 중…	Saving to Jira and verifying the result…	Đang lưu vào Jira và xác minh kết quả…
+최신 상태 확인	Check latest status	Kiểm tra trạng thái mới nhất
+상태를 불러오지 못했습니다: {{0!}}	Could not load statuses: {{0}}	Không tải được trạng thái: {{0}}
+Jira 저장 완료 · {{0}}	Saved in Jira · {{0}}	Đã lưu trên Jira · {{0}}
+변경한 항목만 Jira에 저장합니다. 다른 업무를 열어도 이 창의 미저장 입력은 유지됩니다.	Only changed fields are saved to Jira. Draft changes stay in this window if you open another issue.	Chỉ lưu các trường đã đổi lên Jira. Nội dung chưa lưu vẫn giữ trong cửa sổ này khi mở công việc khác.
