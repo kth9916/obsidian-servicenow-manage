@@ -22,6 +22,18 @@ const api = new Function("TFile", "parseWikiLink", "normalizeTicketId", "normali
   require("../resources/ticket-properties.js").readTicketProperty);
 
 assert.equal(api.interfaceLanguage("ru"), "ko");
+// Check source-authored, literal UI strings in each shipped renderer, including
+// notices and text nodes next to inputs. Do not scan user text or note files.
+for (const filename of ["main.js", "resources/업무현황.md", "resources/jira-workspace.js"]) {
+  const renderer = fs.readFileSync(path.join(__dirname, "..", filename), "utf8");
+  for (const match of renderer.matchAll(/(?:\btext\s*:|\.textContent\s*=|\.set(?:Text|Name|Desc|ButtonText|Placeholder)\(|new Notice\(|\.createTextNode\(|\bplaceholder\s*:)\s*(["'])([^"'\n\\]+)\1/g)) {
+    if (!/[가-힣]/.test(match[2])) continue;
+    for (const language of ["en", "vi"]) assert.doesNotMatch(api.interfaceCaption(language, match[2]), /[가-힣]/, filename + ": " + match[2]);
+  }
+}
+for (const label of ["완료 태스크 제외", "같은 티켓끼리 하나로 묶기", "구성 항목 (INC)", "보관 이력", "폴더 준비", "최근 기록", "프롬프트 생성 완료 · 09:30 · 확인 사항 1개"]) {
+  for (const language of ["en","vi"]) assert.doesNotMatch(api.interfaceCaption(language, label), /[가-힣]/);
+}
 assert.equal(api.interfaceCaption("en", "✅ To-Do 보드"), "✅ To-do board");
 assert.equal(api.interfaceCaption("vi", "SR0000000 ServiceNow 워킹노트"), "SR0000000 Ghi chú công việc ServiceNow");
 assert.equal(api.interfaceCaption("ko", "저장"), "저장");

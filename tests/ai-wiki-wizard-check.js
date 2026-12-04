@@ -25,6 +25,7 @@ const Wizard = vm.runInContext("AiWikiConnectModal", ctx);
 (async () => {
   let release, fail = false, prepared = 0, verified = 0, launched;
   const plugin = {
+    uiCaption: value => value,
     settings: { aiWikiEnabled: false, aiWikiSubfolder: "LLM WIKI", aiWikiProvider: "codex", aiWikiAllowWrites: false }, rootFolder: () => "Project A",
     aiWikiFolder: () => "Project A/" + plugin.settings.aiWikiSubfolder, ticketsFolder: () => "Project A/Tickets", absoluteVaultPath: value => "D:/Notes/" + value,
     configureAiWiki: async changes => { if (release) await new Promise(resolve => { release.resolve = resolve; }); if (fail) throw Error("disk unavailable"); Object.assign(plugin.settings, changes); if (changes.aiWikiEnabled || changes.aiWikiSubfolder) plugin.settings.aiWikiFolderApplied = true; },

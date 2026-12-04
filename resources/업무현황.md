@@ -124,7 +124,7 @@ const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
 const DASHBOARD_RUNTIME_VERSION = "2.11.10";
-const DASHBOARD_LAYOUT_REVISION = "2026-11-02-single-worklog-owner";
+const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
 const editableDateColumns = new Set(Object.keys(ticketDateProperties));
@@ -8681,7 +8681,7 @@ function renderTable() {
         sortItems(filteredItems);
 
     summary.textContent =
-        `전체 ${pages.length}건 · 표시 ${sortedItems.length}건`;
+        dashboardCaption(`전체 ${pages.length}건 · 표시 ${sortedItems.length}건`);
 
     if (sortedItems.length === 0) {
         tableArea.innerHTML = `
@@ -10374,11 +10374,11 @@ function openJiraExportModal() {
         const editedCount = tasks.reduce((count, task) => count + new Set(task.jiraEditedFields || []).size, 0);
         const ticketCount = tasks.filter(task => String(task.ticketId || "").trim()).length;
         const generalCount = tasks.length - ticketCount;
-        summary.textContent = collapseSameTicket
+        summary.textContent = dashboardCaption(collapseSameTicket
             ? `선택 ${selected.length}개 · 티켓 ${ticketCount}건 · 일반 업무 ${generalCount}건 · 필드 ${fields.length}개`
-            : `선택 ${tasks.length}개 · 필드 ${fields.length}개`;
-        if (selectedFieldKeys.has("memo")) summary.textContent += ` · 메모 ${memoCount}건`;
-        if (editedCount) summary.textContent += ` · Export 수정 ${editedCount}칸`;
+            : `선택 ${tasks.length}개 · 필드 ${fields.length}개`);
+        if (selectedFieldKeys.has("memo")) summary.textContent += dashboardCaption(` · 메모 ${memoCount}건`);
+        if (editedCount) summary.textContent += dashboardCaption(` · Export 수정 ${editedCount}칸`);
         copyButton.disabled = translationWorking || savingWeekly || !tasks.length || !fields.length;
         saveWeeklyButton.disabled = copyButton.disabled;
         saveWeeklyButton.textContent = savingWeekly ? "주간 보고 저장 중…" : "주간 보고 저장";
@@ -11417,7 +11417,7 @@ function renderAll() {
         sortMenu.style.display = "none";
         filterMenu.style.display = "none";
         fieldMenu.style.display = "none";
-        summary.textContent = "티켓별 회의록을 검색하고 라벨로 필터링할 수 있습니다.";
+        summary.textContent = dashboardCaption("티켓별 회의록을 검색하고 라벨로 필터링할 수 있습니다.");
     }
 }
 

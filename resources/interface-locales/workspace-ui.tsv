@@ -1,0 +1,50 @@
+완료 태스크 제외	Exclude completed tasks	Loại việc đã hoàn thành
+같은 티켓끼리 하나로 묶기	Group tasks by ticket	Nhóm công việc theo phiếu
+전체 · 보관/휴면 포함	All tickets (including archived and dormant)	Tất cả phiếu (kể cả đã lưu trữ và tạm ngưng)
+보관 이력	Archived tickets	Phiếu đã lưu trữ
+휴면 업무	Dormant tickets	Phiếu tạm ngưng
+활성 업무	Active tickets	Phiếu đang hoạt động
+영향도 (INC)	Impact (INC)	Mức độ ảnh hưởng (INC)
+긴급도 (INC)	Urgency (INC)	Mức độ khẩn cấp (INC)
+신고자 (INC)	Caller (INC)	Người báo sự cố (INC)
+구성 항목 (INC)	Configuration item (INC)	Mục cấu hình (INC)
+서비스 (INC)	Service (INC)	Dịch vụ (INC)
+세부 분류 (INC)	Subcategory (INC)	Danh mục con (INC)
+보류 사유 (INC)	On-hold reason (INC)	Lý do tạm hoãn (INC)
+접수일 (INC)	Opened on (INC)	Ngày tiếp nhận (INC)
+해결일 (INC)	Resolved on (INC)	Ngày giải quyết (INC)
+종료일 (INC)	Closed on (INC)	Ngày đóng (INC)
+해결 코드 (INC)	Resolution code (INC)	Mã giải quyết (INC)
+해결 내용 (INC)	Resolution notes (INC)	Ghi chú giải quyết (INC)
+해결자 (INC)	Resolved by (INC)	Người giải quyết (INC)
+AI 선택	Choose an AI	Chọn AI
+AI와 폴더 준비	Prepare the AI and folder	Chuẩn bị AI và thư mục
+폴더 준비	Prepare folder	Chuẩn bị thư mục
+시작 프롬프트 전달	Send the starting prompt	Gửi lời nhắc ban đầu
+프롬프트 전달	Send prompt	Gửi lời nhắc
+읽기 확인	Verify read access	Kiểm tra quyền đọc
+연결 결과	Connection result	Kết quả kết nối
+최근 기록	Recent records	Bản ghi gần đây
+티켓별	By ticket	Theo phiếu
+주제별	By topic	Theo chủ đề
+최초 기록 준비 중	Preparing initial record	Đang chuẩn bị bản ghi đầu tiên
+자동 보관·휴면 사용 안 함	Automatic archiving and dormancy are off	Đã tắt tự động lưu trữ và tạm ngưng
+미완료 To-Do 보호	Open To-Dos keep this ticket active	Phiếu vẫn hoạt động vì còn việc chưa hoàn thành
+최근 원본 노트를 직접 열어봄	Ticket note opened recently	Ghi chú phiếu đã được mở gần đây
+종료 상태 · 실제 변경 후 {{0}}일 경과	Closed · {{0}} days since the last change	Đã đóng · {{0}} ngày kể từ thay đổi cuối
+{{0}}개월 미열람 · {{1}}개월 실제 변경 없음	Unopened for {{0}} months · unchanged for {{1}} months	Chưa mở trong {{0}} tháng · không thay đổi trong {{1}} tháng
+활성 업무 또는 관찰 기간 중	Active or under observation	Đang hoạt động hoặc theo dõi
+＋ To-Do 추가	＋ Add To-Do	＋ Thêm việc cần làm
+평소 사용하던 AI 앱을 직접 열고 로그인한 뒤 새 채팅을 여세요.	Open your AI app, sign in, and start a new chat.	Mở ứng dụng AI, đăng nhập và bắt đầu cuộc trò chuyện mới.
+‘AI에 보낼 준비 요청 복사’를 누르고 AI 채팅 입력창에 붙여넣어 보내세요.	Choose Copy preparation request, then paste it into the AI chat and send it.	Chọn Sao chép yêu cầu chuẩn bị, dán vào cuộc trò chuyện AI và gửi.
+AI가 권한이나 폴더 선택을 요청하면 확인하고, ‘폴더 읽기 가능’이라는 답을 받으면 하단의 ‘읽기 가능 확인 · 다음’을 누르세요.	If asked, select the folder or grant read access. When the AI confirms it can read the folder, confirm read access below to continue.	Nếu được yêu cầu, chọn thư mục hoặc cấp quyền đọc. Khi AI xác nhận đọc được thư mục, xác nhận quyền đọc ở dưới để tiếp tục.
+사용할 AI 웹 또는 앱의 새 채팅을 여세요.	Start a new chat in the AI website or app.	Mở cuộc trò chuyện mới trên trang web hoặc ứng dụng AI.
+아래 준비 요청을 복사해 보내고 어떤 파일을 첨부할지 안내를 받으세요.	Copy and send the preparation request below. The AI will tell you which files to attach.	Sao chép và gửi yêu cầu chuẩn bị bên dưới. AI sẽ cho biết cần đính kèm những tệp nào.
+첨부 방식으로 진행할 준비가 되면 하단의 ‘첨부 준비 완료 · 다음’을 누르세요. PC 폴더 직접 연결로 표시하지는 않습니다.	When the files are ready, choose Attachments ready to continue. This does not grant access to a local folder.	Khi tệp đã sẵn sàng, chọn Tệp đính kèm đã sẵn sàng để tiếp tục. Thao tác này không cấp quyền truy cập thư mục cục bộ.
+AI에 보낼 준비 요청 복사	Copy preparation request	Sao chép yêu cầu chuẩn bị
+폴더 경로만 복사	Copy folder path only	Chỉ sao chép đường dẫn thư mục
+시작 프롬프트 복사	Copy starting prompt	Sao chép lời nhắc ban đầu
+읽기 확인 요청 복사	Copy read-verification request	Sao chép yêu cầu kiểm tra quyền đọc
+플러그인 요청	Plugin requests	Yêu cầu từ plugin
+이전에 연결했던 Cloud 사용량은 이 설정에서 더 이상 조회하지 않습니다. 마지막 확인값	Previously connected Cloud usage is no longer queried here. Last recorded value:	Mục này không còn truy vấn mức sử dụng Cloud đã liên kết. Giá trị ghi nhận gần nhất:
+프롬프트 생성 완료 · {{0}} · 확인 사항 {{1}}개	Prompt generated · {{0}} · Items to review: {{1}}	Đã tạo lời nhắc · {{0}} · Mục cần kiểm tra: {{1}}
