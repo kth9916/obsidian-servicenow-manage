@@ -112,6 +112,23 @@ assert.equal(save.text.nodeValue, "저장");
 assert.equal(search.getAttribute("placeholder"), "검색");
 assert(observer.disconnected);
 
+const detachedTab = new Element("div");
+detachedTab.ownerDocument = { defaultView: null };
+const windowObserver = globalThis.MutationObserver;
+try {
+  globalThis.MutationObserver = Observer;
+  const binding = api.createInterfaceLocaleSurface(detachedTab);
+  binding.setLanguage("vi");
+  const account = new Element("button", "Atlassian 계정 연결", detachedTab);
+  observer.callback([{ type: "childList", target: detachedTab, addedNodes: [account] }]);
+  assert.equal(account.text.nodeValue, "Kết nối tài khoản Atlassian");
+  binding.setLanguage("en");
+  assert.equal(account.text.nodeValue, "Connect Atlassian account");
+  binding.dispose();
+} finally {
+  if (windowObserver) globalThis.MutationObserver = windowObserver; else delete globalThis.MutationObserver;
+}
+
 const body = new Element("body");
 const unrelated = new Element("div", "닫기", body);
 const popup = new Element("div", "저장", body);

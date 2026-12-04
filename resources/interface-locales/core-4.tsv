@@ -78,7 +78,7 @@ Dataview 설치하기	Install Dataview	Cài Dataview
 업무현황 대시보드를 최신 버전(v2.6.8)으로 갱신했습니다.	Dashboard updated to the bundled runtime.	Đã cập nhật bảng tổng quan theo phiên bản đi kèm.
 업무현황 대시보드가 이미 최신 버전(v2.6.8)입니다.	The dashboard already uses the bundled runtime.	Bảng tổng quan đã dùng phiên bản đi kèm.
 업무현황 갱신 실패: {{0}}	Dashboard update failed: {{0}}	Cập nhật bảng tổng quan thất bại: {{0}}
-Nager.Date 공개 자료로 대한민국 공휴일을 현재 연도와 다음 연도 기준으로 자동 관리합니다.{{0}}	Automatically use Nager.Date public data for South Korean holidays this year and next.{{0}}	Tự dùng dữ liệu công khai của Nager.Date cho ngày nghỉ Hàn Quốc năm nay và năm sau.{{0}}
+Nager.Date 공개 자료로 대한민국 공휴일을 현재 연도와 다음 연도 기준으로 자동 관리합니다.{{0}}	Automatically use Nager.Date public data for South Korean holidays this year and next.{{0!}}	Tự dùng dữ liệu công khai của Nager.Date cho ngày nghỉ Hàn Quốc năm nay và năm sau.{{0!}}
 저장: {{0}}년 {{1}}일	Saved: {{1}} days in {{0}}	Đã lưu: {{1}} ngày trong năm {{0}}
 아직 저장된 공휴일이 없습니다.	No holidays have been saved yet.	Chưa lưu ngày nghỉ nào.
 회사 휴무일 또는 자동 목록의 누락분을 YYYY-MM-DD 형식으로 추가합니다.	Add company holidays and missing dates in YYYY-MM-DD format.	Thêm ngày nghỉ của công ty và ngày còn thiếu theo định dạng YYYY-MM-DD.

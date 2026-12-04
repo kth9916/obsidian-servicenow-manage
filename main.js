@@ -3551,7 +3551,7 @@ const INTERFACE_LOCALE_ROWS = [
   ["업무현황 대시보드를 최신 버전(v2.6.8)으로 갱신했습니다.","Dashboard updated to the bundled runtime.","Đã cập nhật bảng tổng quan theo phiên bản đi kèm."],
   ["업무현황 대시보드가 이미 최신 버전(v2.6.8)입니다.","The dashboard already uses the bundled runtime.","Bảng tổng quan đã dùng phiên bản đi kèm."],
   ["업무현황 갱신 실패: {{0}}","Dashboard update failed: {{0}}","Cập nhật bảng tổng quan thất bại: {{0}}"],
-  ["Nager.Date 공개 자료로 대한민국 공휴일을 현재 연도와 다음 연도 기준으로 자동 관리합니다.{{0}}","Automatically use Nager.Date public data for South Korean holidays this year and next.{{0}}","Tự dùng dữ liệu công khai của Nager.Date cho ngày nghỉ Hàn Quốc năm nay và năm sau.{{0}}"],
+  ["Nager.Date 공개 자료로 대한민국 공휴일을 현재 연도와 다음 연도 기준으로 자동 관리합니다.{{0}}","Automatically use Nager.Date public data for South Korean holidays this year and next.{{0!}}","Tự dùng dữ liệu công khai của Nager.Date cho ngày nghỉ Hàn Quốc năm nay và năm sau.{{0!}}"],
   ["저장: {{0}}년 {{1}}일","Saved: {{1}} days in {{0}}","Đã lưu: {{1}} ngày trong năm {{0}}"],
   ["아직 저장된 공휴일이 없습니다.","No holidays have been saved yet.","Chưa lưu ngày nghỉ nào."],
   ["회사 휴무일 또는 자동 목록의 누락분을 YYYY-MM-DD 형식으로 추가합니다.","Add company holidays and missing dates in YYYY-MM-DD format.","Thêm ngày nghỉ của công ty và ngày còn thiếu theo định dạng YYYY-MM-DD."],
@@ -4595,6 +4595,11 @@ const INTERFACE_LOCALE_ROWS = [
   ["{{0}}개월 미열람 · {{1}}개월 실제 변경 없음","Unopened for {{0}} months · unchanged for {{1}} months","Chưa mở trong {{0}} tháng · không thay đổi trong {{1}} tháng"],
   ["활성 업무 또는 관찰 기간 중","Active or under observation","Đang hoạt động hoặc theo dõi"],
   ["＋ To-Do 추가","＋ Add To-Do","＋ Thêm việc cần làm"],
+  ["CR 테이블","Change request table","Bảng yêu cầu thay đổi"],
+  ["SR 테이블","Service request table","Bảng yêu cầu dịch vụ"],
+  ["Incident 테이블","Incident table","Bảng sự cố"],
+  ["Atlassian 계정 연결","Connect Atlassian account","Kết nối tài khoản Atlassian"],
+  ["Atlassian 계정 연결 버튼으로 로그인해 주세요.","Select Connect Atlassian account to sign in.","Chọn Kết nối tài khoản Atlassian để đăng nhập."],
   ["ServiceNow 최신 조회에 실패하여 마지막 저장 데이터를 사용했습니다: {{0}}","ServiceNow could not refresh the ticket. The last saved data was used: {{0!}}","Không thể cập nhật phiếu từ ServiceNow. Đã dùng dữ liệu lưu gần nhất: {{0!}}"],
   ["관련 문서 확인에 실패했지만 나머지 정보로 프롬프트를 생성했습니다: {{0}}","Could not check related documents. The prompt uses the remaining information: {{0!}}","Không kiểm tra được tài liệu liên quan. Lời nhắc dùng thông tin còn lại: {{0!}}"],
   ["ServiceNow 이미지 저장에 실패했지만 나머지 정보로 프롬프트를 생성했습니다: {{0}}","Could not save ServiceNow images. The prompt uses the remaining information: {{0!}}","Không lưu được ảnh ServiceNow. Lời nhắc dùng thông tin còn lại: {{0!}}"],
@@ -4785,7 +4790,9 @@ function createInterfaceLocaleSurface(root) {
       apply(root);
       if (locale === "ko") { observer?.disconnect(); observer = null; return; }
       if (observer) return;
-      const Observer = root.ownerDocument?.defaultView?.MutationObserver;
+      // Obsidian may build a settings tab in a detached document, then adopt it
+      // into the window. Keep observing that same node after adoption.
+      const Observer = root.ownerDocument?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
       if (!Observer) return;
       observer = new Observer(mutations => {
         const targets = new Set(), descendants = new Set();
@@ -10570,9 +10577,10 @@ class WorkNotesSettingTab extends PluginSettingTab {
   display() {
     const { containerEl } = this;
     const restoreScroll = capturePluginSettingsScroll(containerEl);
+    this.interfaceLocaleRelease?.();
+    this.interfaceLocaleRelease = null;
     containerEl.empty();
     containerEl.addClass("snm-plugin-settings");
-    this.interfaceLocaleRelease ||= this.plugin.mountInterfaceLocaleSurface?.(containerEl);
     renderInterfaceLanguageSetting(containerEl, this.plugin);
 
     new Setting(containerEl)
@@ -11053,7 +11061,14 @@ class WorkNotesSettingTab extends PluginSettingTab {
         this.display();
       }));
 
+    this.interfaceLocaleRelease = this.plugin.mountInterfaceLocaleSurface?.(containerEl);
     restoreScroll();
+  }
+
+  hide() {
+    this.interfaceLocaleRelease?.();
+    this.interfaceLocaleRelease = null;
+    super.hide?.();
   }
 }
 
