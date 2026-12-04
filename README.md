@@ -1,6 +1,10 @@
 # ServiceNow Manage
 
-## 2.21.0: CLI translation, localized guides, and reusable weekly reports
+## 2.22.0: Keep your workspace when switching languages
+
+Switch between Korean, English and Vietnamese without registering tickets again. Setup, the dashboard, AI Wiki and Jira Export now follow the plugin language more consistently. See the [2.22.0 release notes](releases/2.22.0.md) for migration and upgrade details.
+
+### Previous release: 2.21.0
 
 See the [2.21.0 patch notes](releases/2.21.0.md) for the full changes and upgrade instructions.
 
