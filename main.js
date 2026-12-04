@@ -4595,6 +4595,9 @@ const INTERFACE_LOCALE_ROWS = [
   ["{{0}}개월 미열람 · {{1}}개월 실제 변경 없음","Unopened for {{0}} months · unchanged for {{1}} months","Chưa mở trong {{0}} tháng · không thay đổi trong {{1}} tháng"],
   ["활성 업무 또는 관찰 기간 중","Active or under observation","Đang hoạt động hoặc theo dõi"],
   ["＋ To-Do 추가","＋ Add To-Do","＋ Thêm việc cần làm"],
+  ["ServiceNow 최신 조회에 실패하여 마지막 저장 데이터를 사용했습니다: {{0}}","ServiceNow could not refresh the ticket. The last saved data was used: {{0!}}","Không thể cập nhật phiếu từ ServiceNow. Đã dùng dữ liệu lưu gần nhất: {{0!}}"],
+  ["관련 문서 확인에 실패했지만 나머지 정보로 프롬프트를 생성했습니다: {{0}}","Could not check related documents. The prompt uses the remaining information: {{0!}}","Không kiểm tra được tài liệu liên quan. Lời nhắc dùng thông tin còn lại: {{0!}}"],
+  ["ServiceNow 이미지 저장에 실패했지만 나머지 정보로 프롬프트를 생성했습니다: {{0}}","Could not save ServiceNow images. The prompt uses the remaining information: {{0!}}","Không lưu được ảnh ServiceNow. Lời nhắc dùng thông tin còn lại: {{0!}}"],
   ["평소 사용하던 AI 앱을 직접 열고 로그인한 뒤 새 채팅을 여세요.","Open your AI app, sign in, and start a new chat.","Mở ứng dụng AI, đăng nhập và bắt đầu cuộc trò chuyện mới."],
   ["‘AI에 보낼 준비 요청 복사’를 누르고 AI 채팅 입력창에 붙여넣어 보내세요.","Choose Copy preparation request, then paste it into the AI chat and send it.","Chọn Sao chép yêu cầu chuẩn bị, dán vào cuộc trò chuyện AI và gửi."],
   ["AI가 권한이나 폴더 선택을 요청하면 확인하고, ‘폴더 읽기 가능’이라는 답을 받으면 하단의 ‘읽기 가능 확인 · 다음’을 누르세요.","If asked, select the folder or grant read access. When the AI confirms it can read the folder, confirm read access below to continue.","Nếu được yêu cầu, chọn thư mục hoặc cấp quyền đọc. Khi AI xác nhận đọc được thư mục, xác nhận quyền đọc ở dưới để tiếp tục."],
@@ -14834,7 +14837,7 @@ class CltServiceNowWorkNotes extends Plugin {
       if (typeof generated?.prompt !== "string" || !generated.prompt.trim()) throw new Error("프롬프트 생성 결과가 없습니다. 업무가이드팩과 티켓 노트를 확인해 주세요.");
       state.prompt = generated.prompt; state.messages = generated.messages || [];
       state.generatedAt = localIsoDateTime().replace("T", " ").slice(0, 16); state.expanded = true;
-      if (state.messages.length) new Notice(state.messages.join("\n"), 10000);
+      if (state.messages.length) new Notice(state.messages.map(message => this.uiCaption?.(message) ?? message).join("\n"), 10000);
       return generated;
     }).catch(error => {
       if (!isCurrent()) return null;
