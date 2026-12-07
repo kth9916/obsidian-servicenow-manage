@@ -18,4 +18,31 @@ assert(source.includes("state.enabled !== false || exportSourceTasks.some(task =
 assert(source.includes('statusSummary.textContent = "To-Do Status · 전체"'));
 assert(source.includes("allStatusCheckbox.indeterminate"));
 assert(source.includes("selectedTaskIds.has(task.id) && matchesExportFilters(task)"));
+const modal = source.slice(source.indexOf("function openJiraExportModal("), source.indexOf("\nfunction todoCalendarDate("));
+const initialization = modal.match(/    const exportSourceTasks = .*\r?\n    const selectedTaskIds = .*;/)?.[0];
+const filtersAndSelection = modal.slice(modal.indexOf("    function taskDate(task)"), modal.indexOf("    const memoKey ="));
+assert(initialization && filtersAndSelection.includes("const selectedTasks ="));
+const open = Function("todoItems", initialization + "\n" + `
+    const selectedTodoStatuses = new Set(["pending"]);
+    const dateBasis = "due", keyword = "", excludeCompleted = false;
+    let startDate = "", endDate = "";
+    ${filtersAndSelection}
+    return {
+        setDates(from, to) { startDate = from; endDate = to; },
+        choose(id) { selectedTaskIds.add(id); },
+        preview() { return selectedTasks().map(task => task.id); }
+    };
+`);
+const reportTasks = ["2026-12-07", "2026-12-08", "2026-12-15"].map((dueDate, id) => ({ id, dueDate, status: "pending" }));
+const report = open(reportTasks);
+assert.deepEqual(report.preview(), [], "a new export starts with no selected tasks");
+report.setDates("2026-12-07", "2026-12-08");
+assert.deepEqual(report.preview(), [], "a due-date filter does not select visible tasks");
+report.choose(0);
+assert.deepEqual(report.preview(), [0]);
+report.setDates("", "");
+assert.deepEqual(report.preview(), [0], "clearing a date filter keeps just the tasks already selected");
+report.choose(2);
+assert.deepEqual(report.preview(), [0, 2], "one out-of-period task can be added without adding others");
+assert.deepEqual(open(reportTasks).preview(), [], "reopening Export starts a fresh selection");
 console.log("Jira Export status filter checks passed: multiple/all/none, keyword/date/completion intersections, shared state names, inactive history and common export pipeline.");

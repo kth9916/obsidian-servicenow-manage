@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.10";
+const DASHBOARD_RUNTIME_VERSION = "2.11.11";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -9722,7 +9722,7 @@ function openJiraExportModal() {
         }
     });
     const exportSourceTasks = todoItems.map(task => ({ ...task }));
-    const selectedTaskIds = new Set(exportSourceTasks.map(task => task.id));
+    const selectedTaskIds = new Set();
     activeTodoStatuses();
     const exportStatusOptions = TODO_STATUSES.filter(state => state.enabled !== false || exportSourceTasks.some(task => task.status === state.key));
     const selectedTodoStatuses = new Set(exportStatusOptions.map(state => state.key));
