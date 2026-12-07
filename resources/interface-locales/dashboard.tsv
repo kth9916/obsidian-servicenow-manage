@@ -249,6 +249,9 @@ Jira Export 메모 입력	Jira Export memo	Ghi chú Jira Export
 클릭하여 이 필드로 정렬	Click to sort by this field	Bấm để sắp xếp theo trường này
 {{0}} 위로 이동	Move {{0}} up	Chuyển {{0}} lên
 {{0}} 아래로 이동	Move {{0}} down	Chuyển {{0}} xuống
+현재 필터 결과	Current filter results	Kết quả lọc hiện tại
+전체 선택	Select all	Chọn tất cả
+전체 해제	Clear selection	Bỏ chọn tất cả
 티켓 없음 · {{0}}	No ticket · {{0}}	Không có phiếu · {{0}}
 {{0}} To-Do 전체 선택	Select all To-Dos for {{0}}	Chọn mọi việc cần làm của {{0}}
 {{0}} To-Do 접기	Collapse To-Dos for {{0}}	Thu gọn việc cần làm của {{0}}

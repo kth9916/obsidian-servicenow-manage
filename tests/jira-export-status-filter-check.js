@@ -1,7 +1,7 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "..", "resources", "업무현황.md"), "utf8");
 const start = source.indexOf("    function matchesExportFilters(task) {");
-const end = source.indexOf("    const selectedTasks =", start);
+const end = source.indexOf("    const filteredTasks =", start);
 assert(start > 0 && end > start);
 const factory = Function("selectedTodoStatuses", "keyword", "excludeCompleted", "startDate", "endDate", "taskDate",
   source.slice(start, end) + "; return matchesExportFilters;");
@@ -17,19 +17,27 @@ assert.equal(select(["in-progress", "done"], "", false, "", "2026-10-18").length
 assert(source.includes("state.enabled !== false || exportSourceTasks.some(task => task.status === state.key)"));
 assert(source.includes('statusSummary.textContent = "To-Do Status · 전체"'));
 assert(source.includes("allStatusCheckbox.indeterminate"));
-assert(source.includes("selectedTaskIds.has(task.id) && matchesExportFilters(task)"));
 const modal = source.slice(source.indexOf("function openJiraExportModal("), source.indexOf("\nfunction todoCalendarDate("));
 const initialization = modal.match(/    const exportSourceTasks = .*\r?\n    const selectedTaskIds = .*;/)?.[0];
 const filtersAndSelection = modal.slice(modal.indexOf("    function taskDate(task)"), modal.indexOf("    const memoKey ="));
 assert(initialization && filtersAndSelection.includes("const selectedTasks ="));
 const open = Function("todoItems", initialization + "\n" + `
-    const selectedTodoStatuses = new Set(["pending"]);
-    const dateBasis = "due", keyword = "", excludeCompleted = false;
+    let selectedTodoStatuses = new Set(["pending"]);
+    const dateBasis = "due";
+    let keyword = "", excludeCompleted = false;
     let startDate = "", endDate = "";
+    const taskList = { scrollTop: 0 };
+    function renderTasks() {}
+    function renderPreview() {}
     ${filtersAndSelection}
     return {
         setDates(from, to) { startDate = from; endDate = to; },
+        setFilters(query, statuses, exclude) {
+            keyword = query; selectedTodoStatuses = new Set(statuses); excludeCompleted = exclude;
+        },
         choose(id) { selectedTaskIds.add(id); },
+        setFilteredTaskSelection,
+        visible() { return filteredTasks().map(task => task.id); },
         preview() { return selectedTasks().map(task => task.id); }
     };
 `);
@@ -45,4 +53,31 @@ assert.deepEqual(report.preview(), [0], "clearing a date filter keeps just the t
 report.choose(2);
 assert.deepEqual(report.preview(), [0, 2], "one out-of-period task can be added without adding others");
 assert.deepEqual(open(reportTasks).preview(), [], "reopening Export starts a fresh selection");
-console.log("Jira Export status filter checks passed: multiple/all/none, keyword/date/completion intersections, shared state names, inactive history and common export pipeline.");
+const bulk = open([
+    ...reportTasks.map((task, index) => ({ ...task, ticketId: "CR0", text: `target task ${index}` })),
+    { id: 3, status: "done", dueDate: "2026-12-08", text: "target done task" },
+    { id: 4, status: "waiting", dueDate: "2026-12-08", text: "target waiting task" },
+    { id: 5, status: "pending", dueDate: "2026-12-08", text: "other task" }
+]);
+const statuses = ["pending", "done", "waiting"];
+const narrow = () => { bulk.setDates("2026-12-07", "2026-12-08"); bulk.setFilters("target", ["pending", "done"], true); };
+const widen = () => { bulk.setDates("", ""); bulk.setFilters("", statuses, false); };
+bulk.choose(2);
+bulk.choose(3);
+narrow();
+assert.deepEqual(bulk.visible(), [0, 1], "date, search, status, and completed filters determine the scope together");
+bulk.setFilteredTaskSelection(true);
+assert.deepEqual(bulk.preview(), [0, 1]);
+widen();
+assert.deepEqual(bulk.preview(), [0, 1, 2, 3], "select all leaves hidden tasks in both selected and unselected states unchanged");
+narrow();
+bulk.setFilteredTaskSelection(false);
+assert.deepEqual(bulk.preview(), []);
+widen();
+assert.deepEqual(bulk.preview(), [2, 3], "clear removes only visible tasks, including when a hidden task belongs to the same ticket");
+bulk.setFilters("no results", statuses, false);
+bulk.setFilteredTaskSelection(false);
+bulk.setFilteredTaskSelection(true);
+widen();
+assert.deepEqual(bulk.preview(), [2, 3], "neither bulk action changes selection when the filtered list is empty");
+console.log("Jira Export filter checks passed: empty default, combined filters, and bulk selection and clearing limited to matching tasks.");

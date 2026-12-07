@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.11";
+const DASHBOARD_RUNTIME_VERSION = "2.11.12";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -3730,6 +3730,20 @@ tr:last-child td {
     color: var(--text-normal);
     font-size: 12px;
     cursor: pointer;
+}
+
+.opus-jira-export-task-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.opus-jira-export-task-actions small {
+    margin-inline-end: auto;
+    color: var(--text-muted);
 }
 
 .opus-jira-export-task-list {
@@ -9857,9 +9871,22 @@ function openJiraExportModal() {
     });
     statusFilter.append(statusSummary, statusOptions);
     filters.append(basisLabel, dateRange, statusFilter, completedToggle, collapseToggle);
+    const taskSelectionActions = document.createElement("div");
+    taskSelectionActions.className = "opus-jira-export-task-actions";
+    taskSelectionActions.setAttribute("role", "group");
+    const selectionScope = document.createElement("small");
+    selectionScope.textContent = dashboardCaption("현재 필터 결과");
+    taskSelectionActions.setAttribute("aria-label", selectionScope.textContent);
+    const selectAllTasks = document.createElement("button");
+    selectAllTasks.type = "button";
+    selectAllTasks.textContent = dashboardCaption("전체 선택");
+    const clearAllTasks = document.createElement("button");
+    clearAllTasks.type = "button";
+    clearAllTasks.textContent = dashboardCaption("전체 해제");
+    taskSelectionActions.append(selectionScope, selectAllTasks, clearAllTasks);
     const taskList = document.createElement("div");
     taskList.className = "opus-jira-export-task-list";
-    taskPanel.append(taskSearch, filters, taskList);
+    taskPanel.append(taskSearch, filters, taskSelectionActions, taskList);
     const fieldPanel = document.createElement("section");
     fieldPanel.className = "opus-jira-export-panel";
     fieldPanel.innerHTML = '<h4>2. 필드 선택 및 순서</h4>';
@@ -9953,7 +9980,19 @@ function openJiraExportModal() {
         if (endDate && (!date || date > endDate)) return false;
         return true;
     }
-    const selectedTasks = () => exportSourceTasks.filter(task => selectedTaskIds.has(task.id) && matchesExportFilters(task));
+    const filteredTasks = () => exportSourceTasks.filter(matchesExportFilters);
+    const selectedTasks = (matching = filteredTasks()) => matching.filter(task => selectedTaskIds.has(task.id));
+    function setFilteredTaskSelection(checked) {
+        const matching = filteredTasks();
+        for (const task of matching) {
+            if (checked) selectedTaskIds.add(task.id);
+            else selectedTaskIds.delete(task.id);
+        }
+        const scrollTop = taskList.scrollTop;
+        renderTasks(matching);
+        taskList.scrollTop = scrollTop;
+        renderPreview();
+    }
     const memoKey = task => String(task.ticketId || "").trim() ? `ticket:${String(task.ticketId).trim()}` : jiraExportRowKey(task);
     const needsTodoTranslation = () => selectedFieldKeys.has("todo") || selectedFieldKeys.has("todoDetails") || selectedFieldKeys.has("todoResult") || selectedFieldKeys.has("todoWaitingReason") || selectedFieldKeys.has("memo");
     const translatableFieldKeys = ["todo", "todoDetails", "todoResult", "todoWaitingReason", "memo"];
@@ -10367,7 +10406,10 @@ function openJiraExportModal() {
         renderMemoTickets();
     }
     function renderPreview() {
-        const selected = selectedTasks();
+        const matching = filteredTasks();
+        const selected = selectedTasks(matching);
+        selectAllTasks.disabled = selected.length === matching.length;
+        clearAllTasks.disabled = selected.length === 0;
         const tasks = exportTasks();
         const fields = orderedFields();
         const memoCount = [...new Set(tasks.map(memoKey))].filter(key => String(jiraMemoValues.get(key) || "").trim()).length;
@@ -10464,9 +10506,8 @@ function openJiraExportModal() {
             fieldsEl.appendChild(row);
         });
     }
-    function renderTasks() {
+    function renderTasks(matching = filteredTasks()) {
         taskList.innerHTML = "";
-        const matching = exportSourceTasks.filter(matchesExportFilters);
         const groups = new Map();
         matching.forEach(task => {
             const ticket = String(task.ticketId || "").trim(), key = ticket ? `ticket:${ticket}` : jiraExportRowKey(task);
@@ -10564,6 +10605,8 @@ function openJiraExportModal() {
     cancelButton.addEventListener("click", close);
     backdrop.addEventListener("click", event => { if (event.target === backdrop) close(); });
     document.addEventListener("keydown", keyHandler);
+    selectAllTasks.addEventListener("click", () => setFilteredTaskSelection(true));
+    clearAllTasks.addEventListener("click", () => setFilteredTaskSelection(false));
     taskSearch.addEventListener("input", () => { keyword = taskSearch.value; renderTasks(); renderPreview(); });
     basisSelect.addEventListener("change", () => { dateBasis = basisSelect.value; renderTasks(); renderPreview(); });
     startInput.addEventListener("change", () => { startDate = startInput.value; renderTasks(); renderPreview(); });
