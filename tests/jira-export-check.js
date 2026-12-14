@@ -11,10 +11,10 @@ if (!dateRangeRule?.includes("repeat(auto-fit, minmax(min(100%, 166px), 1fr))") 
 
 const required = [
   ".opus-jira-export-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; overflow-y: auto; }",
-  'const DASHBOARD_RUNTIME_VERSION = "2.11.14";',
+  'const DASHBOARD_RUNTIME_VERSION = "2.11.15";',
   'row.cells[0].prepend(remove)',
   'exportButton.textContent = "Jira 용 Export";',
-  "function openJiraExportModal()",
+  "function openJiraExportModal(savedReport = null)",
   "function buildJiraExportPayload(tasks, fields)",
   "function buildJiraCellTextPayload(tasks, fields)",
   "function buildJiraJsonPayload(tasks, fields)",

@@ -52,10 +52,11 @@ async function checkArchiveUi(plugin, report) {
     get isConnected() { return document.body.walk().includes(this); }
   }
   const document = { body: new Element("body"), createElement: tag => new Element(tag), addEventListener() {}, removeEventListener() {} };
-  const renderArchive = new Function("document", "app", "Notice", "buildSavedJiraReportPayload", "copyJiraExportPayload", "copyJiraCellTextPayload",
+  let editing;
+  const renderArchive = new Function("document", "app", "Notice", "buildSavedJiraReportPayload", "copyJiraExportPayload", "copyJiraCellTextPayload", "openJiraExportModal",
     ["dashboardCaption", "dashboardLocaleTag", "dashboardNotice", "jiraWeeklyPeriod", "openJiraWeeklyReportArchive"].map(name => fn(dashboard, name)).join("\n") + "\nreturn openJiraWeeklyReportArchive;"
   )(document, { plugins: { getPlugin: () => plugin } }, class { constructor(message) { notices.push(message); } },
-    helpers.buildSavedJiraReportPayload, payload => copied.push(payload), payload => copied.push(payload));
+    helpers.buildSavedJiraReportPayload, payload => copied.push(payload), payload => copied.push(payload), value => { editing = value; });
   const opener = new Element("button");
   document.body.append(opener);
   renderArchive(opener);
@@ -72,6 +73,16 @@ async function checkArchiveUi(plugin, report) {
   await find(node => node.textContent === "JSON 복사").listeners.click();
   assert.equal(copied[0].rows[1].Memo, report.original[1][1]);
   assert(notices.some(message => message.includes("2행")));
+  find(node => node.textContent === "다시 편집").listeners.click();
+  assert.equal(editing.displayLanguage, "original");
+  assert.deepEqual(editing.english, report.english);
+  renderArchive(opener);
+  await turn();
+  await find(node => node.textContent === "다시 편집").listeners.click();
+  assert.deepEqual(editing, report);
+  renderArchive(opener);
+  await turn();
+  await find(node => node.textContent === "열기").listeners.click();
   find(node => node.textContent === "목록으로").listeners.click();
   await turn();
   assert(find(node => node.textContent === "열기"));

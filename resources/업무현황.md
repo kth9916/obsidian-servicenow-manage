@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.14";
+const DASHBOARD_RUNTIME_VERSION = "2.11.15";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -3966,7 +3966,7 @@ tr:last-child td {
 .opus-jira-weekly-archive { width: min(1040px, 94vw); max-height: 90vh; }
 .opus-jira-weekly-body { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; overflow: auto; min-height: 0; }
 .opus-jira-weekly-body > p { margin: 0 0 4px; color: var(--text-muted); }
-.opus-jira-weekly-list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 8px; }
+.opus-jira-weekly-list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 8px; }
 .opus-jira-weekly-list-row small { color: var(--text-muted); overflow-wrap: anywhere; }
 .opus-jira-weekly-toolbar, .opus-jira-weekly-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opus-jira-weekly-toolbar [aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
@@ -9347,7 +9347,7 @@ function jiraExportDraftValues(task, drafts, fields) {
         }
     } else {
         const ticket = String(task.ticketId || "").trim();
-        if (ticket) Object.assign(values, drafts.get(`ticket:${ticket}`) || {});
+        if (ticket && !task.savedWeeklyRow) Object.assign(values, drafts.get(`ticket:${ticket}`) || {});
         Object.assign(values, own);
     }
     return values;
@@ -9390,6 +9390,9 @@ function parseJiraEditableJson(text, tasks, fields) {
 
 function jiraExportValue(field, task, index) {
     if (Object.prototype.hasOwnProperty.call(task.jiraExportValues || {}, field.key)) return task.jiraExportValues[field.key];
+    if (task.savedWeeklyRow && field.key !== "number") {
+        return field.key === "memo" ? task.jiraMemo ?? "" : task.savedWeeklyRow[field.key] ?? "";
+    }
     const item = pages.find(entry => entry.page?.file?.path === task.filePath) || null;
     const page = item?.page || null;
     const value = field.value(task, page, index, item);
@@ -9513,13 +9516,13 @@ function collapseJiraTasksByTicket(tasks) {
     const groups = new Map();
     tasks.forEach(task => {
         const ticket = String(task.ticketId || "").trim();
-        const key = ticket ? `ticket:${ticket}` : Symbol();
+        const key = ticket && !task.savedWeeklyRow ? `ticket:${ticket}` : Symbol();
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(task);
     });
     return [...groups.values()].map(group => {
         const ticket = String(group[0].ticketId || "").trim();
-        if (!ticket) return { ...group[0], groupedTaskCount: 1 };
+        if (!ticket || group[0].savedWeeklyRow) return { ...group[0], groupedTaskCount: 1 };
         const statuses = new Set(group.map(task => task.status));
         const status = statuses.size === 1
             ? group[0].status
@@ -9663,7 +9666,7 @@ function openJiraWeeklyReportArchive(opener) {
                 details.append(el("strong", `주간 보고 · ${time(item.createdAt)}`),
                     el("div", `${jiraWeeklyPeriod(item.period)} · ${item.rowCount}행 · ${item.bilingual ? "원문 + 영어" : "원문"}`),
                     el("small", item.fields.join(" · ")));
-                line.append(details, button("열기", () => open(item.id)));
+                line.append(details, button("열기", () => open(item.id)), button("다시 편집", () => open(item.id, true)));
                 body.appendChild(line);
             }
             if (!result.items.length) body.appendChild(status(result.unreadable ? "이 페이지에서 열 수 있는 보고가 없습니다." : "아직 저장된 주간 보고가 없습니다."));
@@ -9677,7 +9680,11 @@ function openJiraWeeklyReportArchive(opener) {
             if (!closed && version === request) body.replaceChildren(status(`저장 목록을 읽지 못했습니다: ${error.message || error}`));
         }
     }
-    async function open(id) {
+    function editReport(report) {
+        close();
+        openJiraExportModal(report);
+    }
+    async function open(id, edit = false) {
         const version = ++request;
         const back = button("목록으로", () => list(listPage));
         body.replaceChildren(status("보고를 여는 중입니다…"));
@@ -9685,6 +9692,7 @@ function openJiraWeeklyReportArchive(opener) {
         try {
             const report = await plugin.readJiraWeeklyReport(id);
             if (closed || version !== request) return;
+            if (edit) return editReport(report);
             title.textContent = `주간 보고 · ${time(report.createdAt)}`;
             const toolbar = el("div", "", "opus-jira-weekly-toolbar");
             const formats = el("select");
@@ -9715,7 +9723,7 @@ function openJiraWeeklyReportArchive(opener) {
             toolbar.append(formats);
             if (report.english) toolbar.append(original, english);
             body.replaceChildren(el("p", `${jiraWeeklyPeriod(report.period)} · ${report.original.length}행 · 저장 당시 내용`), toolbar, preview);
-            footer.replaceChildren(back, count, closeButton, copy);
+            footer.replaceChildren(back, count, closeButton, button("다시 편집", () => editReport({ ...report, displayLanguage: language, format: formats.value })), copy);
             if (report.original.length > 50) count.before(prev), count.after(next);
             const render = () => {
                 original.setAttribute("aria-pressed", String(language === "original"));
@@ -9742,7 +9750,8 @@ function openJiraWeeklyReportArchive(opener) {
     void list();
 }
 
-function openJiraExportModal() {
+function openJiraExportModal(savedReport = null) {
+    const exportFields = JIRA_EXPORT_FIELDS.slice();
     const JIRA_ENGLISH_LABEL_MAP = {
         "배포일": "Deploy Date",
         "Actual Release Date": "Actual Release Date",
@@ -9768,9 +9777,9 @@ function openJiraExportModal() {
     };
 
     columns.forEach(col => {
-        if (!JIRA_EXPORT_FIELDS.some(f => f.key === col.key)) {
+        if (!exportFields.some(f => f.key === col.key)) {
             const englishLabel = JIRA_ENGLISH_LABEL_MAP[col.label] || col.label;
-            JIRA_EXPORT_FIELDS.push({
+            exportFields.push({
                 key: col.key,
                 label: englishLabel !== col.label ? `${englishLabel} (${col.label})` : col.label,
                 jiraLabel: englishLabel,
@@ -9784,7 +9793,13 @@ function openJiraExportModal() {
     const exportStatusOptions = TODO_STATUSES.filter(state => state.enabled !== false || exportSourceTasks.some(task => task.status === state.key));
     const selectedTodoStatuses = new Set(exportStatusOptions.map(state => state.key));
     const exportPlugin = app.plugins.getPlugin("servicenow-manage");
-    const fieldPreference = restoreJiraExportFields(JIRA_EXPORT_FIELDS, exportPlugin?.getJiraExportFields?.());
+    const savedKeys = savedReport?.fields.map(field => field.key);
+    for (const field of savedReport?.fields || []) {
+        const index = exportFields.findIndex(item => item.key === field.key);
+        if (index < 0) exportFields.push({ ...field, value: () => "" });
+        else exportFields[index] = { ...exportFields[index], jiraLabel: field.label };
+    }
+    const fieldPreference = restoreJiraExportFields(exportFields, savedKeys ? { order: savedKeys, selected: savedKeys } : exportPlugin?.getJiraExportFields?.());
     const selectedFieldKeys = new Set(fieldPreference.selected);
     const fieldOrder = fieldPreference.order;
     let keyword = "";
@@ -9792,7 +9807,7 @@ function openJiraExportModal() {
     let endDate = "";
     let dateBasis = "activity";
     let excludeCompleted = false;
-    let collapseSameTicket = true;
+    let collapseSameTicket = !savedReport;
     let translateTodoToEnglish = false;
     const jiraMemoValues = new Map();
     const jiraExportEdits = new Map();
@@ -9814,7 +9829,7 @@ function openJiraExportModal() {
     header.className = "opus-note-header";
     const title = document.createElement("h4");
     title.className = "opus-note-title";
-    title.textContent = "Jira 주간 보고 Export";
+    title.textContent = savedReport ? "저장된 주간 보고 편집" : "Jira 주간 보고 Export";
     const closeButton = document.createElement("button");
     closeButton.className = "opus-note-close";
     closeButton.textContent = "×";
@@ -9874,7 +9889,7 @@ function openJiraExportModal() {
     collapseToggle.className = "opus-jira-export-completed-toggle";
     const collapseCheckbox = document.createElement("input");
     collapseCheckbox.type = "checkbox";
-    collapseCheckbox.checked = true;
+    collapseCheckbox.checked = collapseSameTicket;
     collapseToggle.append(collapseCheckbox, document.createTextNode("같은 티켓끼리 하나로 묶기"));
     const statusFilter = document.createElement("details");
     statusFilter.className = "opus-jira-export-status-filter";
@@ -9986,7 +10001,7 @@ function openJiraExportModal() {
     sortSelect.setAttribute("aria-label", dashboardCaption("미리보기 정렬"));
     const sortNames = new Map([["", "선택한 순서"], ["todo", "할 일 이름"], ["description", "티켓 제목"],
         ["ticket", "Ticket No."], ["dueDate", "완료 예정일"], ["createdAt", "To-Do 등록일"], ["status", "To-Do Status"]]);
-    for (const field of JIRA_EXPORT_FIELDS) {
+    for (const field of exportFields) {
         if (field.key !== "number" && !sortNames.has(field.key)) sortNames.set(field.key, field.label);
     }
     for (const [key, label] of sortNames) {
@@ -10036,8 +10051,9 @@ function openJiraExportModal() {
     actions.append(summary, archiveButton, cancelButton, saveWeeklyButton, copyButton);
     modal.appendChild(actions);
 
-    const orderedFields = () => fieldOrder.map(key => JIRA_EXPORT_FIELDS.find(field => field.key === key)).filter(field => field && selectedFieldKeys.has(field.key));
+    const orderedFields = () => fieldOrder.map(key => exportFields.find(field => field.key === key)).filter(field => field && selectedFieldKeys.has(field.key));
     const persistFields = () => {
+        if (savedReport) return;
         if (!exportPlugin?.saveJiraExportFields) { dashboardNotice("필드 순서를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
         void exportPlugin.saveJiraExportFields({ order: [...fieldOrder], selected: [...selectedFieldKeys] })
             .catch(error => dashboardNotice(`Export 필드 설정을 저장하지 못했습니다: ${error.message || error}`));
@@ -10079,7 +10095,7 @@ function openJiraExportModal() {
         taskList.scrollTop = scrollTop;
         renderPreview();
     }
-    const memoKey = task => String(task.ticketId || "").trim() ? `ticket:${String(task.ticketId).trim()}` : jiraExportRowKey(task);
+    const memoKey = task => !task.savedWeeklyRow && String(task.ticketId || "").trim() ? `ticket:${String(task.ticketId).trim()}` : jiraExportRowKey(task);
     const needsTodoTranslation = () => selectedFieldKeys.has("todo") || selectedFieldKeys.has("todoDetails") || selectedFieldKeys.has("todoResult") || selectedFieldKeys.has("todoWaitingReason") || selectedFieldKeys.has("memo");
     const translatableFieldKeys = ["todo", "todoDetails", "todoResult", "todoWaitingReason", "memo"];
     const translationKey = (field, source) => JSON.stringify([field, source]);
@@ -10089,7 +10105,7 @@ function openJiraExportModal() {
         return collapseSameTicket ? collapseJiraTasksByTicket(tasks) : tasks;
     };
     const draftExportTasks = () => sourceExportTasks().map(task => {
-        const values = jiraExportDraftValues(task, jiraExportEdits, JIRA_EXPORT_FIELDS);
+        const values = jiraExportDraftValues(task, jiraExportEdits, exportFields);
         const edited = Object.keys(values);
         if (jiraMemoValues.has(memoKey(task))) edited.push("memo");
         return { ...task, jiraExportValues: values, jiraEditedFields: edited };
@@ -10100,7 +10116,7 @@ function openJiraExportModal() {
         const edited = [...task.jiraEditedFields];
         for (const key of translatableFieldKeys) {
             if (!selectedFieldKeys.has(key)) continue;
-            const field = JIRA_EXPORT_FIELDS.find(item => item.key === key);
+            const field = exportFields.find(item => item.key === key);
             const source = sources[key] = jiraExportValue(field, task, index);
             const edit = englishEditKey(task, key, source);
             if (jiraEnglishEdits.has(edit)) edited.push(key);
@@ -10112,7 +10128,7 @@ function openJiraExportModal() {
         const drafts = draftExportTasks();
         const tasks = translateTodoToEnglish ? drafts.map(withEnglishValues) : drafts;
         if (!jiraSortKey || jiraSortKey === "number") return tasks;
-        const field = JIRA_EXPORT_FIELDS.find(item => item.key === jiraSortKey);
+        const field = exportFields.find(item => item.key === jiraSortKey);
         if (!field) return tasks;
         const collator = new Intl.Collator(dashboardLocaleTag(), { numeric: true, sensitivity: "base" });
         return tasks.map((task, index) => {
@@ -10170,7 +10186,7 @@ function openJiraExportModal() {
         try {
             const pending = new Map();
             for (const [index, task] of draftExportTasks().entries()) {
-                const targets = translatableFieldKeys.map(key => [key, jiraExportValue(JIRA_EXPORT_FIELDS.find(field => field.key === key), task, index)]);
+                const targets = translatableFieldKeys.map(key => [key, jiraExportValue(exportFields.find(field => field.key === key), task, index)]);
                 for (const [field, source] of targets) {
                     if (!source || !selectedFieldKeys.has(field) || jiraEnglishEdits.has(englishEditKey(task, field, source))) continue;
                     const key = translationKey(field, source);
@@ -10311,8 +10327,8 @@ function openJiraExportModal() {
         let field = fields.find(item => item.key === requestedField) || fields.find(item => item.key === "description") || fields[0];
         let initial = "";
         const rowLabel = (item, index) => {
-            const ticket = jiraExportValue(JIRA_EXPORT_FIELDS.find(f => f.key === "ticket"), item, index);
-            const description = jiraExportValue(JIRA_EXPORT_FIELDS.find(f => f.key === "description"), item, index);
+            const ticket = jiraExportValue(exportFields.find(f => f.key === "ticket"), item, index);
+            const description = jiraExportValue(exportFields.find(f => f.key === "description"), item, index);
             return `${index + 1}. ${ticket || "티켓 없음"} · ${description || item.text || "업무"}`.replace(/\s+/g, " ").slice(0, 180);
         };
         const renderRows = () => {
@@ -10344,7 +10360,7 @@ function openJiraExportModal() {
         textarea.addEventListener("input", () => { editor.message.textContent = ""; });
         original.addEventListener("click", () => {
             const originals = sourceExportTasks(false), source = originals.find(item => jiraExportRowKey(item) === jiraExportRowKey(task));
-            if (source) textarea.value = String(jiraExportValue(field, source, originals.indexOf(source)) ?? "");
+            if (source) textarea.value = String(source.savedWeeklyRow?.[field.key] ?? jiraExportValue(field, source, originals.indexOf(source)) ?? "");
             textarea.focus();
         });
         editor.apply.addEventListener("click", () => applyExportChanges([{ task, values: textarea.value === initial ? {} : { [field.key]: textarea.value } }], editor));
@@ -10370,7 +10386,7 @@ function openJiraExportModal() {
         editor.apply.addEventListener("click", () => {
             try {
                 const parsed = parseJiraEditableJson(textarea.value, tasks, fields);
-                const changes = parsed.map(({ task, index, values }) => ({ task, values: Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== String(jiraExportValue(JIRA_EXPORT_FIELDS.find(field => field.key === key), task, index) ?? ""))) }));
+                const changes = parsed.map(({ task, index, values }) => ({ task, values: Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== String(jiraExportValue(exportFields.find(field => field.key === key), task, index) ?? ""))) }));
                 applyExportChanges(changes, editor);
             } catch (error) { editor.message.textContent = error.message; textarea.focus(); }
         });
@@ -10379,7 +10395,7 @@ function openJiraExportModal() {
     }
     function openMemoEditor() {
         const tasks = exportTasks();
-        const ticketField = JIRA_EXPORT_FIELDS.find(field => field.key === "ticket");
+        const ticketField = exportFields.find(field => field.key === "ticket");
         const displayedTicket = task => jiraExportValue(ticketField, task, 0) || "티켓 없음";
         const uniqueTasks = [];
         const seen = new Set();
@@ -10451,7 +10467,7 @@ function openJiraExportModal() {
             ticketSelect.value = selectedKey;
             textarea.focus();
         };
-        const descriptionField = JIRA_EXPORT_FIELDS.find(field => field.key === "description");
+        const descriptionField = exportFields.find(field => field.key === "description");
         const taskSearchText = task => [displayedTicket(task), task.ticketId, task.text, descriptionField ? jiraExportValue(descriptionField, task, 0) : ""].join(" ").toLowerCase();
         const renderMemoTickets = () => {
             const needle = ticketSearch.value.trim().toLowerCase();
@@ -10543,7 +10559,7 @@ function openJiraExportModal() {
         if (editedCount) summary.textContent += dashboardCaption(` · Export 수정 ${editedCount}칸`);
         copyButton.disabled = translationWorking || savingWeekly || !tasks.length || !fields.length;
         saveWeeklyButton.disabled = copyButton.disabled;
-        saveWeeklyButton.textContent = savingWeekly ? "주간 보고 저장 중…" : "주간 보고 저장";
+        saveWeeklyButton.textContent = savingWeekly ? "주간 보고 저장 중…" : savedReport ? "새 보고로 저장" : "주간 보고 저장";
         editButton.disabled = translationWorking || !tasks.length || !fields.some(field => field.key !== "number");
         jsonEditButton.style.display = exportFormat === "json" ? "" : "none";
         jsonEditButton.disabled = editButton.disabled;
@@ -10604,7 +10620,7 @@ function openJiraExportModal() {
     function renderFields() {
         fieldsEl.innerHTML = "";
         fieldOrder.forEach((key, index) => {
-            const field = JIRA_EXPORT_FIELDS.find(item => item.key === key);
+            const field = exportFields.find(item => item.key === key);
             const row = document.createElement("div");
             row.className = "opus-jira-export-field";
             const checkbox = document.createElement("input");
@@ -10724,6 +10740,8 @@ function openJiraExportModal() {
     }
     function keyHandler(event) {
         if (event.key !== "Escape") return;
+        const editors = document.querySelectorAll(".opus-jira-export-modal");
+        if (editors[editors.length - 1] !== modal) return;
         const memoBackdrop = document.querySelector(".opus-jira-memo-backdrop");
         if (memoBackdrop) { memoBackdrop.remove(); renderPreview(); return; }
         close();
@@ -10818,6 +10836,26 @@ function openJiraExportModal() {
             dashboardNotice(`Jira 표 복사 실패: ${error.message || error}`);
         }
     });
+    if (savedReport) {
+        // Archives contain final rows, not the original task IDs. Keep them independent
+        // of live filters, grouping and shared per-ticket memo edits.
+        savedReport.original.forEach((row, index) => {
+            const values = Object.fromEntries(savedReport.fields.map(({ key }, col) => [key, row[col]]));
+            const task = { id: `saved:${savedReport.id}:${index}`, ticketId: values.ticket || "", text: values.todo || "", savedWeeklyRow: values };
+            tasksById.set(task.id, task);
+            selectedTaskIds.add(task.id);
+            if (values.memo != null) jiraMemoValues.set(memoKey(task), values.memo);
+            if (savedReport.english) savedReport.fields.forEach(({ key }, col) => {
+                if (translatableFieldKeys.includes(key)) jiraEnglishEdits.set(englishEditKey(task, key, row[col]), savedReport.english[index][col]);
+            });
+        });
+        startInput.value = startDate = savedReport.period.start;
+        endInput.value = endDate = savedReport.period.end;
+        basisSelect.value = dateBasis = savedReport.period.basis;
+        translationCheckbox.checked = translateTodoToEnglish = Boolean(savedReport.english && savedReport.displayLanguage === "en");
+        formatSelect.value = exportFormat = savedReport.format;
+        formatSelect.dispatchEvent(new Event("change"));
+    }
     document.body.appendChild(backdrop);
     renderTasks();
     renderFields();
@@ -11162,7 +11200,7 @@ function renderTodoBoard() {
     const exportButton = document.createElement("button");
     exportButton.className = "opus-todo-export-button";
     exportButton.textContent = "Jira 용 Export";
-    exportButton.addEventListener("click", openJiraExportModal);
+    exportButton.addEventListener("click", () => openJiraExportModal());
     createActions.appendChild(exportButton);
 
     const savedReportButton = document.createElement("button");

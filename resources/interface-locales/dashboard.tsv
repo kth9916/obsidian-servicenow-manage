@@ -1,5 +1,8 @@
 # Source caption	English	Vietnamese. {{n}} preserves a value; {{n!}} localizes a known interface label.
 티켓 번호	Ticket number	Số phiếu
+다시 편집	Edit again	Chỉnh sửa lại
+새 보고로 저장	Save as new report	Lưu thành báo cáo mới
+저장된 주간 보고 편집	Edit saved weekly report	Chỉnh sửa báo cáo tuần đã lưu
 구분	Type	Loại
 업무 Priority	Ticket priority	Ưu tiên của phiếu
 ServiceNow 생성일	ServiceNow creation date	Ngày tạo trên ServiceNow

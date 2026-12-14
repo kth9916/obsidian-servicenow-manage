@@ -17,7 +17,7 @@ const build = new Function("plugin", "task", `
   const draftExportTasks = () => [task], renderPreview = () => {};
   const needsTodoTranslation = () => true, backdrop = { isConnected: true };
   const translatableFieldKeys = ["memo"], selectedFieldKeys = new Set(translatableFieldKeys);
-  const JIRA_EXPORT_FIELDS = [{ key: "memo" }], jiraExportValue = (field, row) => row[field.key];
+  const exportFields = [{ key: "memo" }], jiraExportValue = (field, row) => row[field.key];
   const translationKey = (field, source) => JSON.stringify([field, source]);
   const englishEditKey = () => "unchanged";
   class Notice { constructor(message) { throw Error(message); } }
