@@ -7,7 +7,8 @@ const fn = (source, name) => source.match(new RegExp(`^(?:async )?function ${nam
 const method = name => main.match(new RegExp(`^  (?:async )?${name}\\([^]*?\\n  \\}`, "m"))[0].trimStart();
 const core = ["normalizeJiraExportFields", "normalizeJiraWeeklyReport"].map(name => fn(main, name)).join("\n") +
   "\nreturn {" + ["getJiraExportFields", "saveJiraExportFields", "jiraWeeklyReportFolder", "saveJiraWeeklyReport", "readJiraWeeklyReport", "listJiraWeeklyReports"].map(method).join(",") + "};";
-const newPlugin = () => new Function("crypto", "normalizePath", "PLUGIN_ID", core)(crypto, path.posix.normalize, "servicenow-manage");
+const newPlugin = () => new Function("crypto", "normalizePath", "PLUGIN_ID", "require", core)(crypto, path.posix.normalize, "servicenow-manage",
+  name => name === "node:path" ? path.posix : { promises: { rename: adapter.rename } });
 const helperNames = [
   "jiraExportRowKey", "jiraWikiCell", "jiraHtmlCell", "normalizeJiraDetailLines", "buildJiraExportPayload",
   "buildJiraCellTextPayload", "buildJiraJsonPayload", "restoreJiraExportFields", "captureJiraWeeklyRows", "buildSavedJiraReportPayload"
@@ -20,6 +21,7 @@ const helpers = new Function("escapeHtml", "escapeAttribute", "jiraExportValue",
 const files = new Map(), folders = new Set();
 let rejectRename = false, rejectSettings = false, stored = {};
 const adapter = {
+  getBasePath: () => ".",
   exists: async file => files.has(file) || folders.has(file),
   mkdir: async folder => { folders.add(folder); },
   write: async (file, data) => { files.set(file, data); },
@@ -130,7 +132,25 @@ async function checkArchiveUi(plugin, report) {
   assert(helpers.buildSavedJiraReportPayload(report, "cellText", "original").text.includes("두 번째 줄"));
   assert.equal(helpers.buildSavedJiraReportPayload(report, "table", "en", 1, 2).rows[0][0], "2");
   await checkArchiveUi(afterRestart, report);
-  const second = await afterRestart.saveJiraWeeklyReport({ fields, original: [["1", "다른 보고", ""]], english: null, displayLanguage: "en", format: "table" });
+  const originalFile = afterRestart.jiraWeeklyReportFolder() + "/" + report.id + ".json";
+  const legacy = JSON.parse(files.get(originalFile));
+  delete legacy.revision;
+  delete legacy.name;
+  files.set(originalFile, JSON.stringify(legacy));
+  const existing = await afterRestart.readJiraWeeklyReport(report.id);
+  const changed = { ...existing, original: [["1", "Updated", "A"]], english: null };
+  rejectRename = true;
+  await assert.rejects(() => afterRestart.saveJiraWeeklyReport(changed, existing), /rename failed/);
+  assert.deepEqual(await afterRestart.readJiraWeeklyReport(report.id), existing);
+  rejectRename = false;
+  const updated = await afterRestart.saveJiraWeeklyReport(changed, existing);
+  assert.equal(updated.id, report.id);
+  assert.deepEqual((await afterRestart.readJiraWeeklyReport(report.id)).original, changed.original);
+  await assert.rejects(() => afterRestart.saveJiraWeeklyReport(report, existing), /다른 창/);
+  await afterRestart.saveJiraWeeklyReport(report, updated);
+  assert.equal((await afterRestart.listJiraWeeklyReports()).items.length, 1);
+  const second = await afterRestart.saveJiraWeeklyReport({ name: "Weekly copy", fields, original: [["1", "다른 보고", ""]], english: null, displayLanguage: "en", format: "table" });
+  assert.equal((await afterRestart.readJiraWeeklyReport(second.id)).name, "Weekly copy");
   assert.notEqual(first.id, second.id);
   const contents = (await afterRestart.listJiraWeeklyReports(0)).items;
   assert.equal(contents.length, 2);

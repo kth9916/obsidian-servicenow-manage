@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.16";
+const DASHBOARD_RUNTIME_VERSION = "2.11.17";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -3979,6 +3979,7 @@ tr:last-child td {
 .opus-jira-export-ticket-toggle > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opus-modal-backdrop.opus-jira-edit-backdrop { z-index: 11030; }
 .opus-jira-edit-dialog { max-height: 90vh; overflow: hidden; width: min(900px, 96vw); }
+.opus-jira-edit-dialog.opus-weekly-save { width: min(440px, 94vw); height: auto; overflow-wrap: anywhere; }
 .opus-jira-edit-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 16px; }
 .opus-jira-edit-body > input,
 .opus-jira-edit-body > select,
@@ -9694,7 +9695,8 @@ function openJiraWeeklyReportArchive(opener) {
             for (const item of result.items) {
                 const line = el("div", "", "opus-jira-weekly-list-row");
                 const details = el("div");
-                details.append(el("strong", `주간 보고 · ${time(item.createdAt)}`),
+                if (item.name) details.append(el("strong", item.name));
+                details.append(el(item.name ? "div" : "strong", `주간 보고 · ${time(item.createdAt)}`),
                     el("div", `${jiraWeeklyPeriod(item.period)} · ${item.rowCount}행 · ${item.bilingual ? "원문 + 영어" : "원문"}`),
                     el("small", item.fields.join(" · ")));
                 line.append(details, button("열기", () => open(item.id)), button("다시 편집", () => open(item.id, true)));
@@ -9724,7 +9726,7 @@ function openJiraWeeklyReportArchive(opener) {
             const report = await plugin.readJiraWeeklyReport(id);
             if (closed || version !== request) return;
             if (edit) return editReport(report);
-            title.textContent = `주간 보고 · ${time(report.createdAt)}`;
+            title.textContent = report.name || `주간 보고 · ${time(report.createdAt)}`;
             const toolbar = el("div", "", "opus-jira-weekly-toolbar");
             const formats = el("select");
             formats.setAttribute("aria-label", "저장 보고 표시 형식");
@@ -9860,7 +9862,12 @@ function openJiraExportModal(savedReport = null) {
     header.className = "opus-note-header";
     const title = document.createElement("h4");
     title.className = "opus-note-title";
-    title.textContent = savedReport ? "저장된 주간 보고 편집" : "Jira 주간 보고 Export";
+    let currentReport = savedReport;
+    const reportLabel = report => report.name || new Date(report.createdAt).toLocaleString(dashboardLocaleTag(), { timeZone: "Asia/Seoul" }) + " KST";
+    const updateReportTitle = () => {
+        title.textContent = currentReport ? dashboardCaption("저장된 주간 보고 편집") + " · " + reportLabel(currentReport) : "Jira 주간 보고 Export";
+    };
+    updateReportTitle();
     const closeButton = document.createElement("button");
     closeButton.className = "opus-note-close";
     closeButton.textContent = "×";
@@ -10079,7 +10086,9 @@ function openJiraExportModal(savedReport = null) {
     archiveButton.addEventListener("click", () => openJiraWeeklyReportArchive(archiveButton));
     const saveWeeklyButton = document.createElement("button");
     saveWeeklyButton.textContent = "주간 보고 저장";
-    actions.append(summary, archiveButton, cancelButton, saveWeeklyButton, copyButton);
+    const saveAsButton = document.createElement("button");
+    saveAsButton.textContent = dashboardCaption("다른 이름으로 저장");
+    actions.append(summary, archiveButton, cancelButton, saveAsButton, saveWeeklyButton, copyButton);
     modal.appendChild(actions);
 
     const orderedFields = () => fieldOrder.map(key => exportFields.find(field => field.key === key)).filter(field => field && selectedFieldKeys.has(field.key));
@@ -10590,7 +10599,10 @@ function openJiraExportModal(savedReport = null) {
         if (editedCount) summary.textContent += dashboardCaption(` · Export 수정 ${editedCount}칸`);
         copyButton.disabled = translationWorking || savingWeekly || !tasks.length || !fields.length;
         saveWeeklyButton.disabled = copyButton.disabled;
-        saveWeeklyButton.textContent = savingWeekly ? "주간 보고 저장 중…" : savedReport ? "새 보고로 저장" : "주간 보고 저장";
+        saveAsButton.disabled = copyButton.disabled;
+        saveWeeklyButton.textContent = savingWeekly ? "주간 보고 저장 중…" : currentReport ? dashboardCaption("저장") : "주간 보고 저장";
+        saveWeeklyButton.classList.toggle("mod-cta", Boolean(currentReport));
+        copyButton.classList.toggle("mod-cta", !currentReport);
         editButton.disabled = translationWorking || !tasks.length || !fields.some(field => field.key !== "number");
         jsonEditButton.style.display = exportFormat === "json" ? "" : "none";
         jsonEditButton.disabled = editButton.disabled;
@@ -10817,7 +10829,45 @@ function openJiraExportModal(savedReport = null) {
             renderPreview();
         }
     });
-    saveWeeklyButton.addEventListener("click", async () => {
+    function showWeeklySaveDialog(target) {
+        const editor = createExportEditor(dashboardCaption(target ? "기존 보고서를 덮어쓸까요?" : "다른 이름으로 저장"), "opus-weekly-save");
+        const input = document.createElement("input");
+        if (target) {
+            const label = document.createElement("strong");
+            label.textContent = reportLabel(target);
+            editor.content.append(label);
+            if (target.english && !translateTodoToEnglish) {
+                editor.content.append(document.createTextNode(dashboardCaption("번역이 없는 새 내용이 있으면 원문만 저장됩니다.")));
+            }
+            editor.cancel.focus();
+        } else {
+            input.type = "text";
+            input.maxLength = 100;
+            input.placeholder = dashboardCaption("보고서 이름");
+            input.setAttribute("aria-label", input.placeholder);
+            input.value = currentReport?.name || "";
+            editor.content.append(input);
+            input.focus();
+            input.select();
+            input.addEventListener("keydown", event => {
+                if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); editor.apply.click(); }
+            });
+        }
+        editor.apply.textContent = dashboardCaption(target ? "덮어쓰기" : "저장");
+        editor.apply.addEventListener("click", () => {
+            const name = input.value.trim();
+            if (!target && !name) {
+                editor.message.textContent = dashboardCaption("보고서 이름을 입력해 주세요.");
+                input.focus();
+                return;
+            }
+            editor.finish();
+            void saveWeekly(target, name);
+        });
+    }
+    saveAsButton.addEventListener("click", () => showWeeklySaveDialog(null));
+    saveWeeklyButton.addEventListener("click", () => currentReport ? showWeeklySaveDialog(currentReport) : saveWeekly(null, ""));
+    async function saveWeekly(target, name) {
         if (savingWeekly || translationWorking) return;
         if (!exportPlugin?.saveJiraWeeklyReport) { dashboardNotice("주간 보고를 저장하려면 ServiceNow Manage를 다시 활성화해 주세요."); return; }
         savingWeekly = true;
@@ -10841,12 +10891,15 @@ function openJiraExportModal(savedReport = null) {
             const bilingual = englishRequested || (hasEnglish && !missingEnglish);
             const englishTasks = bilingual && !englishRequested ? tasks.map(withEnglishValues) : tasks;
             const rows = captureJiraWeeklyRows(englishTasks, originals, fields);
-            await exportPlugin.saveJiraWeeklyReport({
+            const saved = await exportPlugin.saveJiraWeeklyReport({
+                name,
                 fields: fields.map(field => ({ key: field.key, label: field.jiraLabel || field.label })),
                 original: rows.original, english: bilingual ? rows.current : null,
                 displayLanguage: englishRequested ? "en" : "original", format: exportFormat,
                 period: { start: startDate, end: endDate, basis: dateBasis }
-            });
+            }, target);
+            currentReport = { ...saved, english: bilingual };
+            updateReportTitle();
             dashboardNotice(`주간 보고 ${rows.original.length}행${bilingual ? " · 원문과 영어" : ""}을 저장했습니다. ‘저장된 주간 보고’에서 다시 열 수 있습니다.`);
         } catch (error) {
             dashboardNotice(`주간 보고 저장 실패: ${error.message || error}`);
@@ -10854,7 +10907,7 @@ function openJiraExportModal(savedReport = null) {
             savingWeekly = false;
             if (!modalClosed) renderPreview();
         }
-    });
+    }
     copyButton.addEventListener("click", async () => {
         try {
             if (!await ensureEnglishTranslations()) return;
