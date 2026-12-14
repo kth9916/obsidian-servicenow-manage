@@ -1,6 +1,10 @@
 # ServiceNow Manage
 
-## 2.22.0: Keep your workspace when switching languages
+## 2.23.0: Edit saved weekly reports
+
+Reopen a weekly report in Jira Export, keep selected rows while changing filters, and either confirm an overwrite or save a named copy. This release also adds row-based Jira editing and SR Resolution support. See the [2.23.0 release notes](releases/2.23.0.md).
+
+### Previous release: 2.22.0
 
 Switch between Korean, English and Vietnamese without registering tickets again. Setup, the dashboard, AI Wiki and Jira Export now follow the plugin language more consistently. See the [2.22.0 release notes](releases/2.22.0.md) for migration and upgrade details.
 
