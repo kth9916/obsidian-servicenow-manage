@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.12";
+const DASHBOARD_RUNTIME_VERSION = "2.11.13";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -3694,6 +3694,10 @@ tr:last-child td {
 }
 
 .opus-jira-export-date-range > label { min-width: 0; }
+.opus-jira-export-period { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.opus-jira-export-period > label { flex: 1 1 145px; min-width: 0; }
+.opus-jira-export-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.opus-jira-export-sort select { max-width: 100%; min-width: 0; }
 
 .opus-jira-export-filters select,
 .opus-jira-export-filters input[type="date"] {
@@ -9816,6 +9820,12 @@ function openJiraExportModal() {
     endInput.type = "date";
     endLabel.appendChild(endInput);
     dateRange.append(startLabel, endLabel);
+    const period = document.createElement("div");
+    period.className = "opus-jira-export-period";
+    const resetDates = document.createElement("button");
+    resetDates.type = "button";
+    resetDates.textContent = dashboardCaption("날짜 초기화");
+    period.append(basisLabel, resetDates);
     const completedToggle = document.createElement("label");
     completedToggle.className = "opus-jira-export-completed-toggle";
     const completedCheckbox = document.createElement("input");
@@ -9846,7 +9856,6 @@ function openJiraExportModal() {
         statusSummary.textContent = allStatusCheckbox.checked ? "To-Do Status · 전체"
             : `To-Do Status · ${selectedTodoStatuses.size}개 선택`;
         renderTasks();
-        renderPreview();
     };
     for (const state of exportStatusOptions) {
         const label = document.createElement("label");
@@ -9870,7 +9879,7 @@ function openJiraExportModal() {
         applyStatusFilter();
     });
     statusFilter.append(statusSummary, statusOptions);
-    filters.append(basisLabel, dateRange, statusFilter, completedToggle, collapseToggle);
+    filters.append(period, dateRange, statusFilter, completedToggle, collapseToggle);
     const taskSelectionActions = document.createElement("div");
     taskSelectionActions.className = "opus-jira-export-task-actions";
     taskSelectionActions.setAttribute("role", "group");
@@ -9932,6 +9941,36 @@ function openJiraExportModal() {
     previewActions.append(editButton, jsonEditButton, memoButton, formatSelect);
     previewHeading.append(previewTitle, previewActions);
     previewPanel.appendChild(previewHeading);
+    const sortBar = document.createElement("div");
+    sortBar.className = "opus-jira-export-sort";
+    const sortSelect = document.createElement("select");
+    sortSelect.setAttribute("aria-label", dashboardCaption("미리보기 정렬"));
+    const sortNames = new Map([["", "선택한 순서"], ["todo", "할 일 이름"], ["description", "티켓 제목"],
+        ["ticket", "Ticket No."], ["dueDate", "완료 예정일"], ["createdAt", "To-Do 등록일"], ["status", "To-Do Status"]]);
+    for (const field of JIRA_EXPORT_FIELDS) {
+        if (field.key !== "number" && !sortNames.has(field.key)) sortNames.set(field.key, field.label);
+    }
+    for (const [key, label] of sortNames) {
+        const option = document.createElement("option");
+        option.value = key;
+        option.textContent = dashboardCaption(label);
+        sortSelect.appendChild(option);
+    }
+    const directionButton = document.createElement("button");
+    directionButton.type = "button";
+    sortBar.append(document.createTextNode(dashboardCaption("정렬")), sortSelect, directionButton);
+    const removeSelect = document.createElement("select");
+    removeSelect.setAttribute("aria-label", dashboardCaption("미리보기에서 빼기"));
+    sortBar.appendChild(removeSelect);
+    previewPanel.appendChild(sortBar);
+    function changeSort(key) {
+        const next = key === "number" ? "" : key;
+        jiraSortDirection = next && next === jiraSortKey && jiraSortDirection === "asc" ? "desc" : "asc";
+        jiraSortKey = next;
+        renderPreview();
+    }
+    sortSelect.addEventListener("change", () => changeSort(sortSelect.value));
+    directionButton.addEventListener("click", () => changeSort(jiraSortKey));
     const editHelp = document.createElement("p");
     editHelp.className = "opus-jira-edit-help";
     editHelp.textContent = "셀 더블클릭 또는 내용 편집 · 수정값은 현재 Export에만 적용됩니다. 원본 노트는 변경하지 않습니다. 미리보기는 최대 30행입니다.";
@@ -9981,7 +10020,15 @@ function openJiraExportModal() {
         return true;
     }
     const filteredTasks = () => exportSourceTasks.filter(matchesExportFilters);
-    const selectedTasks = (matching = filteredTasks()) => matching.filter(task => selectedTaskIds.has(task.id));
+    const tasksById = new Map(exportSourceTasks.map(task => [task.id, task]));
+    const selectedTasks = () => Array.from(selectedTaskIds, id => tasksById.get(id));
+    function removePreviewRow(task) {
+        for (const member of task.jiraExportMembers || [task]) selectedTaskIds.delete(member.id);
+        const scrollTop = taskList.scrollTop;
+        renderTasks();
+        taskList.scrollTop = scrollTop;
+        renderPreview();
+    }
     function setFilteredTaskSelection(checked) {
         const matching = filteredTasks();
         for (const task of matching) {
@@ -10028,9 +10075,18 @@ function openJiraExportModal() {
         if (!jiraSortKey || jiraSortKey === "number") return tasks;
         const field = JIRA_EXPORT_FIELDS.find(item => item.key === jiraSortKey);
         if (!field) return tasks;
-        return tasks.map((task, index) => ({ task, index, value: jiraExportValue(field, task, index) }))
+        const collator = new Intl.Collator(dashboardLocaleTag(), { numeric: true, sensitivity: "base" });
+        return tasks.map((task, index) => {
+            let value = String(jiraExportValue(field, task, index) ?? "").trim();
+            if (field.key === "todo" && task.jiraExportMembers) value = value.replace(/^1\.\s+/, "");
+            if (["dueDate", "createdAt", "completedAt"].includes(field.key)) {
+                value = value.split(/\r?\n/).filter(Boolean).sort()[0] || "";
+            }
+            return { task, index, value };
+        })
             .sort((left, right) => {
-                const compared = String(left.value || "").localeCompare(String(right.value || ""), "ko", { numeric: true, sensitivity: "base" });
+                if (Boolean(left.value) !== Boolean(right.value)) return left.value ? -1 : 1;
+                const compared = collator.compare(left.value, right.value);
                 return (jiraSortDirection === "asc" ? compared : -compared) || left.index - right.index;
             }).map(item => item.task);
     };
@@ -10405,13 +10461,38 @@ function openJiraExportModal() {
         document.body.appendChild(memoBackdrop);
         renderMemoTickets();
     }
+    function syncFilterActions(matching) {
+        resetDates.disabled = !startDate && !endDate;
+        selectAllTasks.disabled = matching.every(task => selectedTaskIds.has(task.id));
+        clearAllTasks.disabled = !matching.some(task => selectedTaskIds.has(task.id));
+    }
     function renderPreview() {
-        const matching = filteredTasks();
-        const selected = selectedTasks(matching);
-        selectAllTasks.disabled = selected.length === matching.length;
-        clearAllTasks.disabled = selected.length === 0;
+        syncFilterActions(filteredTasks());
+        sortSelect.value = jiraSortKey;
+        directionButton.disabled = !jiraSortKey;
+        directionButton.textContent = dashboardCaption(jiraSortDirection === "asc" ? "↑ 오름차순" : "↓ 내림차순");
+        const selected = selectedTasks();
         const tasks = exportTasks();
         const fields = orderedFields();
+        // The table is capped at 30 rows. Other formats have no individual row controls.
+        removeSelect.hidden = !tasks.length || (exportFormat === "table" && tasks.length <= 30 && fields.length > 0);
+        removeSelect.replaceChildren();
+        if (!removeSelect.hidden) {
+            const placeholder = document.createElement("option");
+            placeholder.textContent = dashboardCaption("미리보기에서 빼기");
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            removeSelect.appendChild(placeholder);
+            tasks.forEach((task, index) => {
+                const option = document.createElement("option");
+                option.textContent = [index + 1, task.ticketId, String(task.text || "").split("\n")[0].slice(0, 60)].filter(Boolean).join(" · ");
+                removeSelect.appendChild(option);
+            });
+            removeSelect.onchange = () => {
+                const row = tasks[removeSelect.selectedIndex - 1];
+                if (row) removePreviewRow(row);
+            };
+        }
         const memoCount = [...new Set(tasks.map(memoKey))].filter(key => String(jiraMemoValues.get(key) || "").trim()).length;
         const editedCount = tasks.reduce((count, task) => count + new Set(task.jiraEditedFields || []).size, 0);
         const ticketCount = tasks.filter(task => String(task.ticketId || "").trim()).length;
@@ -10447,7 +10528,20 @@ function openJiraExportModal() {
             preview.replaceChildren(pre);
         } else {
             preview.innerHTML = buildJiraExportPayload(tasks.slice(0, 30), fields).html;
+            const actionHeader = document.createElement("th");
+            actionHeader.textContent = dashboardCaption("빼기");
+            preview.querySelector("thead tr").prepend(actionHeader);
             preview.querySelectorAll("tbody tr").forEach((row, index) => {
+                const task = tasks[index];
+                const actionCell = document.createElement("td");
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.textContent = task.groupedTaskCount > 1 ? "× " + task.groupedTaskCount : "×";
+                remove.title = dashboardCaption("미리보기에서 빼기") + " · " + (task.ticketId || task.text) + " (" + (task.groupedTaskCount || 1) + ")";
+                remove.setAttribute("aria-label", remove.title);
+                remove.addEventListener("click", () => removePreviewRow(task));
+                actionCell.appendChild(remove);
+                row.prepend(actionCell);
                 row.dataset.jiraRow = jiraExportRowKey(tasks[index]);
                 row.querySelectorAll("td[data-jira-field]").forEach(cell => {
                     const key = cell.dataset.jiraField;
@@ -10467,11 +10561,7 @@ function openJiraExportModal() {
                 th.classList.add("opus-jira-sortable-header");
                 th.title = "클릭하여 이 필드로 정렬";
                 if (jiraSortKey === key) th.dataset.sortDirection = jiraSortDirection;
-                th.addEventListener("click", () => {
-                    if (jiraSortKey === key) jiraSortDirection = jiraSortDirection === "asc" ? "desc" : "asc";
-                    else { jiraSortKey = key; jiraSortDirection = "asc"; }
-                    renderPreview();
-                });
+                th.addEventListener("click", () => changeSort(key));
             });
         }
     }
@@ -10507,6 +10597,7 @@ function openJiraExportModal() {
         });
     }
     function renderTasks(matching = filteredTasks()) {
+        syncFilterActions(matching);
         taskList.innerHTML = "";
         const groups = new Map();
         matching.forEach(task => {
@@ -10607,11 +10698,16 @@ function openJiraExportModal() {
     document.addEventListener("keydown", keyHandler);
     selectAllTasks.addEventListener("click", () => setFilteredTaskSelection(true));
     clearAllTasks.addEventListener("click", () => setFilteredTaskSelection(false));
-    taskSearch.addEventListener("input", () => { keyword = taskSearch.value; renderTasks(); renderPreview(); });
-    basisSelect.addEventListener("change", () => { dateBasis = basisSelect.value; renderTasks(); renderPreview(); });
-    startInput.addEventListener("change", () => { startDate = startInput.value; renderTasks(); renderPreview(); });
-    endInput.addEventListener("change", () => { endDate = endInput.value; renderTasks(); renderPreview(); });
-    completedCheckbox.addEventListener("change", () => { excludeCompleted = completedCheckbox.checked; renderTasks(); renderPreview(); });
+    taskSearch.addEventListener("input", () => { keyword = taskSearch.value; renderTasks(); });
+    basisSelect.addEventListener("change", () => { dateBasis = basisSelect.value; renderTasks(); });
+    startInput.addEventListener("change", () => { startDate = startInput.value; renderTasks(); });
+    endInput.addEventListener("change", () => { endDate = endInput.value; renderTasks(); });
+    resetDates.addEventListener("click", () => {
+        startInput.value = startDate = "";
+        endInput.value = endDate = "";
+        renderTasks();
+    });
+    completedCheckbox.addEventListener("change", () => { excludeCompleted = completedCheckbox.checked; renderTasks(); });
     collapseCheckbox.addEventListener("change", () => { collapseSameTicket = collapseCheckbox.checked; renderPreview(); });
     memoButton.addEventListener("click", openMemoEditor);
     editButton.addEventListener("click", () => openExportCellEditor());

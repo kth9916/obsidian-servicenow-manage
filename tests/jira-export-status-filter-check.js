@@ -36,6 +36,7 @@ const open = Function("todoItems", initialization + "\n" + `
             keyword = query; selectedTodoStatuses = new Set(statuses); excludeCompleted = exclude;
         },
         choose(id) { selectedTaskIds.add(id); },
+        removePreviewRow,
         setFilteredTaskSelection,
         visible() { return filteredTasks().map(task => task.id); },
         preview() { return selectedTasks().map(task => task.id); }
@@ -67,17 +68,23 @@ bulk.choose(3);
 narrow();
 assert.deepEqual(bulk.visible(), [0, 1], "date, search, status, and completed filters determine the scope together");
 bulk.setFilteredTaskSelection(true);
-assert.deepEqual(bulk.preview(), [0, 1]);
+assert.deepEqual(bulk.preview(), [2, 3, 0, 1]);
 widen();
-assert.deepEqual(bulk.preview(), [0, 1, 2, 3], "select all leaves hidden tasks in both selected and unselected states unchanged");
+assert.deepEqual(bulk.preview(), [2, 3, 0, 1], "filtered bulk selection appends without changing earlier selections");
 narrow();
 bulk.setFilteredTaskSelection(false);
-assert.deepEqual(bulk.preview(), []);
+assert.deepEqual(bulk.preview(), [2, 3]);
 widen();
 assert.deepEqual(bulk.preview(), [2, 3], "clear removes only visible tasks, including when a hidden task belongs to the same ticket");
 bulk.setFilters("no results", statuses, false);
+assert.deepEqual(bulk.preview(), [2, 3]);
+bulk.removePreviewRow({ id: 2 });
+bulk.choose(2);
+assert.deepEqual(bulk.preview(), [3, 2], "reselecting moves an item to the end");
 bulk.setFilteredTaskSelection(false);
 bulk.setFilteredTaskSelection(true);
 widen();
-assert.deepEqual(bulk.preview(), [2, 3], "neither bulk action changes selection when the filtered list is empty");
+assert.deepEqual(bulk.preview(), [3, 2], "neither bulk action changes selection when the filtered list is empty");
+bulk.removePreviewRow({ jiraExportMembers: [{id: 3}, {id: 2}] });
+assert.deepEqual(bulk.preview(), []);
 console.log("Jira Export filter checks passed: empty default, combined filters, and bulk selection and clearing limited to matching tasks.");

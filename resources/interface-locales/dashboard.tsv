@@ -249,6 +249,13 @@ Jira Export 메모 입력	Jira Export memo	Ghi chú Jira Export
 클릭하여 이 필드로 정렬	Click to sort by this field	Bấm để sắp xếp theo trường này
 {{0}} 위로 이동	Move {{0}} up	Chuyển {{0}} lên
 {{0}} 아래로 이동	Move {{0}} down	Chuyển {{0}} xuống
+빼기	Remove	Bỏ
+미리보기에서 빼기	Remove from preview	Xóa khỏi bản xem trước
+날짜 초기화	Clear dates	Xóa ngày
+미리보기 정렬	Preview sort order	Thứ tự sắp xếp bản xem trước
+선택한 순서	Selection order	Thứ tự đã chọn
+할 일 이름	To-Do name	Tên việc cần làm
+티켓 제목	Ticket title	Tiêu đề phiếu
 현재 필터 결과	Current filter results	Kết quả lọc hiện tại
 전체 선택	Select all	Chọn tất cả
 전체 해제	Clear selection	Bỏ chọn tất cả
