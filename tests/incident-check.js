@@ -18,6 +18,15 @@ const method = name => {
 vm.runInContext('api = {'+['fetchTicketMetadata', 'updateTicketMetadata', 'rootTicketIdFromPathStructure', 'analysisTemplatePath'].map(method).join(',')+'}', context);
 const run = expression => vm.runInContext(expression, context);
 (async () => {
+  const lookup = run('api.fetchTicketMetadata');
+  const mock = {
+    serviceNowTableForTicket: () => "task",
+    apiGet: async () => ({ result: [{ state: "Resolved", sys_id: "fixture", close_notes: { display_value: "Resolved details" } }] })
+  };
+  assert.equal((await lookup.call(mock, "SR0000000")).resolution, "Resolved details");
+  for (const id of ["CR0000000", "INC0000000"]) {
+    assert(!Object.hasOwn(await lookup.call(mock, id), "resolution"));
+  }
   assert.equal(run('normalizeTicketId(" inc0000000 ")'), 'INC0000000');
   assert.equal(run('ticketCategory("INC0000000")'), 'INC');
   assert.equal(run('normalizeTicketId("INCbad")'), '');

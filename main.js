@@ -3053,7 +3053,9 @@ AI 채팅에 붙여넣을 용어 규칙을 복사했습니다.|Copied the terms 
 용어 규칙을 복사하지 못했습니다.|Could not copy the terms.|Không sao chép được thuật ngữ.
 티켓 설명 기본 번역 언어|Default translation language for ticket descriptions|Ngôn ngữ dịch mặc định cho mô tả phiếu
 티켓 설명 자동 번역|Translate ticket descriptions automatically|Tự động dịch mô tả phiếu
-기본은 꺼짐입니다. 켜면 티켓 등록·갱신 때 미번역 Description만 요청합니다. 전체·일일 갱신도 월 번역 사용량에 포함됩니다.|Off by default. Enable to translate only missing descriptions on ticket creation or refresh. Bulk and daily refreshes count toward monthly usage.|Mặc định tắt. Khi bật, chỉ dịch mô tả chưa dịch khi tạo hoặc cập nhật phiếu. Cập nhật hàng loạt và hằng ngày được tính vào mức sử dụng hằng tháng.
+기본은 꺼짐입니다. 켜면 티켓 등록·갱신 때 미번역 Description과 SR Resolution을 요청합니다. 전체·일일 갱신도 월 번역 사용량에 포함됩니다.|Off by default. Enable to translate only missing descriptions and SR resolutions on ticket creation or refresh. Bulk and daily refreshes count toward monthly usage.|Mặc định tắt. Khi bật, chỉ dịch mô tả và nội dung giải quyết SR chưa dịch khi tạo hoặc cập nhật phiếu. Cập nhật hàng loạt và hằng ngày được tính vào mức sử dụng hằng tháng.
+Resolution 펼치기|Show resolution|Hiện nội dung giải quyết
+Resolution이 아직 번역되지 않았습니다.|The resolution has not been translated yet.|Nội dung giải quyết chưa được dịch.
 화면의 기본 언어와 별개입니다. 위 자동 번역을 켠 경우에만 자동 갱신에 적용됩니다.|Separate from the interface language. Applies to automatic refreshes only when automatic translation above is enabled.|Độc lập với ngôn ngữ giao diện. Chỉ áp dụng khi đã bật tự động dịch ở trên.
 설명 자동 번역 설정을 저장하지 못했습니다.|Could not save the automatic description translation setting.|Không lưu được cài đặt tự động dịch mô tả.
 자동 번역 안 함|Do not translate automatically|Không tự động dịch
@@ -5144,10 +5146,15 @@ function automaticDescriptionTarget(settings) {
   return settings?.autoTranslateTicketDescription === true ? descriptionTranslationLanguage(settings.defaultDescriptionLanguage) : "";
 }
 
+function missingTicketTexts(id, ticket, target) {
+  const fields = id.startsWith("SR") ? ["description", "resolution"] : ["description"];
+  return fields.filter(field => String(ticket?.[field] || "").trim() && !ticket.translations?.[field]?.[target]);
+}
+
 function renderDescriptionAutoTranslationToggle(container, plugin) {
   new Setting(container)
     .setName("티켓 설명 자동 번역")
-    .setDesc("기본은 꺼짐입니다. 켜면 티켓 등록·갱신 때 미번역 Description만 요청합니다. 전체·일일 갱신도 월 번역 사용량에 포함됩니다.")
+    .setDesc("기본은 꺼짐입니다. 켜면 티켓 등록·갱신 때 미번역 Description과 SR Resolution을 요청합니다. 전체·일일 갱신도 월 번역 사용량에 포함됩니다.")
     .addToggle(toggle => toggle.setValue(plugin.settings.autoTranslateTicketDescription === true)
       .onChange(async enabled => {
         toggle.setDisabled(true);
@@ -8597,12 +8604,18 @@ class TodoDetailEntryModal extends Modal {
         description.createEl("summary", { text: "Description 펼치기" });
         description.createEl("pre", { text: longDescription });
       }
+      if (ticket?.resolution && this.task.ticketId.startsWith("SR")) {
+        const resolution = context.createEl("details", { cls: "clt-todo-context-details" });
+        resolution.createEl("summary", { text: "Resolution 펼치기" });
+        resolution.createEl("pre", { text: ticket.resolution });
+      }
       const translatedShort = ticket?.translations?.shortDescription?.ko || "";
       const translatedDescription = ticket?.translations?.description?.ko || "";
-      if (translatedShort || translatedDescription) {
+      const translatedResolution = ticket?.translations?.resolution?.ko || "";
+      if (translatedShort || translatedDescription || translatedResolution) {
         const translation = context.createEl("details", { cls: "clt-todo-context-details" });
         translation.createEl("summary", { text: "한국어 번역 펼치기" });
-        translation.createEl("pre", { text: [translatedShort, translatedDescription].filter(Boolean).join("\n\n") });
+        translation.createEl("pre", { text: [translatedShort, translatedDescription, translatedResolution && "Resolution:\n" + translatedResolution].filter(Boolean).join("\n\n") });
       }
     }
 
@@ -8818,15 +8831,13 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
 
   renderSummary(container, ticket) {
     const previous = container.querySelector(".clt-sn-summary");
-    const descriptionOpen = previous?.querySelector(".clt-sn-description-body")?.style.display === "block";
+    const openFields = new Set(["description", "resolution"].filter(field =>
+      previous?.querySelector("[data-summary-field=" + field + "] .clt-sn-description-body")?.style.display === "block"));
     const summary = container.createDiv({ cls: "clt-sn-summary" });
     if (previous) previous.replaceWith(summary);
     const selectedLanguage = this.state.language === "original" ? "" : this.state.language;
     const translatedShortDescription = selectedLanguage
       ? ticket.translations?.shortDescription?.[selectedLanguage] || ""
-      : "";
-    const translatedDescription = selectedLanguage
-      ? ticket.translations?.description?.[selectedLanguage] || ""
       : "";
     const shortSection = summary.createDiv({ cls: "clt-sn-summary-section" });
     shortSection.createDiv({ cls: "clt-sn-summary-label", text: "Short description" });
@@ -8842,10 +8853,14 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
     } else if (selectedLanguage && ticket.shortDescription) {
       shortSection.createDiv({ cls: "clt-sn-translation-missing", text: "Short description이 아직 번역되지 않았습니다." });
     }
-    if (ticket.description) {
+    for (const field of ["description", "resolution"]) {
+      if (!ticket[field] || (field === "resolution" && !this.ticketId.startsWith("SR"))) continue;
+      const descriptionOpen = openFields.has(field);
+      const translatedDescription = selectedLanguage && ticket.translations?.[field]?.[selectedLanguage];
       const descriptionSection = summary.createDiv({ cls: "clt-sn-summary-section clt-sn-description-section" });
+      descriptionSection.dataset.summaryField = field;
       const descriptionHeader = descriptionSection.createDiv({ cls: "clt-sn-description-header" });
-      descriptionHeader.createDiv({ cls: "clt-sn-summary-label", text: "Description" });
+      descriptionHeader.createDiv({ cls: "clt-sn-summary-label", text: field === "resolution" ? "Resolution" : "Description" });
       const toggleDescription = descriptionHeader.createEl("button", { cls: "clt-sn-collapse-button", text: descriptionOpen ? "내용 접기" : "내용 펼치기" });
       const descriptionBody = descriptionSection.createDiv({ cls: "clt-sn-description-body" });
       descriptionBody.style.display = descriptionOpen ? "block" : "none";
@@ -8856,11 +8871,11 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       });
       descriptionBody.createEl("pre", {
         cls: translatedDescription ? "clt-sn-translation" : "",
-        text: translatedDescription || ticket.description
+        text: translatedDescription || ticket[field]
       });
       if (translatedDescription) {
         const originalToggle = descriptionBody.createEl("button", { cls: "clt-sn-original-button", text: "원문 보기" });
-        const originalDescription = descriptionBody.createEl("pre", { cls: "clt-sn-original-content", text: ticket.description });
+        const originalDescription = descriptionBody.createEl("pre", { cls: "clt-sn-original-content", text: ticket[field] });
         originalDescription.style.display = "none";
         originalToggle.addEventListener("click", () => {
           const isOpen = originalDescription.style.display !== "none";
@@ -8868,7 +8883,7 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
           originalToggle.setText(isOpen ? "원문 보기" : "원문 닫기");
         });
       } else if (selectedLanguage) {
-        descriptionBody.createDiv({ cls: "clt-sn-translation-missing", text: "Description이 아직 번역되지 않았습니다." });
+        descriptionBody.createDiv({ cls: "clt-sn-translation-missing", text: field === "resolution" ? "Resolution이 아직 번역되지 않았습니다." : "Description이 아직 번역되지 않았습니다." });
       }
     }
   }
@@ -8969,6 +8984,9 @@ class WorkNotesRenderChild extends MarkdownRenderChild {
       `Short description: ${shortDescription || "(제목 없음)"}`
     ];
     if (description) lines.push("", "Description:", description);
+    if (this.ticketId.startsWith("SR") && ticket.resolution) {
+      lines.push("", "Resolution:", (selectedLanguage && ticket.translations?.resolution?.[selectedLanguage]) || ticket.resolution);
+    }
     lines.push(
       "",
       `표시 순서: ${this.state.sort === "asc" ? "오래된순" : "최신순"}`,
@@ -15125,7 +15143,7 @@ class CltServiceNowWorkNotes extends Plugin {
     const promptState = this.getTicketAiPromptState(ticketId);
     el.addClass("clt-sn-ticket-status");
     const ticket = this.ticketWithRootDefaults(ticketId);
-    if (ticket?.shortDescription || ticket?.description) {
+    if (ticket?.shortDescription || ticket?.description || (ticketId.startsWith("SR") && ticket?.resolution)) {
       const summary = el.createDiv({ cls: "clt-ticket-summary" });
       if (ticket.shortDescription) {
         summary.createDiv({ cls: "clt-sn-summary-label", text: "Short Description" });
@@ -15136,16 +15154,23 @@ class CltServiceNowWorkNotes extends Plugin {
         originalDescription.createEl("summary", { text: "Description 펼치기" });
         originalDescription.createEl("pre", { text: ticket.description });
       }
+      if (ticketId.startsWith("SR") && ticket.resolution) {
+        const resolution = summary.createEl("details", { cls: "clt-ticket-summary-details" });
+        resolution.createEl("summary", { text: "Resolution 펼치기" });
+        resolution.createEl("pre", { text: ticket.resolution });
+      }
       const languages = new Set([
         this.settings?.defaultDescriptionLanguage,
         ...Object.keys(ticket.translations?.shortDescription || {}),
-        ...Object.keys(ticket.translations?.description || {})
+        ...Object.keys(ticket.translations?.description || {}),
+        ...Object.keys(ticket.translations?.resolution || {})
       ]);
       for (const language of languages) {
         if (!language) continue;
         const translatedShort = ticket.translations?.shortDescription?.[language] || "";
         const translatedDescription = ticket.translations?.description?.[language] || "";
-        if (!translatedShort && !translatedDescription) continue;
+        const translatedResolution = ticket.resolution && ticket.translations?.resolution?.[language];
+        if (!translatedShort && !translatedDescription && !translatedResolution) continue;
         const languageLabel = language === "ko" ? "한국어" : language === "vi" ? "베트남어" : language === "en" ? "영어" : language;
         const translation = summary.createEl("details", { cls: "clt-ticket-translation-details" });
         translation.createEl("summary", { text: `${languageLabel} 번역 펼치기` });
@@ -15156,6 +15181,10 @@ class CltServiceNowWorkNotes extends Plugin {
         if (translatedDescription) {
           translation.createDiv({ cls: "clt-sn-summary-label", text: "Description" });
           translation.createEl("pre", { cls: "clt-sn-translation", text: translatedDescription });
+        }
+        if (translatedResolution) {
+          translation.createDiv({ cls: "clt-sn-summary-label", text: "Resolution" });
+          translation.createEl("pre", { cls: "clt-sn-translation", text: translatedResolution });
         }
       }
     }
@@ -15288,7 +15317,8 @@ class CltServiceNowWorkNotes extends Plugin {
         translations: oldById.get(entry.id)?.translations || entry.translations || {}
       }));
       fresh.translations = {};
-      for (const field of ["shortDescription", "description"]) {
+      if (normalized.startsWith("SR") && !Object.hasOwn(fresh, "resolution")) fresh.resolution = previousTicket.resolution;
+      for (const field of ["shortDescription", "description", "resolution"]) {
         if (fresh[field] === previousTicket[field] && previousTicket.translations?.[field]) {
           fresh.translations[field] = previousTicket.translations[field];
         }
@@ -17016,6 +17046,7 @@ class CltServiceNowWorkNotes extends Plugin {
       sysId,
       shortDescription: fieldValue(detail.short_description),
       description: fieldValue(detail.description),
+      ...(ticketId.startsWith("SR") && Object.hasOwn(record, "close_notes") ? { resolution: fieldValue(record.close_notes) } : {}),
       state: fieldValue(detail.state),
       ...metadata,
       assignmentGroup: metadata.assignmentGroup || fieldValue(detail.assignment_group),
@@ -17045,6 +17076,7 @@ class CltServiceNowWorkNotes extends Plugin {
     if (!state) throw new Error(`${ticketId} 상태를 확인할 수 없습니다.`);
     return { state, sysId, table, ...extractTicketMetadata(record),
       ...(Object.hasOwn(record, "description") ? { description: fieldValue(record.description) } : {}),
+      ...(ticketId.startsWith("SR") && Object.hasOwn(record, "close_notes") ? { resolution: fieldValue(record.close_notes) } : {}),
       ...(ticketCategory(ticketId)==="INC"?{incidentFields:incidentMetadata(record)}:{}) };
   }
 
@@ -17119,10 +17151,13 @@ class CltServiceNowWorkNotes extends Plugin {
       const result = await this.applyTicketState(normalized, state, file);
       result.metadataChanged = metadataChanged;
       const stored = this.data.tickets[normalized] || { ticketId: normalized, entries: [] };
-      // Leave the full sync's newer description in place if it completed during this lookup.
-      if (beforeLookup === this.data.tickets[normalized] && Object.hasOwn(metadata, "description") && stored.description !== metadata.description) {
-        stored.description = metadata.description;
-        if (stored.translations?.description) delete stored.translations.description;
+      // A concurrent full refresh takes precedence; omitted fields are not deletions.
+      if (beforeLookup === this.data.tickets[normalized]) {
+        for (const field of ["description", "resolution"]) {
+          if (!Object.hasOwn(metadata, field) || stored[field] === metadata[field]) continue;
+          stored[field] = metadata[field];
+          if (stored.translations) delete stored.translations[field];
+        }
       }
       stored.state = state;
       stored.entries = (stored.entries || []).filter((entry) => entry.type !== "Field Change");
@@ -17237,7 +17272,8 @@ class CltServiceNowWorkNotes extends Plugin {
         translations: oldById.get(entry.id)?.translations || entry.translations || {}
       }));
       fresh.translations = {};
-      for (const field of ["shortDescription", "description"]) {
+      if (normalized.startsWith("SR") && !Object.hasOwn(fresh, "resolution")) fresh.resolution = previous.resolution;
+      for (const field of ["shortDescription", "description", "resolution"]) {
         if (fresh[field] === previous[field] && previous.translations?.[field]) {
           fresh.translations[field] = previous.translations[field];
         }
@@ -17545,7 +17581,7 @@ class CltServiceNowWorkNotes extends Plugin {
     const target = automaticDescriptionTarget(this.settings);
     const ticket = this.data.tickets[ticketId];
     if (this.syncDisposed || this.descriptionProviderRetryAt > Date.now()
-        || !target || this.translating?.has(`${ticketId}:${target}`) || !String(ticket?.description || "").trim() || ticket.translations?.description?.[target]) return;
+        || !target || this.translating?.has(`${ticketId}:${target}`) || !missingTicketTexts(ticketId, ticket, target).length) return;
     this.descriptionTranslationQueue ||= new Set();
     this.descriptionTranslationQueue.add(ticketId);
     return this.drainTicketDescriptionTranslations();
@@ -17562,13 +17598,15 @@ class CltServiceNowWorkNotes extends Plugin {
         queue.delete(ticketId);
         const target = automaticDescriptionTarget(this.settings);
         const ticket = this.data.tickets[ticketId];
-        if (!target || !String(ticket?.description || "").trim() || ticket.translations?.description?.[target]) continue;
+        if (!target || !missingTicketTexts(ticketId, ticket, target).length) continue;
         try {
           translate ||= await this.ensureTranslateApi();
           if (!translate.api || translate.reason || !translate.api.canTranslate) { queue.clear(); break; }
           const canStart = () => !this.syncDisposed && !this.translating?.has(`${ticketId}:${target}`) && automaticDescriptionTarget(this.settings) === target;
           if (!canStart()) continue;
-          if (await this.translateMissingTicketDescription(ticketId, target, translate.api, { canStart })) this.publishWorkNoteTranslation(ticketId, target);
+          for (const field of missingTicketTexts(ticketId, ticket, target)) {
+            if (await this.translateMissingTicketDescription(ticketId, target, translate.api, { canStart, field })) this.publishWorkNoteTranslation(ticketId, target);
+          }
         } catch (error) {
           // ServiceNow has already succeeded; retry missing translations on a later refresh.
           if (error.translationProviderBlocked) this.descriptionProviderRetryAt = Date.now() + 60_000;
@@ -17587,12 +17625,12 @@ class CltServiceNowWorkNotes extends Plugin {
     return this.descriptionTranslationWorker;
   }
 
-  async translateMissingTicketDescription(ticketId, target, api, { canStart = () => !this.syncDisposed } = {}) {
-    const ticket = this.data.tickets[ticketId], source = ticket?.description;
-    if (this.syncDisposed || !String(source || "").trim() || ticket.translations?.description?.[target]) return false;
+  async translateMissingTicketDescription(ticketId, target, api, { field = "description", canStart = () => !this.syncDisposed } = {}) {
+    const ticket = this.data.tickets[ticketId], source = ticket?.[field];
+    if (this.syncDisposed || !String(source || "").trim() || ticket.translations?.[field]?.[target]) return false;
     this.descriptionTranslationJobs ||= new Map();
     const jobs = this.descriptionTranslationJobs;
-    const key = `${ticketId}:${target}`, pending = jobs.get(key);
+    const key = `${ticketId}:${target}` + (field === "resolution" ? ":resolution" : ""), pending = jobs.get(key);
     if (pending?.source === source) return pending.job;
     const job = Promise.resolve().then(async () => {
       if (!canStart()) return false;
@@ -17604,16 +17642,16 @@ class CltServiceNowWorkNotes extends Plugin {
         throw error;
       }
       const latest = this.data.tickets[ticketId];
-      if (this.syncDisposed || latest?.description !== source || latest.translations?.description?.[target]) return false;
+      if (this.syncDisposed || latest?.[field] !== source || latest.translations?.[field]?.[target]) return false;
       latest.translations ||= {};
-      latest.translations.description ||= {};
+      latest.translations[field] ||= {};
       const translated = restoreUrls(output.translation, urls);
-      latest.translations.description[target] = translated;
+      latest.translations[field][target] = translated;
       try { await this.savePluginData(); }
       catch (error) {
         const current = this.data.tickets[ticketId];
-        if (current?.description === source && current.translations?.description?.[target] === translated) {
-          delete current.translations.description[target];
+        if (current?.[field] === source && current.translations?.[field]?.[target] === translated) {
+          delete current.translations[field][target];
         }
         throw error;
       }
@@ -17660,6 +17698,7 @@ class CltServiceNowWorkNotes extends Plugin {
       };
       addEntries(options.priorityEntryIds?.length ? options.priorityEntryIds : options.renderedEntryIds?.slice(0, 1));
       units.push({ field: "shortDescription", label: "Short description" }, { field: "description", label: "Description" });
+      if (ticketId.startsWith("SR") && ticket.resolution) units.push({ field: "resolution", label: "Resolution" });
       addEntries(options.renderedEntryIds);
       addEntries(entries.keys());
 
@@ -17688,8 +17727,10 @@ class CltServiceNowWorkNotes extends Plugin {
         if (pending.length) progress = this.startTranslationProgress?.(pending.length);
       }
       if (cli) {
-        const pendingDescription = this.descriptionTranslationJobs?.get(key);
-        if (pendingDescription) await pendingDescription.job.catch(() => {});
+        for (const jobKey of [key, key + ":resolution"]) {
+          const pending = this.descriptionTranslationJobs?.get(jobKey);
+          if (pending) await pending.job.catch(() => {});
+        }
         const requests = units.map(unit => ({ unit, source: resolveUnit(unit)?.[unit.field || "content"] }))
           .filter(({ unit, source }) => String(source || "").trim() && !cached(resolveUnit(unit), unit.field));
         try {
@@ -17737,8 +17778,8 @@ class CltServiceNowWorkNotes extends Plugin {
             }
             if (this.syncDisposed) break;
           }
-          if (field === "description" && !existing) {
-            if (await this.translateMissingTicketDescription(ticketId, target, translate.api)) {
+          if ((field === "description" || field === "resolution") && !existing) {
+            if (await this.translateMissingTicketDescription(ticketId, target, translate.api, { field })) {
               completed++;
               progress?.advance();
               this.publishWorkNoteTranslation(ticketId, target);

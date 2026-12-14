@@ -47,6 +47,37 @@ function fixture(language = "ko") {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
+  {
+    const { p, calls } = fixture();
+    const sr = p.data.tickets[b];
+    sr.translations = { description: { ko: "existing" } };
+    p.fetchTicketMetadata = async () => ({ state: "Resolved", resolution: "Resolution one" });
+    await p.syncTicketStatus(b);
+    await p.descriptionTranslationWorker;
+    assert.deepEqual(calls.map(call => call.text), ["Resolution one"]);
+    assert(sr.translations.resolution.ko);
+    await p.queueTicketDescriptionTranslation(b);
+    assert.equal(calls.length, 1);
+    p.settings.autoTranslateTicketDescription = false;
+    p.fetchTicketMetadata = async () => ({ state: "Resolved", resolution: "Resolution two" });
+    await p.syncTicketStatus(b);
+    assert.equal(sr.translations.resolution, undefined);
+    assert.equal(sr.translations.description.ko, "existing");
+    assert.equal(calls.length, 1);
+    await p.translateMissingTicketDescription(b, "vi", p.api, { field: "resolution" });
+    assert(sr.translations.resolution.vi);
+    assert.equal(calls[1].text, "Resolution two");
+    p.fetchTicketMetadata = async () => ({ state: "Resolved" });
+    await p.syncTicketStatus(b);
+    assert.equal(sr.resolution, "Resolution two");
+    p.fetchTicketMetadata = async () => ({ state: "Open", resolution: "" });
+    await p.syncTicketStatus(b);
+    assert.equal(sr.resolution, "");
+    assert.equal(sr.translations.resolution, undefined);
+    p.settings.autoTranslateTicketDescription = true;
+    Object.assign(p.data.tickets[a], { description: "", resolution: "not an SR" });
+    assert.equal(p.queueTicketDescriptionTranslation(a), undefined);
+  }
   for (const interfaceLanguage of ["ko", "en", "vi"]) {
     const { p, calls } = fixture("ko");
     p.settings.interfaceLanguage = interfaceLanguage;
