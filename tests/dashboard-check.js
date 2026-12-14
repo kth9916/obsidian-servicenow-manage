@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.15";
+const DASHBOARD_RUNTIME_VERSION = "2.11.16";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -3973,7 +3973,7 @@ tr:last-child td {
 .opus-jira-weekly-body .opus-jira-export-preview { max-height: 62vh; }
 .opus-jira-edit-help { color: var(--text-muted); flex: 0 0 auto; font-size: 11px; line-height: 1.5; margin: 4px 0 9px; }
 .opus-jira-export-preview td.is-editable { cursor: text; }
-.opus-jira-export-preview td.is-editable:hover,
+.opus-jira-export-preview td.is-editable:hover:not(:has(.opus-jira-remove-row:hover)),
 .opus-jira-export-preview td.is-editable:focus-visible { outline: 1px solid var(--interactive-accent); outline-offset: -2px; }
 .opus-jira-export-preview td.is-edited { background: color-mix(in srgb, var(--interactive-accent) 9%, var(--background-primary)); box-shadow: inset 3px 0 var(--interactive-accent); }
 .opus-jira-export-ticket-toggle > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4001,18 +4001,42 @@ tr:last-child td {
 }
 
 .opus-jira-export-preview table.has-row-actions {
-    margin-inline-start: 28px;
-    min-width: calc(100% - 28px);
+    margin-inline-start: 36px;
+    min-width: calc(100% - 36px);
     overflow: visible;
 }
 .opus-jira-export-preview .has-row-actions > tbody > tr > td:first-child {
     position: relative;
     overflow: visible;
+    height: 34px;
+    box-sizing: border-box;
+}
+.opus-jira-export-preview .has-row-actions > tbody > tr > td:first-child::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto -1px -36px;
+    width: 36px;
+    border-bottom: 1px solid var(--background-modifier-border);
+    background: var(--background-secondary);
+    pointer-events: none;
+}
+.opus-jira-export-preview .has-row-actions tr:is(:hover, :focus-within) > td {
+    background: color-mix(in srgb, var(--interactive-accent) 9%, var(--background-primary));
+}
+.opus-jira-export-preview .has-row-actions tr:has(.opus-jira-remove-row:is(:hover, :focus-visible)) > td,
+.opus-jira-export-preview .has-row-actions tr:has(.opus-jira-remove-row:is(:hover, :focus-visible)) > td:first-child::before {
+    background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+}
+.opus-jira-export-preview td.is-ticketless {
+    color: var(--text-muted);
+    font-weight: 500;
 }
 .opus-jira-export-preview button.opus-jira-remove-row {
     position: absolute;
-    inset-inline-start: -26px;
-    top: 2px;
+    left: -29px;
+    top: 50%;
+    transform: translateY(-50%);
+    box-sizing: border-box;
     display: grid;
     place-items: center;
     width: 22px;
@@ -4021,22 +4045,24 @@ tr:last-child td {
     min-height: 0;
     padding: 0;
     margin: 0;
-    background: transparent;
+    background: var(--background-primary);
     box-shadow: none;
-    border: none;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 50%;
     color: var(--text-muted);
     cursor: pointer;
 }
 .opus-jira-export-preview button.opus-jira-remove-row::before {
     content: "";
-    width: 12px;
+    width: 10px;
     height: 2px;
     border-radius: 1px;
     background: currentColor;
 }
 .opus-jira-export-preview button.opus-jira-remove-row:is(:hover, :focus-visible) {
-    color: var(--text-error);
-    background: var(--background-modifier-hover);
+    color: var(--background-primary);
+    background: var(--text-error);
+    border-color: var(--text-error);
 }
 
 .opus-jira-export-preview th,
@@ -9388,7 +9414,12 @@ function parseJiraEditableJson(text, tasks, fields) {
     });
 }
 
-function jiraExportValue(field, task, index) {
+function jiraExportValue(field, task, index, display = false) {
+    // Never persist the localized placeholder as a ticket ID or use it for grouping.
+    if (display && field.key === "ticket") {
+        const ticket = jiraExportValue(field, task, index);
+        return String(ticket ?? "").trim() ? ticket : dashboardCaption("티켓번호 없음");
+    }
     if (Object.prototype.hasOwnProperty.call(task.jiraExportValues || {}, field.key)) return task.jiraExportValues[field.key];
     if (task.savedWeeklyRow && field.key !== "number") {
         return field.key === "memo" ? task.jiraMemo ?? "" : task.savedWeeklyRow[field.key] ?? "";
@@ -9461,7 +9492,7 @@ function jiraGroupedTodoDetails(tasks) {
 }
 
 function buildJiraExportPayload(tasks, fields) {
-    const rows = tasks.map((task, index) => fields.map(field => jiraExportValue(field, task, index)));
+    const rows = tasks.map((task, index) => fields.map(field => jiraExportValue(field, task, index, true)));
     const fieldHeader = field => field.jiraLabel || field.label;
     return {
         rows,
@@ -9473,7 +9504,7 @@ function buildJiraExportPayload(tasks, fields) {
 function buildJiraCellTextPayload(tasks, fields) {
     const rows = tasks.map((task, index) => ({
         task,
-        values: Object.fromEntries(fields.map(field => [field.key, jiraExportValue(field, task, index)]))
+        values: Object.fromEntries(fields.map(field => [field.key, jiraExportValue(field, task, index, true)]))
     }));
     const text = rows.map(({ values }, index) => {
         const ticket = values.ticket || "티켓 없음";
@@ -9508,7 +9539,7 @@ function buildJiraCellTextPayload(tasks, fields) {
 }
 
 function buildJiraJsonPayload(tasks, fields) {
-    const rows = tasks.map((task, index) => Object.fromEntries(fields.map(field => [field.jiraLabel || field.label, jiraExportValue(field, task, index)])));
+    const rows = tasks.map((task, index) => Object.fromEntries(fields.map(field => [field.jiraLabel || field.label, jiraExportValue(field, task, index, true)])));
     return { rows, text: JSON.stringify(rows, null, 2) };
 }
 
@@ -10589,7 +10620,10 @@ function openJiraExportModal(savedReport = null) {
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.className = "opus-jira-remove-row";
-                remove.title = dashboardCaption("미리보기에서 빼기") + " · " + (task.ticketId || task.text) + " (" + (task.groupedTaskCount || 1) + ")";
+                const ticket = jiraExportValue(exportFields.find(field => field.key === "ticket"), task, index);
+                const hasTicket = Boolean(String(ticket ?? "").trim());
+                row.querySelector('[data-jira-field="ticket"]')?.classList.toggle("is-ticketless", !hasTicket);
+                remove.title = dashboardCaption("미리보기에서 빼기") + " · #" + (index + 1) + " · " + (hasTicket ? ticket : dashboardCaption("티켓번호 없음"));
                 remove.setAttribute("aria-label", remove.title);
                 remove.addEventListener("click", () => removePreviewRow(task));
                 remove.addEventListener("keydown", event => event.stopPropagation());

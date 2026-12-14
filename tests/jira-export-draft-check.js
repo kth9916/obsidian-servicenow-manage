@@ -2,6 +2,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm"), assert = r
 const source = fs.readFileSync(path.join(__dirname, "..", "resources", "업무현황.md"), "utf8");
 const page = Object.freeze({ file: Object.freeze({ path: "tickets/source.md" }), short_description: "Original description", status: "In Progress" });
 const context = vm.createContext({
+  dashboardCaption: String,
   pages: [{ page }], normalizeValue: value => value == null ? "" : String(value),
   escapeHtml: value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
   escapeAttribute: value => String(value).replaceAll('"', "&quot;")
@@ -44,6 +45,10 @@ assert.equal(context.jiraExportValue(fields[2], rows[2], 2), "Another independen
 assert.equal(context.collapseJiraTasksByTicket(rows).length, 5, "edited display numbers must not regroup unrelated work");
 const table = context.buildJiraExportPayload(rows, fields), text = context.buildJiraCellTextPayload(rows, fields), json = context.buildJiraJsonPayload(rows, fields);
 assert.equal(JSON.stringify(table.rows), JSON.stringify(text.rows));
+const blank = { savedWeeklyRow: { ticket: " " } };
+const ticketField = fields.find(field => field.key === "ticket");
+assert.equal(context.buildJiraExportPayload([blank], [ticketField]).rows[0][0], "티켓번호 없음");
+assert.equal(context.jiraExportValue(ticketField, blank, 0), " ");
 assert.deepEqual(JSON.parse(JSON.stringify(table.rows)), JSON.parse(json.text).map(row => fields.map(field => row[field.label])));
 assert(text.text.includes("Export only") && text.text.includes("Another independent job"));
 assert(!json.text.includes("jiraExportGroupId") && !json.text.includes("jiraExportMembers"));
