@@ -18,6 +18,21 @@ assert(source.includes("state.enabled !== false || exportSourceTasks.some(task =
 assert(source.includes('statusSummary.textContent = "To-Do Status · 전체"'));
 assert(source.includes("allStatusCheckbox.indeterminate"));
 const modal = source.slice(source.indexOf("function openJiraExportModal("), source.indexOf("\nfunction todoCalendarDate("));
+const reset = modal.slice(modal.indexOf('    resetDates.addEventListener("click"'), modal.indexOf('    completedCheckbox.addEventListener("change"'));
+const dates = ["2026-12-07", "2026-12-25"].map(value => ({
+    value, caption: value, ownerDocument: { defaultView: { Event } },
+    dispatchEvent(event) { if (event.type === "input") this.caption = this.value || "empty"; }
+}));
+const clear = Function("startInput", "endInput", `
+    let startDate = startInput.value, endDate = endInput.value, refreshes = 0;
+    const renderTasks = () => refreshes++;
+    const resetDates = { addEventListener(type, fn) { this.click = fn; } };
+    ${reset}
+    resetDates.click();
+    return [startDate, endDate, refreshes];
+`);
+assert.deepEqual(clear(...dates), ["", "", 1]);
+assert.deepEqual(dates.map(input => [input.value, input.caption]), [["", "empty"], ["", "empty"]]);
 const initialization = modal.match(/    const exportSourceTasks = .*\r?\n    const selectedTaskIds = .*;/)?.[0];
 const filtersAndSelection = modal.slice(modal.indexOf("    function taskDate(task)"), modal.indexOf("    const memoKey ="));
 assert(initialization && filtersAndSelection.includes("const selectedTasks ="));

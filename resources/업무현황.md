@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.13";
+const DASHBOARD_RUNTIME_VERSION = "2.11.14";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -3998,6 +3998,45 @@ tr:last-child td {
     min-width: 100%;
     border-collapse: collapse;
     font-size: 11px;
+}
+
+.opus-jira-export-preview table.has-row-actions {
+    margin-inline-start: 28px;
+    min-width: calc(100% - 28px);
+    overflow: visible;
+}
+.opus-jira-export-preview .has-row-actions > tbody > tr > td:first-child {
+    position: relative;
+    overflow: visible;
+}
+.opus-jira-export-preview button.opus-jira-remove-row {
+    position: absolute;
+    inset-inline-start: -26px;
+    top: 2px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    box-shadow: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.opus-jira-export-preview button.opus-jira-remove-row::before {
+    content: "";
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+}
+.opus-jira-export-preview button.opus-jira-remove-row:is(:hover, :focus-visible) {
+    color: var(--text-error);
+    background: var(--background-modifier-hover);
 }
 
 .opus-jira-export-preview th,
@@ -10528,20 +10567,17 @@ function openJiraExportModal() {
             preview.replaceChildren(pre);
         } else {
             preview.innerHTML = buildJiraExportPayload(tasks.slice(0, 30), fields).html;
-            const actionHeader = document.createElement("th");
-            actionHeader.textContent = dashboardCaption("빼기");
-            preview.querySelector("thead tr").prepend(actionHeader);
+            preview.querySelector("table").classList.add("has-row-actions");
             preview.querySelectorAll("tbody tr").forEach((row, index) => {
                 const task = tasks[index];
-                const actionCell = document.createElement("td");
                 const remove = document.createElement("button");
                 remove.type = "button";
-                remove.textContent = task.groupedTaskCount > 1 ? "× " + task.groupedTaskCount : "×";
+                remove.className = "opus-jira-remove-row";
                 remove.title = dashboardCaption("미리보기에서 빼기") + " · " + (task.ticketId || task.text) + " (" + (task.groupedTaskCount || 1) + ")";
                 remove.setAttribute("aria-label", remove.title);
                 remove.addEventListener("click", () => removePreviewRow(task));
-                actionCell.appendChild(remove);
-                row.prepend(actionCell);
+                remove.addEventListener("keydown", event => event.stopPropagation());
+                row.cells[0].prepend(remove);
                 row.dataset.jiraRow = jiraExportRowKey(tasks[index]);
                 row.querySelectorAll("td[data-jira-field]").forEach(cell => {
                     const key = cell.dataset.jiraField;
@@ -10703,8 +10739,12 @@ function openJiraExportModal() {
     startInput.addEventListener("change", () => { startDate = startInput.value; renderTasks(); });
     endInput.addEventListener("change", () => { endDate = endInput.value; renderTasks(); });
     resetDates.addEventListener("click", () => {
-        startInput.value = startDate = "";
-        endInput.value = endDate = "";
+        startDate = endDate = "";
+        for (const input of [startInput, endInput]) {
+            input.value = "";
+            // The localized date caption listens for input, not programmatic value changes.
+            input.dispatchEvent(new input.ownerDocument.defaultView.Event("input", { bubbles: true }));
+        }
         renderTasks();
     });
     completedCheckbox.addEventListener("change", () => { excludeCompleted = completedCheckbox.checked; renderTasks(); });

@@ -57,18 +57,18 @@ const brokenDashboard = oldDashboard
   .replace(/const DASHBOARD_RUNTIME_VERSION = "[^"]+";/, 'const DASHBOARD_RUNTIME_VERSION = "2.0.0";')
   .replace('function renderTodoBoard() {', `${legacyDelegation}\nfunction renderTodoBoard() {`);
 const runtimeUpgraded = upgradeDashboardRuntime(brokenDashboard, oldDashboard);
-if (!runtimeUpgraded.includes('const DASHBOARD_RUNTIME_VERSION = "2.11.13";')) throw new Error("Dashboard runtime was not upgraded");
+if (!runtimeUpgraded.includes('const DASHBOARD_RUNTIME_VERSION = "2.11.14";')) throw new Error("Dashboard runtime was not upgraded");
 if (runtimeUpgraded.includes('getPlugin("clt-servicenow-worknotes")')) throw new Error("Legacy duplicate plugin delegation remains");
 if (!runtimeUpgraded.includes("Jira 용 Export")) throw new Error("Jira Export runtime was not installed");
 if (upgradeDashboardRuntime(runtimeUpgraded, oldDashboard) !== runtimeUpgraded) throw new Error("Dashboard runtime migration is not idempotent");
 const beforeExportSelection = oldDashboard
-  .replace('const DASHBOARD_RUNTIME_VERSION = "2.11.13";', 'const DASHBOARD_RUNTIME_VERSION = "2.11.10";')
+  .replace('const DASHBOARD_RUNTIME_VERSION = "2.11.14";', 'const DASHBOARD_RUNTIME_VERSION = "2.11.10";')
   .replace("const selectedTaskIds = new Set();", "const selectedTaskIds = new Set(exportSourceTasks.map(task => task.id));");
 if (upgradeDashboardRuntime(beforeExportSelection + "\nManual notes", oldDashboard) !== oldDashboard + "\nManual notes") {
   throw new Error("Existing dashboards must open Jira Export unselected without changing note text");
 }
 const beforeFilteredBulkSelection = oldDashboard
-  .replace('const DASHBOARD_RUNTIME_VERSION = "2.11.13";', 'const DASHBOARD_RUNTIME_VERSION = "2.11.11";')
+  .replace('const DASHBOARD_RUNTIME_VERSION = "2.11.14";', 'const DASHBOARD_RUNTIME_VERSION = "2.11.11";')
   .replace("taskPanel.append(taskSearch, filters, taskSelectionActions, taskList);", "taskPanel.append(taskSearch, filters, taskList);");
 if (upgradeDashboardRuntime(beforeFilteredBulkSelection + "\nManual notes", oldDashboard) !== oldDashboard + "\nManual notes") {
   throw new Error("Existing dashboards must get the filtered bulk actions without changing note text");
