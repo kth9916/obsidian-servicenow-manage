@@ -1,6 +1,10 @@
 # ServiceNow Manage
 
-## 2.23.0: Edit saved weekly reports
+## 2.23.1: Translate new Korean memos in English previews
+
+Jira Export now translates Korean memos entered in an English preview and shows translation progress above the editor. See the [2.23.1 release notes](releases/2.23.1.md) for how to recover a missed translation.
+
+### Previous release: 2.23.0
 
 Reopen a weekly report in Jira Export, keep selected rows while changing filters, and either confirm an overwrite or save a named copy. This release also adds row-based Jira editing and SR Resolution support. See the [2.23.0 release notes](releases/2.23.0.md).
 
