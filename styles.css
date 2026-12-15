@@ -2710,6 +2710,11 @@ input[data-snm-date-caption]:not(:focus)::-webkit-datetime-edit { visibility: hi
 .snm-translation-budget-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .snm-translation-budget-confirm { display:flex; align-items:center; gap:8px; margin:12px 0; }
 /* Foreground translation in Obsidian's notice area. */
+/* The dashboard's editor overlays reach 11030. Raise the stacking context,
+   not just the progress card inside Obsidian's notice container. */
+body .notice-container:has(.snm-translation-notice) {
+  z-index: 11040;
+}
 .snm-translation-notice {
   display: grid;
   gap: 7px;

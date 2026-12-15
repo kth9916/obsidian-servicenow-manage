@@ -1,6 +1,7 @@
 # Source caption	English	Vietnamese. {{n}} preserves a value; {{n!}} localizes a known interface label.
 티켓 번호	Ticket number	Số phiếu
 티켓번호 없음	No ticket number	Không có mã phiếu
+미번역 메모를 복구했습니다. 저장하거나 복사할 때 영어로 번역합니다.	Untranslated memo recovered. It will be translated into English when you save or copy.	Đã khôi phục ghi chú chưa dịch. Ghi chú sẽ được dịch sang tiếng Anh khi lưu hoặc sao chép.
 다시 편집	Edit again	Chỉnh sửa lại
 다른 이름으로 저장	Save as	Lưu thành bản khác
 보고서 이름	Report name	Tên báo cáo

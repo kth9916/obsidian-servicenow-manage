@@ -123,7 +123,7 @@ const DEFAULT_ROW_HEIGHT = 29;
 const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
-const DASHBOARD_RUNTIME_VERSION = "2.11.17";
+const DASHBOARD_RUNTIME_VERSION = "2.11.18";
 const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
@@ -10188,6 +10188,12 @@ function openJiraExportModal(savedReport = null) {
     function writeExportField(task, key, value) {
         if (key === "number") return;
         if (translateTodoToEnglish && Object.prototype.hasOwnProperty.call(task.jiraExportTranslationSources || {}, key)) {
+            // A Korean memo entered in the English preview is new source text.
+            // English corrections still belong to the current source only.
+            if (key === "memo" && /[가-힣]/u.test(value)) {
+                jiraMemoValues.set(memoKey(task), value);
+                return;
+            }
             jiraEnglishEdits.set(englishEditKey(task, key, task.jiraExportTranslationSources[key]), value);
             return;
         }
@@ -10257,8 +10263,6 @@ function openJiraExportModal(savedReport = null) {
             translationHelp.textContent = "영어 번역이 적용되었습니다. 원본 To-Do는 변경되지 않습니다.";
             return true;
         } catch (error) {
-            translateTodoToEnglish = false;
-            translationCheckbox.checked = false;
             translationHelp.textContent = "번역을 적용하지 못했습니다. 설정의 번역 엔진을 확인해 주세요.";
             dashboardNotice(`Jira Export 영어 번역 실패: ${error.message || error}`, 9000);
             return false;
@@ -10332,7 +10336,7 @@ function openJiraExportModal(savedReport = null) {
         editor.apply.disabled = true;
         for (const { task, values } of changes) for (const [key, value] of Object.entries(values)) writeExportField(task, key, value);
         editor.finish();
-        if (translateTodoToEnglish) await ensureEnglishTranslations();
+        if (translateTodoToEnglish && !await ensureEnglishTranslations()) return;
         renderPreview();
         dashboardNotice("수정 내용을 현재 Export에 적용했습니다. 원본 노트는 변경하지 않습니다.");
     }
@@ -10548,7 +10552,7 @@ function openJiraExportModal(savedReport = null) {
         memoConfirm.addEventListener("click", async () => {
             memoConfirm.disabled = true;
             closeEditor();
-            if (translateTodoToEnglish) await ensureEnglishTranslations();
+            if (translateTodoToEnglish && !await ensureEnglishTranslations()) return;
             dashboardNotice("메모 변경 사항을 현재 Jira Export에 반영했습니다. 원본 노트에는 저장하지 않습니다.");
         });
         closeMemo.addEventListener("click", closeEditor);
@@ -10926,6 +10930,7 @@ function openJiraExportModal(savedReport = null) {
     if (savedReport) {
         // Archives contain final rows, not the original task IDs. Keep them independent
         // of live filters, grouping and shared per-ticket memo edits.
+        let recoveredMemo = false;
         savedReport.original.forEach((row, index) => {
             const values = Object.fromEntries(savedReport.fields.map(({ key }, col) => [key, row[col]]));
             const task = { id: `saved:${savedReport.id}:${index}`, ticketId: values.ticket || "", text: values.todo || "", savedWeeklyRow: values };
@@ -10933,13 +10938,23 @@ function openJiraExportModal(savedReport = null) {
             selectedTaskIds.add(task.id);
             if (values.memo != null) jiraMemoValues.set(memoKey(task), values.memo);
             if (savedReport.english) savedReport.fields.forEach(({ key }, col) => {
-                if (translatableFieldKeys.includes(key)) jiraEnglishEdits.set(englishEditKey(task, key, row[col]), savedReport.english[index][col]);
+                if (!translatableFieldKeys.includes(key)) return;
+                const translated = savedReport.english[index][col];
+                // Legacy reports could store a new Korean memo only in English.
+                // Recover the draft without touching the archive or calling an engine on open.
+                if (key === "memo" && !row[col].trim() && /[가-힣]/u.test(translated)) {
+                    jiraMemoValues.set(memoKey(task), translated);
+                    recoveredMemo = true;
+                    return;
+                }
+                jiraEnglishEdits.set(englishEditKey(task, key, row[col]), translated);
             });
         });
         startInput.value = startDate = savedReport.period.start;
         endInput.value = endDate = savedReport.period.end;
         basisSelect.value = dateBasis = savedReport.period.basis;
         translationCheckbox.checked = translateTodoToEnglish = Boolean(savedReport.english && savedReport.displayLanguage === "en");
+        if (recoveredMemo && translateTodoToEnglish) translationHelp.textContent = dashboardCaption("미번역 메모를 복구했습니다. 저장하거나 복사할 때 영어로 번역합니다.");
         formatSelect.value = exportFormat = savedReport.format;
         formatSelect.dispatchEvent(new Event("change"));
     }
