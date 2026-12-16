@@ -6639,7 +6639,7 @@ function cleanMeetingTitle(value, ticketId = "") {
   const cleaned = String(value || "")
     .replace(/\.(?:md|txt|pdf)$/i, "")
     .replace(/[_]+/g, " ")
-    .replace(/\s+-\s+Gemini가 작성한 회의록.*$/i, "")
+    .replace(/\s+-\s+(?:Gemini가 작성한 회의록|Notes by Gemini).*$/i, "")
     .replace(/\s+-\s+20\d{2}[\s\S]*$/, "")
     .replace(/^#+\s*/, "")
     .replace(/\*\*/g, "")
@@ -16584,12 +16584,14 @@ class CltServiceNowWorkNotes extends Plugin {
     const manualQuery = String(searchText || "").trim();
     const searchTerms = manualQuery.split(/\s+/).filter(Boolean);
     const escapeDriveQuery = (value) => String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const geminiTitles = ["Gemini가 작성한 회의록", "Notes by Gemini"];
+    const geminiQuery = "(" + geminiTitles.map(title => `name contains '${title}'`).join(" or ") + ")";
     const nameQuery = searchTerms.length
       ? searchTerms.map((term) => `name contains '${escapeDriveQuery(term)}'`).join(" and ")
-      : normalized ? `name contains '${normalized}' and name contains 'Gemini가 작성한 회의록'` : "name contains 'Gemini가 작성한 회의록'";
+      : normalized ? `name contains '${normalized}' and ${geminiQuery}` : geminiQuery;
     const baseQuery = {
       q: `${nameQuery} and mimeType = 'application/vnd.google-apps.document' and trashed = false`,
-      fields: "files(id,name,mimeType,createdTime,modifiedTime,webViewLink,owners(displayName,emailAddress))",
+      fields: "nextPageToken,files(id,name,mimeType,createdTime,modifiedTime,webViewLink,owners(displayName,emailAddress))",
       orderBy: "modifiedTime desc",
       pageSize: 100,
       spaces: "drive",
@@ -16599,7 +16601,12 @@ class CltServiceNowWorkNotes extends Plugin {
     const responses = [];
     for (const corpora of ["user", "allDrives"]) {
       try {
-        responses.push(await this.googleDriveApiGet("/drive/v3/files", { ...baseQuery, corpora }));
+        let pageToken;
+        do {
+          const page = await this.googleDriveApiGet("/drive/v3/files", { ...baseQuery, corpora, pageToken });
+          responses.push(page);
+          pageToken = page.nextPageToken;
+        } while (pageToken);
       } catch (error) {
         if (corpora === "user") throw error;
         console.warn("[Google Drive] 공유 드라이브 회의록 검색 제외", error);
@@ -16614,7 +16621,7 @@ class CltServiceNowWorkNotes extends Plugin {
           const comparableName = name.toLocaleLowerCase();
           return searchTerms.every((term) => comparableName.includes(term.toLocaleLowerCase()));
         }
-        return name.toUpperCase().includes(normalized) && name.includes("Gemini가 작성한 회의록");
+        return name.toUpperCase().includes(normalized) && geminiTitles.some(title => name.toLowerCase().includes(title.toLowerCase()));
       })
       .map((file) => {
         const fallback = new Date(file.createdTime || file.modifiedTime || Date.now());

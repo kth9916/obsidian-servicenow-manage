@@ -63,7 +63,7 @@ if (!main.includes("1. 가져올 회의록 선택") || !main.includes("createMee
 if (!main.includes("extractTicketFocusedMeetingContent(rawContent, normalized)") || !main.includes("다른 티켓의 논의는 결론이나 할 일에 포함하지 마세요")) {
   throw new Error("Shared-meeting ticket-focused AI analysis is missing");
 }
-if (!main.includes("name contains '${normalized}' and name contains 'Gemini가 작성한 회의록'")) {
+if (!main.includes("name contains '${normalized}' and ${geminiQuery}")) {
   throw new Error("Google Drive meeting search does not enforce the required AND condition");
 }
 if (!main.includes('cls: "clt-meeting-drive-search"') || !main.includes('text: "직접 검색"') || !main.includes('text: "자동 검색"')) {

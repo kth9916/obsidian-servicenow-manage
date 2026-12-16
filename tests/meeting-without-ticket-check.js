@@ -63,16 +63,25 @@ plugin.googleDriveBinaryGet = async (_url, query) => { downloadCount++; return n
   const driveFiles = [
     { id: "weekly", name: "Weekly - Gemini가 작성한 회의록", createdTime: "2026-10-19T00:00:00Z" },
     { id: "ticket", name: "CR0000000 - Gemini가 작성한 회의록", createdTime: "2026-10-18T00:00:00Z" },
-    { id: "custom", name: "Weekly Report", createdTime: "2026-10-17T00:00:00Z" }
+    { id: "custom", name: "Weekly Report", createdTime: "2026-10-17T00:00:00Z" },
+    { id: "scrum", name: "Scrum - 2026/12/15 10:50 KST - Notes by Gemini" },
+    { id: "scoped-en", name: "CR0000000 - Notes By Gemini" }
   ];
-  plugin.googleDriveApiGet = async (_url, query) => { queries.push(query); return { files: driveFiles }; };
+  plugin.googleDriveApiGet = async (_url, query) => {
+    queries.push(query);
+    assert(query.fields.includes("nextPageToken"));
+    return query.pageToken ? { files: driveFiles.slice(3) } : { files: driveFiles.slice(0, 3), nextPageToken: "second" };
+  };
   const general = await plugin.searchGoogleDriveMeetingDocuments("");
-  assert.equal(general.length, 2); assert(!queries[0].q.includes("name contains ''"));
-  assert(queries[0].q.startsWith("name contains 'Gemini가 작성한 회의록' and mimeType"));
+  assert.equal(general.length, 4); assert(!queries[0].q.includes("name contains ''"));
+  const titles = "(name contains 'Gemini가 작성한 회의록' or name contains 'Notes by Gemini')";
+  assert(queries[0].q.startsWith(titles + " and mimeType"));
+  assert(general.some(file => file.id === "scrum"));
   const direct = await plugin.searchGoogleDriveMeetingDocuments("", "Weekly Report");
   assert.equal(direct.length, 1); assert.equal(direct[0].id, "custom");
   const scoped = await plugin.searchGoogleDriveMeetingDocuments("CR0000000");
-  assert.equal(scoped.length, 1); assert.equal(scoped[0].id, "ticket");
+  assert.deepEqual(scoped.map(file => file.id).sort(), ["scoped-en", "ticket"]);
+  assert(queries.at(-1).q.startsWith("name contains 'CR0000000' and " + titles));
   assert(main.includes('text: "티켓 없음 (주간·공통 회의)"'));
   assert(dashboard.includes("주간·공통 회의 (티켓 없음)"));
   console.log("No-ticket meeting checks passed: general-folder Markdown/PDF/Drive storage, empty ticket metadata, no ticket writes, duplicate blocking, general/direct/ticket search and dashboard group.");
