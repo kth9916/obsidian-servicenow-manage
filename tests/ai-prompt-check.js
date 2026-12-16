@@ -101,6 +101,23 @@ if (!utOnly.includes("UT 문서를 분석해 주세요") || utOnly.includes("‘
 const noDocs = adaptPromptToAvailableDocuments("SR_TEMPLATE.md 기준으로 진행해줘.", []);
 if (!noDocs.includes("Working Notes를 중점적으로") || !noDocs.includes("현재 상태 한 줄 요약")) throw new Error("No-document instructions are missing");
 const translatedBs = adaptPromptToAvailableDocuments("CR_TEMPLATE.md 기준으로 진행해줘.", ["BS"], true);
+const caption = new Function(main.slice(main.indexOf("const INTERFACE_LANGUAGES"), main.indexOf("class InterfaceLocaleRenderChild")) + "\nreturn interfaceCaption;")();
+const example = "5. To-Be > eSI Booking screen > Acceptance Criteria > f";
+for (const [locale, checks] of Object.entries({
+  ko: ["무번호 제목에 번호를 붙이거나", "재번호 부여하지", "상하위 계층", "f항으로 유지", "별도 부록", "모호성을 유지", "임의로 확정하지", "참조번호와 의미", "양방향 대조", "완료로 보고하지"],
+  en: ["Never number an unnumbered heading", "renumber", "hierarchy", "keep item f", "separate appendix", "ambiguity", "Do not infer inclusion or exclusion", "references and meaning", "both directions", "do not report completion"],
+  vi: ["Không đánh số tiêu đề không có số", "đánh số lại", "phân cấp", "giữ mục f", "phụ lục riêng", "sự mơ hồ", "Không tự kết luận", "số tham chiếu và ý nghĩa", "hai chiều", "không báo hoàn tất"]
+})) {
+  const tr = text => caption(locale, text);
+  for (const existing of [false, true]) {
+    const generated = adaptPromptToAvailableDocuments(example, ["BS", "FS"], existing, tr);
+    for (const term of [example, "NON SCOPE", ...checks]) {
+      if (!generated.includes(term)) throw Error(`Missing BS safeguard: ${locale}/${existing}/${term}`);
+    }
+    if (generated.includes("5.5 Auto Upload")) throw Error("Invented clause in generated prompt");
+  }
+  if (adaptPromptToAvailableDocuments("", ["UT"], false, tr).includes("NON SCOPE")) throw Error("BS policy leaked into UT prompt");
+}
 if (!translatedBs.includes("기존 BS-한글 번역본") || !translatedBs.includes("Markdown/`.docx.md` 요약본") || !translatedBs.includes("페이지 단위로 비교")) throw new Error("Existing BS translation was not validated");
 const documentAvailability = classifyPromptDocuments({
   FS: { link: "https://docs.google.com/fs", local: "ServiceNow/티켓/CR0000000/assets/CR0000000 FS.xlsx" },
