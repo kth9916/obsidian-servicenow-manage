@@ -6798,8 +6798,10 @@ function buildMeetingAnalysisPrompt({ ticketId, meetings, ticketPath, outputFold
 }
 
 function documentTypeFromFileName(value) {
-  const match = String(value || "").toUpperCase().match(/(?:^|[_\s-])(BS|FS|DS|UT)(?=[_\s.-]|$)/);
-  return match?.[1] || "";
+  const name = String(value || "").toUpperCase();
+  const match = name.match(/(?:^|[_\s-])(BS|FS|DS|UT)(?=[_\s.-]|$)/);
+  if (match) return match[1];
+  return /(?:^|[^A-Z0-9])BUSINESS[\s_-]+SPECIFICATIONS?(?=[^A-Z0-9]|$)/.test(name) ? "BS" : "";
 }
 
 function isStandardBsFileName(ticketId, value) {

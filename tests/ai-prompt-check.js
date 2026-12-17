@@ -85,6 +85,15 @@ if (googleDownloadFormat("application/vnd.google-apps.spreadsheet", "sample").ex
 if (safeFileName('a:b/c') !== "a_b_c") throw new Error("Filename was not sanitized");
 if (documentTypeFromFileName("CR0020000_FS_20260812.xlsx") !== "FS") throw new Error("FS filename was not classified");
 if (documentTypeFromFileName("BS for Example Change.pdf") !== "BS") throw new Error("Business-titled BS filename was not classified");
+for (const name of ["Business Specification.docx", "Business Specifications for System Change.pdf", "Change - business_specification_v2.pdf", "(BUSINESS-SPECIFICATIONS) Proposal.docx"]) {
+  if (documentTypeFromFileName(name) !== "BS") throw new Error("Missing BS title: " + name);
+  const folder = "ServiceNow/티켓/CR0000000/assets";
+  if (!isLocalBsWikiLink("[[" + folder + "/" + name + "]]", folder)) throw new Error("Missing local BS link: " + name);
+}
+for (const name of ["NonBusiness Specification", "Business SpecificationSheet", "Business Plan"]) {
+  if (documentTypeFromFileName(name)) throw new Error("Unexpected BS title: " + name);
+}
+if (documentTypeFromFileName("FS - Business Specifications") !== "FS") throw new Error("Explicit FS type lost");
 if (standardBsBaseName("CR0000000", "BS for Example Change") !== "CR0000000_BS - BS for Example Change") throw new Error("BS filename was not normalized");
 if (standardBsBaseName("CR0000000", "CR0000000_BS - Proposal") !== "CR0000000_BS - Proposal") throw new Error("Standard BS filename was changed");
 if (standardBsBaseName("CR0000000", "CR0000000 BS - Proposal") !== "CR0000000 BS - Proposal") throw new Error("Legacy standard BS filename was changed");
