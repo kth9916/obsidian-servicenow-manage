@@ -7055,9 +7055,9 @@ class StateModal extends SuggestModal {
 }
 
 class NewTicketModal extends Modal {
-  constructor(app, onSubmit) {
-    super(app);
-    this.onSubmit = onSubmit;
+  constructor(plugin) {
+    super(plugin.app);
+    this.plugin = plugin;
   }
   onOpen() {
     this.contentEl.empty();
@@ -7070,11 +7070,18 @@ class NewTicketModal extends Modal {
       const cleaned = input.value.replace(/\s+/g, "").toUpperCase();
       if (input.value !== cleaned) input.value = cleaned;
     });
-    const submit = () => {
+    const plugin = this.plugin;
+    const group = plugin.ticketGroupPicker(this.contentEl);
+    const submit = async () => {
+      if (button.disabled) return;
       const ticketId = normalizeTicketId(input.value);
       if (!ticketId || !/^(CR|SR|INC)/.test(ticketId)) return new Notice("올바른 CR/SR/INC 티켓 번호를 입력하세요.");
-      this.close();
-      this.onSubmit(ticketId);
+      button.disabled = true;
+      try {
+        await plugin.createTicketNote(ticketId, group());
+        this.close();
+      } catch (error) { new Notice(error.message); }
+      finally { button.disabled = false; }
     };
     const button = this.contentEl.createEl("button", { text: "티켓 노트 만들기", cls: "mod-cta" });
     button.addEventListener("click", submit);
@@ -11453,7 +11460,7 @@ class CltServiceNowWorkNotes extends Plugin {
     this.addCommand({
       id: "create-ticket-note",
       name: "새 CR/SR/INC 티켓 노트 만들기",
-      callback: () => new NewTicketModal(this.app, (ticketId) => this.createTicketNote(ticketId)).open()
+      callback: () => new NewTicketModal(this).open()
     });
     this.addCommand({
       id: "set-ticket-status",
@@ -11493,7 +11500,7 @@ class CltServiceNowWorkNotes extends Plugin {
       this.openOrCreateWorkNotes(file);
     });
     this.addRibbonIcon("file-plus-2", "새 CR/SR/INC 티켓 노트 만들기", () => {
-      new NewTicketModal(this.app, (ticketId) => this.createTicketNote(ticketId)).open();
+      new NewTicketModal(this).open();
     });
     this.addRibbonIcon("list-checks", "티켓 상태 변경", () => {
       const file = this.app.workspace.getActiveFile();
@@ -11615,6 +11622,9 @@ class CltServiceNowWorkNotes extends Plugin {
       this.handleLivePreviewTodoClick(event);
     });
 
+    for (const event of ["create", "delete", "rename"]) {
+      this.registerEvent(this.app.vault.on(event, () => { this.ticketIndex = null; }));
+    }
     this.registerEvent(this.app.vault.on("create", (file) => {
       if (!(file instanceof TFile)) return;
       if (file.extension !== "md") {
@@ -12675,8 +12685,73 @@ class CltServiceNowWorkNotes extends Plugin {
     return normalizePath(`${this.rootFolder()}/티켓`);
   }
 
+  ticketTree(root = this.ticketsFolder()) {
+    const groups = [], folders = [];
+    const visit = folder => {
+      for (const child of folder?.children || []) {
+        if (!Array.isArray(child.children)) continue;
+        if (/^(CR|SR|INC)\d+$/i.test(child.name)) folders.push(child);
+        else {
+          groups.push(child.path.slice(root.length + 1));
+          visit(child);
+        }
+      }
+    };
+    visit(this.app.vault.getAbstractFileByPath(root));
+    return { groups: groups.sort(), folders };
+  }
+
+  ticketLocations() {
+    const root = this.ticketsFolder();
+    if (this.ticketIndex?.root === root) return this.ticketIndex.locations;
+    const locations = new Map();
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      const id = this.rootTicketIdFromPathStructure(file);
+      if (!id) continue;
+      if (!locations.has(id)) locations.set(id, []);
+      locations.get(id).push(file);
+    }
+    this.ticketIndex = { root, locations };
+    const conflicts = [...locations].filter(([, files]) => files.length > 1).map(([id]) => id);
+    if (conflicts.length && this.warnedDuplicates !== conflicts.join()) {
+      new Notice(this.groupText("중복 티켓 갱신 보류", "Duplicate tickets skipped", "Bỏ qua phiếu trùng") + ": " + conflicts.join(", "), 9000);
+    }
+    this.warnedDuplicates = conflicts.join();
+    return locations;
+  }
+
+  groupText(ko, en, vi) {
+    return ({ en, vi })[this.settings.interfaceLanguage] || ko;
+  }
+
+  ticketGroupPicker(host) {
+    const { groups } = this.ticketTree();
+    if (!groups.length) return () => ({ group: "" });
+    const label = host.createEl("label", { text: this.groupText("저장 위치", "Save in", "Lưu vào") });
+    const select = label.createEl("select");
+    select.style.cssText = "display:block;width:100%;margin:6px 0 12px";
+    const option = (value, text) => { select.createEl("option", { text }).value = value; };
+    option("", this.groupText("티켓 (최상위)", "Tickets (root)", "Phiếu (thư mục gốc)"));
+    for (const path of groups) option(path, path.split("/").join(" / "));
+    if (groups.includes(this.settings.lastTicketGroup)) select.value = this.settings.lastTicketGroup;
+    const add = host.createEl("details");
+    add.style.marginBottom = "12px";
+    add.createEl("summary", { text: this.groupText("선택 위치에 새 분류 만들기", "Add a subfolder here", "Tạo thư mục con tại đây") });
+    const name = add.createEl("input", { type: "text", placeholder: this.groupText("새 분류 이름", "New folder name", "Tên thư mục mới") });
+    name.style.cssText = "width:100%;margin-top:6px";
+    const remember = host.createEl("label");
+    remember.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:16px";
+    const check = remember.createEl("input", { type: "checkbox" });
+    check.checked = this.settings.rememberTicketGroup !== false;
+    remember.createSpan({ text: this.groupText("마지막 위치 기억", "Remember last folder", "Nhớ thư mục gần nhất") });
+    return () => ({ group: select.value, child: add.open ? name.value.trim() : "", remember: check.checked });
+  }
+
   ticketFolder(ticketId) {
-    return normalizePath(`${this.ticketsFolder()}/${normalizeTicketId(ticketId)}`);
+    const id = normalizeTicketId(ticketId);
+    const files = this.ticketLocations().get(id);
+    if (files?.length > 1) throw Error(this.groupText("중복 티켓", "Duplicate ticket", "Phiếu trùng") + ": " + id);
+    return files?.[0]?.parent?.path || normalizePath(this.ticketsFolder() + "/" + id);
   }
 
   templateFolder() {
@@ -13368,10 +13443,7 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   async ensureTicketAssetFolders() {
-    const tickets = this.app.vault.getAbstractFileByPath(this.ticketsFolder());
-    const folders = Array.isArray(tickets?.children)
-      ? tickets.children.filter((entry) => /^(?:CR|SR|INC)\d+$/i.test(entry.name || ""))
-      : [];
+    const { folders } = this.ticketTree();
     for (const folder of folders) {
       await this.ensureFolder(normalizePath(`${folder.path}/assets`));
       await this.ensureFolder(normalizePath(`${folder.path}/회의록`));
@@ -13410,23 +13482,38 @@ class CltServiceNowWorkNotes extends Plugin {
     });
   }
 
-  async createTicketNote(ticketId) {
+  async createTicketNote(ticketId, destination = {}) {
+    const id = normalizeTicketId(ticketId);
+    this.creatingTickets ??= new Set();
+    if (this.creatingTickets.has(id)) throw Error(this.groupText("생성 중", "Creating ticket", "Đang tạo phiếu") + ": " + id);
+    this.creatingTickets.add(id);
+    try { return await this.createLocatedTicket(id, destination); }
+    finally { this.creatingTickets.delete(id); }
+  }
+
+  async createLocatedTicket(ticketId, { group = "", child = "", remember }) {
     const normalized = normalizeTicketId(ticketId);
     if (!normalized || !/^(CR|SR|INC)/.test(normalized)) return new Notice("올바른 CR/SR/INC 티켓 번호가 아닙니다.");
     const category = ticketCategory(normalized);
-    const folder = normalizePath(`${this.ticketsFolder()}/${normalized}`);
+    const folder = [this.ticketsFolder(), group, child, normalized].filter(Boolean).join("/");
     const path = normalizePath(`${folder}/${normalized}.md`);
-    const existingRoot = this.app.vault.getAbstractFileByPath(path)
-      || this.app.vault.getMarkdownFiles().find(file => this.rootTicketIdFromPathStructure(file) === normalized);
+    const lookup = () => {
+      this.ticketIndex = null;
+      const files = this.ticketLocations().get(normalized) || [];
+      if (files.length > 1) throw Error(this.groupText("중복 티켓", "Duplicate ticket", "Phiếu trùng") + ": " + files.map(f => f.path).join(", "));
+      if (!files.length && group && !this.ticketTree().groups.includes(group)) throw Error(this.groupText("저장 위치를 다시 선택하세요.", "Reselect the folder.", "Chọn lại thư mục."));
+      return files[0];
+    };
+    const existingRoot = lookup();
     if (existingRoot instanceof TFile) {
       await this.app.workspace.getLeaf(false).openFile(existingRoot);
       return new Notice(`${normalized} 티켓 노트가 이미 있어 기존 노트를 열었습니다.`);
     }
+    if (child && (child !== safeFileName(child) || /^[.]|[.]$|^(CR|SR|INC)\d+$|[\[\]#^]/i.test(child))) {
+      throw Error(this.groupText("분류 이름을 확인하세요.", "Invalid folder name.", "Tên thư mục không hợp lệ."));
+    }
     await this.ensureWorkspaceScaffold();
-    await this.ensureFolder(folder);
-    await this.ensureFolder(this.ticketAssetsFolder(normalized));
-    await this.ensureFolder(this.ticketMeetingsFolder(normalized));
-    const existing = this.app.vault.getAbstractFileByPath(path);
+    const existing = lookup();
     if (existing instanceof TFile) {
       await this.app.workspace.getLeaf(false).openFile(existing);
       return new Notice(`${normalized} 티켓 노트가 이미 있어 기존 노트를 열었습니다.`);
@@ -13435,6 +13522,9 @@ class CltServiceNowWorkNotes extends Plugin {
       await this.readTemplate(this.ticketTemplatePath(), defaultTicketTemplate())
     )).text;
     const now = localIsoDateTime().replace(" ", "T").slice(0, 16);
+    await this.ensureFolder(folder);
+    const concurrent = lookup();
+    if (concurrent) return this.app.workspace.getLeaf(false).openFile(concurrent);
     const file = await this.app.vault.create(path, fillTemplate(category === "INC" ? prepareIncidentTemplate(template) : template, {
       ticketId: normalized,
       category,
@@ -13442,6 +13532,14 @@ class CltServiceNowWorkNotes extends Plugin {
     }));
     this.autoLinking.add(file.path);
     try {
+      this.ticketIndex = null;
+      await this.ensureFolder(folder + "/assets");
+      await this.ensureFolder(folder + "/회의록");
+      if (remember !== undefined) {
+        this.settings.rememberTicketGroup = remember;
+        this.settings.lastTicketGroup = remember ? [group, child].filter(Boolean).join("/") : "";
+        await this.savePluginData();
+      }
       await this.ensureRootTicketIdentity(file, normalized, category, now);
       await this.app.workspace.getLeaf(false).openFile(file);
       const synced = await this.initializeNewTicket(file, normalized);
@@ -13489,16 +13587,17 @@ class CltServiceNowWorkNotes extends Plugin {
       const currentTicketsPath = normalizePath(`${current}/티켓`);
       const nextTicketsPath = normalizePath(`${next}/티켓`);
       await this.ensureFolder(nextTicketsPath);
-      const currentTickets = this.app.vault.getAbstractFileByPath(currentTicketsPath);
-      const ticketFolders = Array.isArray(currentTickets?.children)
-        ? [...currentTickets.children].filter((child) => /^(CR|SR|INC)\d+$/i.test(child.name || ""))
-        : [];
+      const ticketFolders = this.ticketTree(currentTicketsPath).folders;
+      const occupied = new Set(this.ticketTree(nextTicketsPath).folders.map(f => f.name.toUpperCase()));
       for (const ticketFolder of ticketFolders) {
-        const destination = normalizePath(`${nextTicketsPath}/${ticketFolder.name}`);
-        if (this.app.vault.getAbstractFileByPath(destination)) {
+        const destination = nextTicketsPath + ticketFolder.path.slice(currentTicketsPath.length);
+        const key = ticketFolder.name.toUpperCase();
+        if (occupied.has(key) || this.app.vault.getAbstractFileByPath(destination)) {
           skippedTickets++;
           continue;
         }
+        await this.ensureFolder(destination.slice(0, destination.lastIndexOf("/")));
+        occupied.add(key);
         await this.app.fileManager.renameFile(ticketFolder, destination);
         movedTickets++;
       }
@@ -13785,16 +13884,12 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   rootTicketIdFromFile(file) {
-    if (!(file instanceof TFile) || file.extension !== "md") return "";
-    const path = normalizePath(file.path);
-    const prefix = `${this.ticketsFolder()}/`;
-    if (!path.toLowerCase().startsWith(prefix.toLowerCase())) return "";
-    const match = path.slice(prefix.length).match(/^((?:CR|SR|INC)\d+)\/\1\.md$/i);
-    if (!match) return "";
+    const id = this.rootTicketIdFromPathStructure(file);
+    if (!id || this.ticketLocations().get(id)?.length !== 1) return "";
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter || {};
     const ticketId = normalizeTicketId(fm.id);
     const category = String(fm.category || "").toUpperCase();
-    return ticketId === match[1].toUpperCase() && ticketId.startsWith(category) ? ticketId : "";
+    return ticketId === id && ticketId.startsWith(category) ? ticketId : "";
   }
 
   rootTicketIdFromPathStructure(file) {
@@ -13802,7 +13897,7 @@ class CltServiceNowWorkNotes extends Plugin {
     const path = normalizePath(file.path);
     const prefix = `${this.ticketsFolder()}/`;
     if (!path.toLowerCase().startsWith(prefix.toLowerCase())) return "";
-    const match = path.slice(prefix.length).match(/^((?:CR|SR|INC)\d+)\/\1\.md$/i);
+    const match = path.slice(prefix.length).match(/^(?:(?!(?:CR|SR|INC)\d+\/)[^/]+\/)*((?:CR|SR|INC)\d+)\/\1\.md$/i);
     return match ? match[1].toUpperCase() : "";
   }
 
@@ -13857,9 +13952,9 @@ class CltServiceNowWorkNotes extends Plugin {
   }
 
   async repairMalformedRootTickets() {
-    const candidates = this.app.vault.getMarkdownFiles()
-      .map((file) => ({ file, ticketId: this.rootTicketIdFromPathStructure(file) }))
-      .filter((item) => item.ticketId);
+    const candidates = [...this.ticketLocations()]
+      .filter(([, files]) => files.length === 1)
+      .map(([ticketId, [file]]) => ({ ticketId, file }));
     for (const { file, ticketId } of candidates) {
       await this.ensureRootTicketIdentity(
         file,
@@ -13880,9 +13975,8 @@ class CltServiceNowWorkNotes extends Plugin {
   rootTicketFile(ticketId) {
     const normalized = normalizeTicketId(ticketId);
     if (!normalized) return null;
-    const canonical = this.app.vault.getAbstractFileByPath(normalizePath(`${this.ticketFolder(normalized)}/${normalized}.md`));
-    if (this.rootTicketIdFromFile(canonical) === normalized) return canonical;
-    return this.rootTicketFiles().find((file) => this.rootTicketIdFromFile(file) === normalized) || null;
+    const canonical = this.ticketLocations().get(normalized)?.[0];
+    return this.rootTicketIdFromFile(canonical) === normalized ? canonical : null;
   }
 
   ticketWithRootDefaults(ticketId, rootFile = null) {
@@ -13924,7 +14018,7 @@ class CltServiceNowWorkNotes extends Plugin {
       return pending;
     }
     if (explicit) return cached;
-    const match = String(file?.path || "").match(/\/티켓\/((?:CR|SR|INC)\d+)\/회의록\//i);
+    const match = String(file?.path || "").match(/\/티켓\/(?:(?!(?:CR|SR|INC)\d+\/)[^/]+\/)*((?:CR|SR|INC)\d+)\/회의록\//i);
     return normalizeMeetingTicketIds(match?.[1] || []);
   }
 
@@ -13932,7 +14026,7 @@ class CltServiceNowWorkNotes extends Plugin {
     if (!(file instanceof TFile) || !/\.md$/i.test(file.path)) return false;
     if (file.path.startsWith(`${this.generalMeetingsFolder()}/`)) return true;
     const prefix = `${this.ticketsFolder()}/`;
-    return file.path.startsWith(prefix) && /^(?:CR|SR|INC)\d+\/회의록\//i.test(file.path.slice(prefix.length));
+    return file.path.startsWith(prefix) && /^(?:(?!(?:CR|SR|INC)\d+\/)[^/]+\/)*(?:CR|SR|INC)\d+\/회의록\//i.test(file.path.slice(prefix.length));
   }
 
   openMeetingTicketLinksModal(path, onChanged = null) {
@@ -16330,8 +16424,11 @@ class CltServiceNowWorkNotes extends Plugin {
     const relative = normalizePath(String(path || ""));
     if (!relative.startsWith(prefix)) return "";
     const parts = relative.slice(prefix.length).split("/");
-    const ticketId = normalizeTicketId(parts[0]);
-    return /^(?:CR|SR|INC)\d+$/.test(ticketId) && parts[1] === "assets" ? ticketId : "";
+    const at = parts.findIndex(part => /^(?:CR|SR|INC)\d+$/i.test(part));
+    if (at < 0 || parts[at + 1] !== "assets") return "";
+    const id = normalizeTicketId(parts[at]);
+    const roots = this.ticketLocations().get(id);
+    return roots?.length === 1 && roots[0].parent.path === prefix + parts.slice(0, at + 1).join("/") ? id : "";
   }
 
   async onTicketAssetChanged(file) {

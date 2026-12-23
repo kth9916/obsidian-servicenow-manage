@@ -69,6 +69,7 @@ const run = expression => vm.runInContext(expression, context);
   assert(dashboard.includes('["CR", "SR", "INC"]'));
   assert(dashboard.includes('["incident_impact", "영향도"]'));
   assert(method('initializeNewTicket').includes('ticketCategory(normalized) !== "INC"'));
-  assert(method('createTicketNote').includes('prepareIncidentTemplate(template)'));
+  assert(method('createTicketNote').includes('this.createLocatedTicket('));
+  assert(method('createLocatedTicket').includes('prepareIncidentTemplate(template)'));
   console.log('PASS incidents: validation, incident/custom table routing, metadata display values, absent-field preservation, root identity, meeting links, dedicated template/prompt/state, dashboard and CR/SR preservation. ServiceNow mocked.');
 })().catch(error => {console.error(error);process.exit(1)});

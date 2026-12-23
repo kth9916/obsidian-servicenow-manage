@@ -63,11 +63,27 @@ const tickets = resolveInside(vault, settings.rootFolder, "티켓");
 const edits = [], issues = [], watched = new Map(), count = { scanned: 0, notes: 0, records: 0, raw: 0, workLogLinks: 0 };
 const watch = (file, value) => watched.set(relative(vault, file), hash(value));
 const applyIndex = args.indexOf("--apply");
+function collectTickets(dir, found = new Map()) {
+  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!item.isDirectory() || item.isSymbolicLink()) continue;
+    const child = path.join(dir, item.name);
+    const id = item.name.toUpperCase();
+    if (!idPattern.test(id)) {
+      collectTickets(child, found);
+      continue;
+    }
+    const file = path.join(child, id + ".md");
+    if (fs.existsSync(file)) found.set(id, found.has(id) ? null : file);
+  }
+  return found;
+}
+const locations = collectTickets(tickets);
 
 if (mode === "write") {
   const [ticket, entryPath] = args;
   if (!idPattern.test(ticket || "") || !entryPath) throw Error("티켓 번호와 일지 요약 파일을 지정해 주세요.");
-  const file = resolveInside(tickets, ticket, ticket + ".md");
+  if (!locations.get(ticket)) throw Error("원본 티켓이 없거나 중복되었습니다: " + ticket);
+  const file = resolveInside(tickets, locations.get(ticket));
   const before = readText(file), entry = readText(entryPath).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").trimEnd();
   verifyTicket(before, ticket);
   const fields = ["요청", "결과", "근거", "미확인", "다음 조치", "상세"];
@@ -83,12 +99,12 @@ if (mode === "write") {
   }
   edits.push(makeEdit(file, before, pack(before, previous.length ? "" : entry)));
 } else {
-  for (const dir of fs.readdirSync(tickets, { withFileTypes: true }).filter(d => idPattern.test(d.name))) {
-    const expected = path.join(tickets, dir.name, dir.name + ".md");
-    if (!fs.existsSync(expected)) continue;
+  for (const [name, expected] of locations) {
+    if (!expected) throw Error("중복 티켓: " + name);
+    const dir = { name };
     count.scanned++;
     try {
-      const file = resolveInside(tickets, dir.name, dir.name + ".md"), before = readText(file);
+      const file = resolveInside(tickets, expected), before = readText(file);
       watch(file, before);
       const records = parse(before), raw = records.filter(record => !record.managed);
       count.records += records.length; count.raw += raw.length;

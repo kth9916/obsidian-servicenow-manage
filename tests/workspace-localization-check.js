@@ -8,7 +8,7 @@ const methods = [
   "workspaceLocalizedNoteSpecs", "workspaceUsesAutomaticLinkUpdates", "workspaceRenameMatchesSignature",
   "verifyRenamedTicketLink", "upgradeWorkspaceNoteNames", "reconcileWorkspaceLocale", "ensureDashboardRuntime",
   "dashboardPath", "ticketTemplatePath", "workNotesTemplatePath", "aiPromptTemplatePath",
-  "jiraCommentArchiveNames", "relatedIndexNames", "rootTicketIdFromPathStructure", "createTicketNote", "setInterfaceLanguage"
+  "jiraCommentArchiveNames", "relatedIndexNames", "rootTicketIdFromPathStructure", "createTicketNote", "createLocatedTicket", "ticketLocations", "setInterfaceLanguage"
 ];
 function method(name) {
   const start = main.search(new RegExp(`^  (?:async )?${name}\\(`, "m"));

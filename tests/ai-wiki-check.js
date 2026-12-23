@@ -19,7 +19,7 @@ function method(name) {
   return rest.slice(0, end + 1).trim();
 }
 const methods = ["aiWikiFolder", "configureAiWiki", "aiWikiRecords", "aiWikiRecordMarkdown", "ensureAiWikiScaffold", "createAiWikiRecord", "prepareAiWikiChallenge", "verifyAiWikiChallenge", "getAiWikiConnectionStatus", "launchAiWikiApp", "linkAiWikiRecordToTickets", "auditAiWikiTicketLogs", "changeRootFolder"];
-const plugin = vm.runInContext("({" + methods.map(method).join(",") + "})", context);
+const plugin = vm.runInContext("({" + [...methods, "ticketTree"].map(method).join(",") + "})", context);
 context.plugin = plugin;
 plugin.settings = { rootFolder: "Project A/Operations", aiWikiEnabled: false, aiWikiSubfolder: "LLM WIKI", aiWikiProvider: "codex", aiWikiAllowWrites: false, authMode: "bearer", unchanged: { preserve: true } };
 plugin.rootFolder = () => plugin.settings.rootFolder;
