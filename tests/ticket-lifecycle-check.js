@@ -83,6 +83,11 @@ function method(name) {
   let result = await plugin.syncAllTickets({ activeOnly: true }); assert.equal(result.skipped, 1); assert.deepEqual(calls.splice(0), ["SR0"]);
   result = await plugin.syncAllTicketStatuses({ activeOnly: true }); assert.equal(result.skipped, 1); assert.deepEqual(calls.splice(0), ["SR0"]);
   await plugin.syncAllTickets(); assert.deepEqual(calls.splice(0), ["CR0", "SR0"], "explicit inclusive refresh must remain available");
+  plugin.matchesTicketGroup = (id, group) => group === "EBKG" && id === "CR0";
+  await plugin.syncAllTicketStatuses({ticketGroup:"EBKG"});
+  assert.deepEqual(calls.splice(0), ["CR0"]);
+  await plugin.syncAllTickets({activeOnly:true});
+  assert.deepEqual(calls.splice(0), ["SR0"], "daily refresh remains independent of the dashboard folder");
   plugin.views = new Map([["CR0", {}], ["SR0", {}]]);
   plugin.savePluginData = async () => {};
   await plugin.saveTicketLifecycleSettings({ enabled: false, dormantMonths: 3, unchangedMonths: 6, archiveGraceDays: 7 });

@@ -38,6 +38,8 @@ const filtersAndSelection = modal.slice(modal.indexOf("    function taskDate(tas
 assert(initialization && filtersAndSelection.includes("const selectedTasks ="));
 const open = Function("todoItems", initialization + "\n" + `
     let selectedTodoStatuses = new Set(["pending"]);
+    const exportGroup = {value:""};
+    const inTicketGroup = (id, group) => !group || group === id;
     const dateBasis = "due";
     let keyword = "", excludeCompleted = false;
     let startDate = "", endDate = "";
@@ -47,6 +49,7 @@ const open = Function("todoItems", initialization + "\n" + `
     ${filtersAndSelection}
     return {
         setDates(from, to) { startDate = from; endDate = to; },
+        setGroup(value) { exportGroup.value = value; },
         setFilters(query, statuses, exclude) {
             keyword = query; selectedTodoStatuses = new Set(statuses); excludeCompleted = exclude;
         },
@@ -59,6 +62,16 @@ const open = Function("todoItems", initialization + "\n" + `
 `);
 const reportTasks = ["2026-12-07", "2026-12-08", "2026-12-15"].map((dueDate, id) => ({ id, dueDate, status: "pending" }));
 const report = open(reportTasks);
+const folders = open(reportTasks.map(task => ({...task, ticketId: task.id === 1 ? "API" : "UI"})));
+folders.setGroup("API");
+folders.setFilteredTaskSelection(true);
+folders.setGroup("UI");
+assert.deepEqual(folders.visible(), [0,2]);
+assert.deepEqual(folders.preview(), [1]);
+folders.setFilteredTaskSelection(true);
+assert.deepEqual(folders.preview(), [1,0,2]);
+folders.setFilteredTaskSelection(false);
+assert.deepEqual(folders.preview(), [1]);
 assert.deepEqual(report.preview(), [], "a new export starts with no selected tasks");
 report.setDates("2026-12-07", "2026-12-08");
 assert.deepEqual(report.preview(), [], "a due-date filter does not select visible tasks");

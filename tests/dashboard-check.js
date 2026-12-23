@@ -124,7 +124,7 @@ const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
 const DASHBOARD_RUNTIME_VERSION = "2.11.18";
-const DASHBOARD_LAYOUT_REVISION = "2026-12-04-localized-dashboard-and-report";
+const DASHBOARD_LAYOUT_REVISION = "2026-12-24-ticket-groups";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
 const editableDateColumns = new Set(Object.keys(ticketDateProperties));
@@ -763,6 +763,7 @@ function createDefaultSettings() {
 
         searchKeyword: "",
         ticketScope: "active",
+        ticketGroup: "",
 
         activeView: "table",
 
@@ -938,6 +939,7 @@ function loadSettings() {
                     ? saved.activeView
                     : defaults.activeView,
             ticketScope: ["active", "all", "archived", "dormant"].includes(saved.ticketScope) ? saved.ticketScope : defaults.ticketScope,
+            ticketGroup: typeof saved.ticketGroup === "string" ? saved.ticketGroup : "",
 
             todoGroupByTicket:
                 typeof saved.todoGroupByTicket === "boolean"
@@ -1799,7 +1801,16 @@ async function ensureVisibleTicketDetails(query = "") {
 }
 
 await dashboardActivityPlugin()?.prepareTicketActivity?.();
+const ticketRoots = dashboardActivityPlugin()?.ticketLocations?.();
+function inTicketGroup(id, group = settings.ticketGroup) {
+    return !group || dashboardActivityPlugin()?.matchesTicketGroup?.(id, group) === true;
+}
 const sourcePages = dv.pages('""')
+    .where(page => {
+        if (!ticketRoots) return true;
+        const files = ticketRoots.get(String(page.id || "").trim().toUpperCase());
+        return files?.length === 1 && files[0].path === page.file.path;
+    })
     .where(page => String(page.file?.path ?? "")
         .toLowerCase()
         .startsWith(`${ROOT_FOLDER}/티켓/`.toLowerCase())
@@ -5131,6 +5142,12 @@ searchInput.classList.add(
 searchInput.value = searchKeyword;
 const ticketActivityToolbar = dashboardElement("div", "", { container });
 ticketActivityToolbar.classList.add("opus-ticket-activity-toolbar");
+const dashboardGroup = dashboardActivityPlugin()?.ticketGroupFilter?.(ticketActivityToolbar, settings.ticketGroup, value => {
+    settings.ticketGroup = value;
+    saveSettings();
+    renderAll();
+});
+settings.ticketGroup = dashboardGroup?.value || "";
 const ticketActivitySelect = document.createElement("select");
 ticketActivitySelect.setAttribute("aria-label", "업무 범위");
 for (const [value, label] of [["active", "활성 업무"], ["all", "전체 · 보관/휴면 포함"], ["archived", "보관 이력"], ["dormant", "휴면 업무"]]) {
@@ -5147,7 +5164,7 @@ ticketActivitySummary.title = "정확한 티켓 번호 검색은 범위·표 필
 ticketActivityToolbar.append(ticketActivitySelect, ticketActivityConfigure, ticketActivitySummary);
 function renderTicketActivitySummary() {
     const counts = { active: 0, archived: 0, dormant: 0 };
-    pages.forEach(item => { counts[ticketActivityInfo(item).kind] += 1; });
+    pages.forEach(item => { if (inTicketGroup(item.page.id)) counts[ticketActivityInfo(item).kind] += 1; });
     ticketActivitySummary.textContent = `활성 ${counts.active} · 보관 ${counts.archived} · 휴면 ${counts.dormant} · 번호 직접 검색은 전체 이력 포함`;
 }
 ticketActivitySelect.addEventListener("change", async () => {
@@ -8746,6 +8763,7 @@ function renderTable() {
     const filteredItems =
         pages.filter(item => {
             if (!matchesTicketActivityScope(item, searchKeyword)) return false;
+            if (!inTicketGroup(item.page.id)) return false;
             if (
                 !matchesGlobalSearch(item)
             ) {
@@ -9878,6 +9896,7 @@ function openJiraExportModal(savedReport = null) {
     const taskPanel = document.createElement("section");
     taskPanel.className = "opus-jira-export-panel";
     taskPanel.innerHTML = '<h4>1. 티켓 및 To-Do 선택</h4>';
+    const exportGroup = exportPlugin?.ticketGroupFilter?.(taskPanel, settings.ticketGroup, () => renderTasks());
     const taskSearch = document.createElement("input");
     taskSearch.type = "search";
     taskSearch.className = "opus-jira-export-search";
@@ -10114,7 +10133,8 @@ function openJiraExportModal(savedReport = null) {
         if (endDate && (!date || date > endDate)) return false;
         return true;
     }
-    const filteredTasks = () => exportSourceTasks.filter(matchesExportFilters);
+    const filteredTasks = () => exportSourceTasks.filter(task =>
+        inTicketGroup(task.ticketId, exportGroup?.value || "") && matchesExportFilters(task));
     const tasksById = new Map(exportSourceTasks.map(task => [task.id, task]));
     const selectedTasks = () => Array.from(selectedTaskIds, id => tasksById.get(id));
     function removePreviewRow(task) {
@@ -11341,6 +11361,7 @@ function renderTodoBoard() {
         return String(task.dueDate || "").slice(0, 10);
     };
     const filteredTodoItems = todoItems.filter(task => {
+        if (!inTicketGroup(task.ticketId)) return false;
         if (!activeStatuses.some(state => state.key === task.status)) return false;
         const matchesSearch = !needle || [task.ticketId, task.text, task.details, task.result, task.waitingReason, task.followUpDate, task.dueDate, task.completedAt]
             .some(value => String(value || "").toLowerCase().includes(needle));
@@ -11586,6 +11607,7 @@ function renderMeetingOverview() {
     meetings.forEach(meeting => {
         const groupKeys = meeting.ticketIds.length ? meeting.ticketIds : ["티켓 없음"];
         groupKeys.forEach(groupKey => {
+            if (!inTicketGroup(groupKey)) return;
             const rootItem = pages.find(item => String(item.page.id || item.page.file.name) === groupKey);
             if (rootItem && !matchesTicketActivityScope(rootItem, meetingSearchKeyword)) return;
             if (!rootItem && ["archived", "dormant"].includes(settings.ticketScope)) return;
@@ -11817,7 +11839,7 @@ statusRefreshButton.addEventListener(
 
         try {
             await plugin.syncAllTicketStatuses({
-                notify: true, activeOnly: settings.ticketScope === "active"
+                notify: true, activeOnly: settings.ticketScope === "active", ticketGroup: settings.ticketGroup
             });
         } finally {
             statusRefreshButton.disabled = false;

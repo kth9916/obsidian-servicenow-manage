@@ -4,6 +4,7 @@ class TFile {
   constructor(path) { this.path = path; this.parent = {path:path.slice(0,path.lastIndexOf("/"))}; this.extension = "md"; }
 }
 const methods = "ticketTree ticketLocations ticketGroupPicker groupText ticketFolder rootTicketIdFromPathStructure rootTicketIdFromFile rootTicketFile rootTicketFiles ticketIdFromAssetsPath isManagedMeetingFile createTicketNote createLocatedTicket".split(" ");
+methods.push("matchesTicketGroup", "ticketGroupFilter");
 const code = methods.map(name => {
   const i = src.search(new RegExp("^  (?:async )?" + name + "\\(", "m"));
   assert(i >= 0, name);
@@ -36,6 +37,28 @@ Object.assign(p, {
   assert.equal(p.settings.lastTicketGroup,"EBKG/API/Web");
   assert.deepEqual(made,[base,base+"/assets",base+"/회의록"]);
   assert.equal(p.ticketFolder("CR2"),base);
+  assert(p.matchesTicketGroup("CR2","EBKG"));
+  assert(p.matchesTicketGroup("CR2","EBKG/API"));
+  assert(!p.matchesTicketGroup("CR2","EBKG/A"));
+  assert(!p.matchesTicketGroup("CR2","/"));
+  assert(p.matchesTicketGroup("CR1","/"));
+  assert(p.matchesTicketGroup("","/"));
+  assert(!p.matchesTicketGroup("","EBKG"));
+  assert(p.matchesTicketGroup("CR1",""));
+  const doc = { createElement: () => ({style:{}, options:[], setAttribute(){},
+    appendChild(item){this.options.push(item);}, addEventListener(event, fn){this.change=fn;} }) };
+  const host = {ownerDocument:doc, appendChild(){}};
+  for (const [locale, label] of [["ko","전체 분류"],["en","All folders"],["vi","Tất cả thư mục"]]) {
+    p.settings.interfaceLanguage=locale;
+    let changed;
+    const select=p.ticketGroupFilter(host,"EBKG/API",value=>{changed=value;});
+    assert.equal(select.options[0].textContent,label);
+    assert.equal(select.value,"EBKG/API");
+    select.value="BKG-M";select.change();
+    assert.equal(changed,"BKG-M");
+    assert.equal(p.ticketGroupFilter(host,"removed",()=>{}).value,"");
+  }
+  p.settings.interfaceLanguage="ko";
   assert.equal(p.ticketIdFromAssetsPath(base+"/assets/BS.pdf"),"CR2");
   assert(p.isManagedMeetingFile(new TFile(base+"/회의록/a.md")));
   await p.createTicketNote("CR2",{group:"BKG-M"});

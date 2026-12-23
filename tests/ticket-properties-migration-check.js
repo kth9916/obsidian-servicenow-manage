@@ -61,6 +61,15 @@ const dashboard = fs.readFileSync(path.join(repo, "resources", "업무현황.md"
     fs.writeFileSync(attachment, original);
     fs.writeFileSync(target, collision);
     const params = { vaultDir: vault, rootName: "Example" };
+    const nested = path.join(vault, "Nested", "티켓", "EBKG", "API", "CR0000000", "CR0000000.md");
+    fs.mkdirSync(path.dirname(nested), { recursive: true });
+    fs.writeFileSync(nested, original);
+    const grouped = { vaultDir: vault, rootName: "Nested" };
+    assert.equal(buildMigrationPlan(grouped).scannedTickets, 1);
+    const duplicate = path.join(vault, "Nested", "티켓", "CR0000000", "CR0000000.md");
+    fs.mkdirSync(path.dirname(duplicate), { recursive: true });
+    fs.writeFileSync(duplicate, original);
+    assert.throws(() => buildMigrationPlan(grouped), /Duplicate ticket/);
     const conflict = buildMigrationPlan(params);
     assert.throws(() => applyMigration(conflict, conflict.planHash, path.join(fixture, "refuse")), /conflicting/);
     assert.equal(fs.readFileSync(target, "utf8"), collision);

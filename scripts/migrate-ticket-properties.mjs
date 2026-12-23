@@ -5,11 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import schema from "../resources/ticket-properties.js";
+import { collectTickets } from "./ticket-locations.mjs";
 
 const { TICKET_PROPERTY_ALIASES, planTicketPropertyRename } = schema;
 const pluginDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
-const idPattern = /^(?:CR|SR|INC)\d+$/i;
 
 function isInside(parent, child) {
   const relative = path.relative(parent, child);
@@ -112,9 +112,8 @@ export function buildMigrationPlan({ vaultDir, rootName, commonTemplate, analysi
     });
   }
   let scannedTickets = 0;
-  for (const folder of fs.readdirSync(tickets, { withFileTypes: true }).filter(entry => entry.isDirectory() && idPattern.test(entry.name)).sort((a, b) => a.name.localeCompare(b.name))) {
-    const file = path.join(tickets, folder.name, folder.name + ".md");
-    if (!fs.existsSync(file)) continue;
+  for (const [id, file] of collectTickets(tickets)) {
+    if (!file) throw Error("Duplicate ticket: " + id);
     addNote(file, "tickets");
     scannedTickets++;
   }

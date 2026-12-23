@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { collectTickets } from "./ticket-locations.mjs";
 import path from "node:path";
 import os from "node:os";
 import { createHash, randomUUID } from "node:crypto";
@@ -63,20 +64,6 @@ const tickets = resolveInside(vault, settings.rootFolder, "티켓");
 const edits = [], issues = [], watched = new Map(), count = { scanned: 0, notes: 0, records: 0, raw: 0, workLogLinks: 0 };
 const watch = (file, value) => watched.set(relative(vault, file), hash(value));
 const applyIndex = args.indexOf("--apply");
-function collectTickets(dir, found = new Map()) {
-  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!item.isDirectory() || item.isSymbolicLink()) continue;
-    const child = path.join(dir, item.name);
-    const id = item.name.toUpperCase();
-    if (!idPattern.test(id)) {
-      collectTickets(child, found);
-      continue;
-    }
-    const file = path.join(child, id + ".md");
-    if (fs.existsSync(file)) found.set(id, found.has(id) ? null : file);
-  }
-  return found;
-}
 const locations = collectTickets(tickets);
 
 if (mode === "write") {
@@ -101,7 +88,6 @@ if (mode === "write") {
 } else {
   for (const [name, expected] of locations) {
     if (!expected) throw Error("중복 티켓: " + name);
-    const dir = { name };
     count.scanned++;
     try {
       const file = resolveInside(tickets, expected), before = readText(file);
@@ -110,11 +96,11 @@ if (mode === "write") {
       count.records += records.length; count.raw += raw.length;
       count.workLogLinks += raw.filter(record => record.sourceMarkdown.includes("/작업기록/")).length;
       if (!raw.length) continue;
-      verifyTicket(before, dir.name);
+      verifyTicket(before, name);
       const after = pack(before);
       if (after !== before) edits.push(makeEdit(file, before, after));
       count.notes++;
-    } catch (error) { issues.push({ ticket: dir.name, error: error.message }); }
+    } catch (error) { issues.push({ ticket: name, error: error.message }); }
   }
   if (args.includes("--wiki-guidance")) {
     if (!settings.aiWikiEnabled) throw Error("AI Wiki가 사용 안 함 상태입니다.");
