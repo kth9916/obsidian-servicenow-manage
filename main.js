@@ -5482,6 +5482,17 @@ function installDateTimeNowControls(doc, getLanguage = () => "ko") {
   const scope = '.modal[class*="clt-"], .modal[class*="snm-"], .clt-sn-root, .clt-sn-ticket-status, .snm-plugin-settings, .snm-todo-waiting-editor, .opus-dashboard, .opus-modal-backdrop';
   const selector = 'input[type="date"],input[type="time"],input[type="datetime-local"]';
   const bindings = new Map();
+  const openCalendar = event => {
+    const field = event.currentTarget;
+    if (field.type !== "date" || field.disabled || field.readOnly || event.defaultPrevented
+        || typeof field.showPicker !== "function") return;
+    try {
+      field.showPicker();
+      event.preventDefault();
+    } catch {
+      // Keep the native icon usable when the host rejects a picker request.
+    }
+  };
   const caption = text => typeof interfaceCaption === "function" ? interfaceCaption(getLanguage(), text) : text;
   const updateCaption = field => {
     const lang = typeof interfaceLocaleTag === "function" ? interfaceLocaleTag(getLanguage()) : "ko-KR";
@@ -5506,6 +5517,7 @@ function installDateTimeNowControls(doc, getLanguage = () => "ko") {
     for (const field of binding.fields) {
       field.removeEventListener?.("input", binding.updateCaption);
       field.removeEventListener?.("change", binding.updateCaption);
+      field.removeEventListener?.("click", openCalendar);
       field.removeAttribute?.("data-snm-date-caption");
       field.removeAttribute?.("data-snm-native-picker");
       const original = binding.originalLang.get(field);
@@ -5535,6 +5547,7 @@ function installDateTimeNowControls(doc, getLanguage = () => "ko") {
       fields.forEach(field => {
         field.addEventListener("input", onValueChange);
         field.addEventListener("change", onValueChange);
+        field.addEventListener("click", openCalendar);
       });
       binding = { input, host, button, pair, label, fields, originalLang, updateCaption: onValueChange, wrapper: pair ? null : host };
       bindings.set(input, binding);

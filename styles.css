@@ -2205,6 +2205,9 @@ input[data-snm-native-picker] {
   box-sizing: border-box;
   padding-inline: 8px var(--snm-picker-space) !important;
 }
+input[data-snm-native-picker][type="date"]:enabled:not([readonly]) {
+  cursor: pointer;
+}
 input[data-snm-native-picker]::-webkit-calendar-picker-indicator {
   position: absolute !important;
   left: auto !important;

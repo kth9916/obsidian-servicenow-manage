@@ -24,6 +24,7 @@ class Element {
   setAttribute(key, value) { this.attrs[key] = value; }
   getAttribute(key) { return this.attrs[key] || ""; }
   addEventListener(name, fn) { (this.events[name] ||= []).push(fn); }
+  removeEventListener(name, fn) { this.events[name] = (this.events[name] || []).filter(item => item !== fn); }
   dispatchEvent(event) { for (const fn of this.events[event.type] || []) fn(event); }
 }
 const doc = { nodeType: 9, createElement: tag => new Element(tag), defaultView: {
@@ -58,7 +59,30 @@ notify([{ type: "childList", addedNodes: [late] }]); assert(button(late).disable
 late.disabled = false; notify([{ type: "attributes", target: late }]); assert(!button(late).disabled);
 late.readOnly = true; notify([{ type: "attributes", target: late }]); assert(button(late).disabled); click(late); assert.equal(late.value, "");
 assert(watched.childList && watched.subtree && watched.attributeFilter.includes("disabled"));
+const opened = [];
+function tap(field) {
+  let prevented = false;
+  field.dispatchEvent({ type: "click", currentTarget: field, preventDefault() { prevented = true; } });
+  return prevented;
+}
+for (const field of [date, pairDate, time, pairTime, datetime, external, late]) {
+  field.showPicker = () => opened.push(field);
+  assert.equal(tap(field), field === date || field === pairDate);
+}
+late.readOnly = false;
+late.disabled = true;
+assert(!tap(late));
+late.disabled = false;
+assert(tap(late));
+assert.deepStrictEqual(opened, [date, pairDate, late]);
+assert.equal(late.value, "");
+assert.equal(pairTime.value, "16:42");
+late.showPicker = () => { throw new Error("Unavailable"); };
+assert(!tap(late));
+delete late.showPicker;
+assert(!tap(late));
 dispose(); assert(stopped); assert.equal(date.parent, scope); assert.equal(pair.children.length, 2);
+assert(!tap(date) && !tap(pairDate));
 assert(main.includes('containerEl.addClass("snm-plugin-settings")') && main.includes("this.ensureDateTimeNowControls?.(doc)"));
 assert(main.includes("this.dateTimeNowDocuments?.forEach(dispose => dispose())"));
 console.log("Current-time controls checks passed: local date/time, paired events, dynamic editors, disabled/readonly fields, plugin-only scope, idempotence and unload cleanup.");
