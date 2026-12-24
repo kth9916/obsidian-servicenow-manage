@@ -1,5 +1,9 @@
 # ServiceNow Manage
 
+## 2.24.0: Organize tickets by folder
+
+Create a category under your tickets folder and move whole ticket folders into it. Choose a destination when importing new tickets and filter the dashboard and Jira Export by category. Flat layouts still work. See the [2.24.0 release notes](releases/2.24.0.md).
+
 ## 2.23.1: Translate new Korean memos in English previews
 
 Jira Export now translates Korean memos entered in an English preview and shows translation progress above the editor. See the [2.23.1 release notes](releases/2.23.1.md) for how to recover a missed translation.
