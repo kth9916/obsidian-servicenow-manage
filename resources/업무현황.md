@@ -124,7 +124,7 @@ const ROOT_FOLDER = "__SERVICENOW_ROOT_FOLDER__";
 
 // 플러그인이 관리하는 업무현황 실행 영역의 버전입니다.
 const DASHBOARD_RUNTIME_VERSION = "2.11.18";
-const DASHBOARD_LAYOUT_REVISION = "2026-12-24-ticket-groups";
+const DASHBOARD_LAYOUT_REVISION = "2026-12-28-jira-editor-drag";
 const TABLE_EDITABLE_DATE_MIN_WIDTH = 190;
 const ticketDateProperties = { releaseDate: "deployment_date", scheduledDate: "scheduled_work_date", lastChecked: "last_checked" };
 const editableDateColumns = new Set(Object.keys(ticketDateProperties));
@@ -9802,6 +9802,8 @@ function openJiraWeeklyReportArchive(opener) {
 }
 
 function openJiraExportModal(savedReport = null) {
+    // A text selection ending outside a dialog can dispatch a click on its
+    // backdrop. Only explicit controls and Escape should dismiss export editors.
     const exportFields = JIRA_EXPORT_FIELDS.slice();
     const JIRA_ENGLISH_LABEL_MAP = {
         "배포일": "Deploy Date",
@@ -10346,7 +10348,6 @@ function openJiraExportModal(savedReport = null) {
         };
         cancel.addEventListener("click", finish);
         dismiss.addEventListener("click", finish);
-        overlay.addEventListener("click", event => { if (event.target === overlay) finish(); });
         document.addEventListener("keydown", trapKeys, true);
         closeActiveExportEditor = finish;
         document.body.appendChild(overlay);
@@ -10576,7 +10577,6 @@ function openJiraExportModal(savedReport = null) {
             dashboardNotice("메모 변경 사항을 현재 Jira Export에 반영했습니다. 원본 노트에는 저장하지 않습니다.");
         });
         closeMemo.addEventListener("click", closeEditor);
-        memoBackdrop.addEventListener("click", event => { if (event.target === memoBackdrop) closeEditor(); });
         document.body.appendChild(memoBackdrop);
         renderMemoTickets();
     }
@@ -10818,7 +10818,6 @@ function openJiraExportModal(savedReport = null) {
     }
     closeButton.addEventListener("click", close);
     cancelButton.addEventListener("click", close);
-    backdrop.addEventListener("click", event => { if (event.target === backdrop) close(); });
     document.addEventListener("keydown", keyHandler);
     selectAllTasks.addEventListener("click", () => setFilteredTaskSelection(true));
     clearAllTasks.addEventListener("click", () => setFilteredTaskSelection(false));
