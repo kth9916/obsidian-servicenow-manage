@@ -1,5 +1,9 @@
 # ServiceNow Manage
 
+## 2.25.0: Faster Jira reads and dashboard cleanup
+
+Enable **Prefetch Jira comments when opening a ticket** in the Jira connection settings to check linked issues in the background. The option is off by default. This release also adds direct issue selection, protects Jira Export edits during text selection and limits dashboard memory retention. See the [2.25.0 release notes](releases/2.25.0.md).
+
 ## 2.24.0: Organize tickets by folder
 
 Create a category under your tickets folder and move whole ticket folders into it. Choose a destination when importing new tickets and filter the dashboard and Jira Export by category. Flat layouts still work. See the [2.24.0 release notes](releases/2.24.0.md).
