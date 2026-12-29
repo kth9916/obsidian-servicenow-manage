@@ -38,7 +38,7 @@ const helpers = makeHelpers(
   await helpers.ensureTicketItemDetails(retryItem);
   assert.equal(retryItem.detailsError, null, "another explicit detail request retries a transient read failure");
   assert(source.includes('ticketActivityToolbar.classList.add("opus-ticket-activity-toolbar")'));
-  assert(source.includes('workspace.on("servicenow-manage:ticket-activity-changed"'));
+  assert(source.includes('onDashboardEvent("servicenow-manage:ticket-activity-changed"'));
   assert(source.includes('if (rootItem && !matchesTicketActivityScope(rootItem, meetingSearchKeyword)) return;'));
   console.log("Lifecycle dashboard checks passed: 20/120 initial detail reads, deduplication, zero-read unchanged render, exact archived lookup, one-note invalidation, on-demand history and deleted-note handling.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

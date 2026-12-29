@@ -74,7 +74,7 @@ plugin.touchTodoLastChecked = async () => {};
   assert(dashboard.includes("function activeTodoStatuses(")); assert(dashboard.includes("fillDashboardTodoStatusSelect(statusSelect, preselectedStatus)"));
   assert(dashboard.includes("fillDashboardTodoStatusSelect(statusSelect, task.status, true)"));
   assert(dashboard.includes("workflowPlugin.openTodoWorkflowSettings()")); assert(dashboard.includes("비활성화 상태 보기"));
-  assert(dashboard.includes('dv.component.registerEvent(todoWorkflowRef)'));
+  assert(dashboard.includes('onDashboardEvent("servicenow-manage:todo-workflow-changed"'));
   assert(source.includes("fillTodoStatusSelect(status, this.plugin, this.preselectedStatus)"));
   console.log("Shared To-Do workflow checks passed: names, enabled states, order, reload, creation gates, preserved tasks, defaults, rollback and both UI paths.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
