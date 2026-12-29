@@ -1,4 +1,6 @@
 # Source caption	English	Vietnamese. {{n}} preserves a value; {{n!}} localizes a known interface label.
+티켓을 열 때 Jira 댓글 미리 불러오기	Prefetch Jira comments when opening a ticket	Tải trước bình luận Jira khi mở phiếu
+열어 둔 원본 티켓의 Jira 업무와 변경된 댓글만 백그라운드에서 확인합니다. Rovo 추가 호출이 발생합니다.	Check linked issues and changed comments in the background for the open ticket only. This makes additional Rovo calls.	Chỉ kiểm tra các công việc Jira và bình luận thay đổi của phiếu gốc đang mở trong nền. Tính năng này gọi Rovo thêm.
 담당자	Assignee	Người được giao
 보고자	Reporter	Người báo cáo
 기한	Due date	Hạn hoàn thành

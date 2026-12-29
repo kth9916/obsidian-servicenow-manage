@@ -1180,7 +1180,8 @@ class AtlassianRovoConnection {
     const selected = sites.find(site => site.id === saved.cloudId);
     // Only non-secret, explicitly allowlisted preferences are serialized in data.json.
     plugin.settings.atlassian = { enabled: saved.enabled === true, sites, cloudId: selected?.id || "", site: selected?.url || "",
-      autoTicketSync: saved.autoTicketSync !== false, editingEnabled: saved.editingEnabled === true, startField: String(saved.startField || "Plan Start Date").slice(0, 100),
+      autoTicketSync: saved.autoTicketSync !== false, prefetchComments: saved.prefetchComments === true,
+      editingEnabled: saved.editingEnabled === true, startField: String(saved.startField || "Plan Start Date").slice(0, 100),
       account: String(saved.account || "").slice(0, 160), connectedAt: String(saved.connectedAt || ""),
       targets: { jira: String(saved.targets?.jira || "").slice(0, 500), confluence: String(saved.targets?.confluence || "").slice(0, 500) },
       checks: Object.fromEntries(["jira", "confluence"].map(product => {
@@ -1563,6 +1564,9 @@ function renderAtlassianConnectionSettings(container, plugin) {
   preference.setDesc("선택 기능입니다. 자동 갱신은 조회만 하며 Jira 편집은 아래에서 별도로 허용합니다.");
   preference.addToggle(control => { toggle = control; control.setValue(connection.prefs.enabled).onChange(value => action(() => connection.setEnabled(value))); });
   new Setting(root).setName("갱신 시 Jira 원본 링크·댓글 가져오기").setDesc("ServiceNow 갱신 후 관련 Jira를 확인합니다. 수동 링크는 보존하며 연결되지 않은 사용자는 조회하지 않습니다.").addToggle(control => control.setValue(connection.prefs.autoTicketSync).onChange(value => action(() => connection.changePreference(prefs => { prefs.autoTicketSync = value; }))));
+  new Setting(root).setName("티켓을 열 때 Jira 댓글 미리 불러오기")
+    .setDesc("열어 둔 원본 티켓의 Jira 업무와 변경된 댓글만 백그라운드에서 확인합니다. Rovo 추가 호출이 발생합니다.")
+    .addToggle(control => control.setValue(connection.prefs.prefetchComments).onChange(value => action(() => connection.changePreference(prefs => { prefs.prefetchComments = value; }))));
   new Setting(root).setName("Jira 직접 편집 허용").setDesc("처음 연결할 때 편집을 선택하면 Atlassian에서 권한을 확인한 뒤 켜집니다. Jira 변경은 최종 승인할 때만 전송됩니다.").addToggle(control => { editingToggle = control; control.setValue(connection.prefs.editingEnabled).onChange(value => action(() => connection.setEditingEnabled(value))); });
   new Setting(root).setName("Jira 일정 시작일 필드").setDesc("프로젝트의 시작일 필드 이름 또는 customfield ID. 예: Plan Start Date. Jira의 Due date와 별개입니다.").addText(control => control.setValue(connection.prefs.startField).onChange(value => action(() => connection.changePreference(prefs => { prefs.startField = String(value).trim().slice(0,100); }))));
   const render = () => {
@@ -1837,6 +1841,40 @@ class JiraTicketWorkspace {
     const key=this.identity(ticket),site=this.connection.prefs.site;if(this.queued.has(key))return this.queued.get(key);
     const job=this.tail.catch(()=>{}).then(async()=>this.enabled()&&site===this.connection.prefs.site?this.sync(ticket,{force:true}):null).catch(()=>null).finally(()=>this.queued.delete(key));this.queued.set(key,job);this.tail=job;return job;
   }
+  // Debounce tab switching. Only the visible, uniquely identified ticket may start a read.
+  onTicketOpen(file){
+    clearTimeout(this.openTimer);
+    if(!file||!this.enabled()||!this.connection.prefs.prefetchComments)return;
+    const epoch=this.connection.epoch;
+    this.openTimer=setTimeout(()=>{
+      this.openTimer=null;
+      if(this.plugin.app.workspace.getActiveFile()!==file||this.connection.epoch!==epoch)return;
+      void this.prefetchOpenTicket(file).catch(()=>{}); // A manual refresh remains available.
+    },900);
+  }
+  async prefetchOpenTicket(file){
+    if(!this.enabled()||!this.connection.prefs.prefetchComments||this.now()<(this.prefetchPause||0))return;
+    const ticket=this.plugin.rootTicketIdFromFile(file);
+    if(!ticket||!this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.jira)return;
+    const key=this.identity(ticket);
+    if(this.inflight.has(key))return;
+    const prior=await this.read(ticket);
+    if(!this.enabled()||!this.connection.prefs.prefetchComments||this.plugin.app.workspace.getActiveFile()!==file||
+       key!==this.identity(ticket)||this.inflight.has(key)||prior?.uncertainWrite||prior?.retryAfter>this.now())return;
+    if(this.canReuseOpenTicket(ticket,prior))return;
+    return this.sync(ticket,{force:true,prefetch:true});
+  }
+  canReuseOpenTicket(ticket,bundle){
+    if(!this.enabled()||!this.connection.prefs.prefetchComments||!bundle?.root||bundle.stale||
+       bundle.uncertainWrite||bundle.resolutionVersion!==JIRA_WORKSPACE_RESOLUTION_VERSION||
+       bundle.site!==this.connection.prefs.site||this.inflight.has(this.identity(ticket)))return false;
+    const age=this.now()-Date.parse(bundle.syncedAt);
+    if(!(age>=0&&age<60000))return false;
+    const file=this.plugin.rootTicketFile(ticket);
+    const link=file&&this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.jira;
+    try{return Boolean(link)&&atlassianTarget("jira",link,bundle.site)===bundle.root.key;}
+    catch(_){return false;}
+  }
   async issue(key, dates=false, preview=false) {
     const fields=["summary","parent","issuetype","status","duedate","assignee","reporter","attachment","updated","project"];
     if(preview)fields.push("description","created","priority");
@@ -1940,17 +1978,31 @@ class JiraTicketWorkspace {
       catch(_){budget.warnings.push(`${issue.key}의 이미지 ${item.filename}을 가져오지 못했습니다. Jira 원본에서 확인하세요.`)}
     }return assets;
   }
-  async sync(ticket,{force=false,dates=false}={}) {
+  async sync(ticket,{force=false,dates=false,prefetch=false,opening=false}={}) {
     ticket=normalizeTicketId(ticket);if(!ticket)throw Error("티켓 번호를 확인해 주세요.");
     if(!this.enabled())return this.read(ticket);
-    const key=this.identity(ticket);if(this.inflight.has(key)){const options=this.inflightOptions.get(key)||{};const running=await this.inflight.get(key);if((!dates||options.dates)&&(!force||options.force))return running;return this.sync(ticket,{force,dates});}
-    const job=this.performSync(ticket,{force,dates}).finally(()=>{if(this.inflight.get(key)===job){this.inflight.delete(key);this.inflightOptions.delete(key)}});this.inflight.set(key,job);this.inflightOptions.set(key,{force,dates});return job;
+    const key=this.identity(ticket);
+    if(this.inflight.has(key)){
+      const options=this.inflightOptions.get(key)||{};
+      const running=await this.inflight.get(key);
+      if((!options.prefetch||opening||prefetch)&&(!dates||options.dates)&&(!force||options.force))return running;
+      return this.sync(ticket,{force,dates,opening});
+    }
+    const job=this.performSync(ticket,{force,dates,prefetch}).finally(()=>{if(this.inflight.get(key)===job){this.inflight.delete(key);this.inflightOptions.delete(key)}});this.inflight.set(key,job);this.inflightOptions.set(key,{force,dates,prefetch});return job;
   }
-  async performSync(ticket,{force,dates}) {
+  async performSync(ticket,{force,dates,prefetch}) {
     const previous=await this.read(ticket);if(!force && previous?.resolutionVersion===JIRA_WORKSPACE_RESOLUTION_VERSION && (previous.retryAfter>this.now() || this.now()-Date.parse(previous.syncedAt||"")<15*60000))return previous;
     const site=this.connection.prefs.site;let bundle={version:1,resolutionVersion:JIRA_WORKSPACE_RESOLUTION_VERSION,ticketId:ticket,site,root:null,issues:[],comments:[],assets:[],warnings:[],syncedAt:"",stale:false,autoLink:previous?.autoLink||"",notePath:previous?.notePath||"",uncertainWrite:previous?.uncertainWrite||null,lastWrite:previous?.lastWrite||null};
     try{
-      const resolved=await this.resolve(ticket,force?{...previous,retryAfter:0}:previous);
+      let resolved;
+      if(prefetch){
+        const {fm}=await this.rootProperties(ticket);
+        const link=String(fm.jira||"").trim();
+        if(!link||!this.connection.prefs.prefetchComments||site!==this.connection.prefs.site||!this.enabled())return previous;
+        const linked=await this.issue(atlassianTarget("jira",link,site),true);
+        const root=await this.topForTicket(linked,ticket);
+        resolved={root,link,manual:true,rootDetailed:root===linked};
+      }else resolved=await this.resolve(ticket,force?{...previous,retryAfter:0}:previous);
       if(!resolved.root){bundle={...bundle,candidates:resolved.candidates||[],retryAfter:this.now()+24*3600000,warnings:[resolved.candidates?.length?"관련 원본 후보가 여러 개입니다. 연결할 이슈를 직접 선택해 주세요.":"해당 티켓의 Jira 원본을 찾지 못했습니다. 직접 연결할 수 있습니다."]};return this.save(bundle)}
       bundle.root=resolved.root;bundle.autoLink=resolved.manual?previous?.autoLink||"":resolved.link;
       bundle.issues=await this.descendants(bundle.root);
@@ -1960,7 +2012,19 @@ class JiraTicketWorkspace {
       let cursor=0;
       const worker=async(limit=rows.length)=>{
         while(cursor<limit && this.enabled() && this.connection.prefs.site===site){
+          if(prefetch&&(!this.connection.prefs.prefetchComments||this.now()<(this.prefetchPause||0)))return;
           const index=cursor++,issue=bundle.issues[index];
+          // The hierarchy search already returned Jira's updated time. Only reuse
+          // complete, unchanged issues during prefetch, never for manual refreshes.
+          const cached=prefetch&&!previous?.stale&&!previous?.warnings?.length&&
+            previous?.resolutionVersion===JIRA_WORKSPACE_RESOLUTION_VERSION&&previous.root?.id===bundle.root.id&&
+            previous.issues.find(old=>old.id===issue.id&&old.key===issue.key&&old.parent===issue.parent&&
+              !old.startReadFailed&&Number.isFinite(Date.parse(issue.updated))&&Date.parse(old.updated)===Date.parse(issue.updated));
+          if(cached){
+            bundle.issues[index]=cached;
+            rows[index]={comments:previous.comments.filter(c=>c.issueId===issue.id),assets:previous.assets.filter(a=>a.issueKey===issue.key)};
+            continue;
+          }
           try{
             const detailed=issue===resolved.root && resolved.rootDetailed
               ? issue : await this.issue(issue.key,true);
@@ -1974,7 +2038,8 @@ class JiraTicketWorkspace {
             const assets=await this.images(ticket,detailed,previous,budget);
             if(site!==this.connection.prefs.site||!this.enabled())return;
             rows[index]={assets,comments:await this.comments(detailed,assets)};
-          }catch(_){
+          }catch(error){
+            if(prefetch&&error.atlassianCode==="rate")this.prefetchPause=this.now()+3600000;
             bundle.stale=true;
             bundle.warnings.push(`${issue.key}의 댓글 전체 조회에 실패하여 이전 저장본을 보존했습니다.`);
             rows[index]={comments:(previous?.comments||[]).filter(c=>c.issueId===issue.id),
@@ -1988,12 +2053,14 @@ class JiraTicketWorkspace {
         await worker(1);
       }
       await Promise.all(Array.from({length:Math.min(3,rows.length)},()=>worker()));
+      if(prefetch&&(!this.enabled()||!this.connection.prefs.prefetchComments||this.now()<(this.prefetchPause||0)||
+         String((await this.rootProperties(ticket)).fm.jira||"").trim()!==resolved.link))return previous;
       for(const row of rows){bundle.assets.push(...row.assets);bundle.comments.push(...row.comments);}
       if(site!==this.connection.prefs.site || !this.enabled())throw Error("연결이 변경되었습니다.");
       const latest=await this.read(ticket);for(const c of bundle.comments){const old=latest?.comments?.find(v=>v.issueId===c.issueId&&v.id===c.id&&v.hash===c.hash);if(old)c.translations=old.translations||{}}
       bundle.uncertainWrite=latest?.uncertainWrite||null;bundle.lastWrite=latest?.lastWrite||bundle.lastWrite;
       bundle.syncedAt=new Date(this.now()).toISOString();if(dates&&!bundle.stale)bundle.scheduleReadAt=bundle.syncedAt;await this.save(bundle);await this.archive(bundle);return bundle;
-    }catch(error){const saved=bundle.root&&!previous?.root?bundle:previous||bundle;saved.stale=true;saved.retryAfter=this.now()+3600000;saved.warnings=[error.atlassianCode?error.message:"Jira 최신 조회에 실패했습니다. 이전 저장본이며 원본 확인이 필요합니다."];if(site===this.connection.prefs.site&&this.enabled())await this.save(saved);return saved}
+    }catch(error){if(prefetch&&error.atlassianCode==="rate")this.prefetchPause=this.now()+3600000;const saved=bundle.root&&!previous?.root?bundle:previous||bundle;saved.stale=true;saved.retryAfter=this.now()+3600000;saved.warnings=[error.atlassianCode?error.message:"Jira 최신 조회에 실패했습니다. 이전 저장본이며 원본 확인이 필요합니다."];if(site===this.connection.prefs.site&&this.enabled())await this.save(saved);return saved}
   }
   async archive(bundle) {
     if(bundle.site!==this.connection.prefs.site||!this.enabled())throw Error("연결이 변경되었습니다.");
@@ -2240,7 +2307,7 @@ class JiraTicketWorkspace {
       for(const value of issues){const issue=bundle.issues.find(i=>i.id===value.id);if(!issue||issue.id===bundle.root.id)throw Error("현재 하위 업무를 선택해 주세요.");const source=`Jira 일정 참조: ${jiraHash(bundle.site+"|"+issue.id)}`;if(existing.has(source)){skipped++;continue;}const date=basis==="start"?issue.start:issue.due,due=date?`${date}T${now.slice(11,16)}`:"";const detail=[`Jira 원본: ${issue.url}`,`상위: ${issue.parent}`,`담당자: ${issue.pic||"미지정"}`,`Jira 상태: ${issue.status}`,`시작일: ${issue.start||"미지정"}`,`기한: ${issue.due||"미지정"}`,"날짜만 있는 일정의 시간은 생성 시각으로 설정했습니다.",source].join("\n");const marker=`${["in-progress","waiting"].includes(status)?` <!-- clt-todo:${status} -->`:""}${due?` <!-- clt-todo-due:${due} -->`:""}${status==="done"?` <!-- clt-todo-completed:${now} -->`:""}`;text=appendEntryToMarkdownSection(text,"✅ To-Do",`- [${status==="done"?"x":" "}] ${now} : ${stripCltTodoMetadata(issue.title.replace(/[\r\n]/g," "))}${marker} <!-- clt-todo-detail:${encodeTodoDetail(detail)} -->`);existing.add(source);created++;}return text});
     if(created){await this.plugin.touchTodoLastChecked(file);this.plugin.refreshViews(ticket)}return {created,skipped};
   }
-  dispose(){this.disposed=true;for(const view of this.views)view.close();this.views.clear();this.queued.clear();this.listeners.clear();this.memory.clear()}
+  dispose(){this.disposed=true;clearTimeout(this.openTimer);for(const view of this.views)view.close();this.views.clear();this.queued.clear();this.listeners.clear();this.memory.clear()}
 }
 
 function jiraButton(parent, text, action, cls = "") {
@@ -2453,12 +2520,12 @@ class JiraWorkspaceModal extends Modal {
     this.mobileView=jiraSelect(this.contentEl,"할 작업",JIRA_WORKSPACE_TABS.map(([key,label])=>[key,label]),this.tab,value=>{this.tab=value;this.draw();if(value==="schedule"&&!this.scheduleReady)void this.load(true,true)});this.mobileViewField=this.mobileView.parentElement;this.mobileViewField.addClass("snm-jira-mobile-view");
     this.body=this.contentEl.createDiv({cls:"snm-jira-scroll",attr:{role:"tabpanel"}});this.footer=this.contentEl.createDiv({cls:"snm-jira-footer"});
     this.listener=t=>{if(t!==this.ticket||this.closed)return;void this.manager.read(this.ticket).then(bundle=>{if(this.closed||!bundle)return;if(this.busy)this.pendingSnapshot=bundle;else this.acceptBundle(bundle)}).catch(()=>{})};this.manager.listeners.add(this.listener);
-    void this.load(true,this.tab==="schedule");
+    void this.load(false,this.tab==="schedule");
   }
   setActionBusy(value){this.refresh.disabled=value;for(const button of this.composerEl?.querySelectorAll(".snm-jira-composer-buttons > button")||[])button.disabled=value;}
   async action(fn){if(this.busy){if(!this.closed)this.status.setText("진행 중인 작업을 마친 뒤 다시 시도해 주세요.");return;}this.busy=true;this.setActionBusy(true);try{return await fn()}catch(error){if(!this.closed)this.status.setText(error.atlassianCode?error.message:String(error.message||"작업 실패"))}finally{this.busy=false;if(!this.closed){this.setActionBusy(false);if(this.pendingSnapshot){const next=this.pendingSnapshot;this.pendingSnapshot=null;this.acceptBundle(next)}if(this.pendingLoad){const next=this.pendingLoad;this.pendingLoad=null;void this.load(next.force,next.dates)}}}}
   async load(force,dates=false){if(this.busy){this.pendingLoad={force:force||this.pendingLoad?.force,dates:dates||this.pendingLoad?.dates};return;}return this.action(async()=>{this.status.setText(dates?"Jira 일정을 새로 읽어 할 일 목록을 준비하는 중…":`${this.ticket}의 메인 업무를 자동으로 찾고 최신 댓글을 불러오는 중…`);const cached=await this.manager.read(this.ticket);if(!this.bundle){this.bundle=cached;this.draw()}
-    const data=dates?await this.manager.schedule(this.ticket):await this.manager.sync(this.ticket,{force});if(this.closed)return;this.bundle=data;this.scheduleReady=Boolean(data?.scheduleReadAt&&!data?.stale);this.selected=new Set([...this.selected].filter(id=>data?.issues.some(i=>i.id===id)));this.status.setText(!this.manager.enabled()?"현재 연결되지 않았습니다. 마지막 저장본만 표시하며 최신 값이 아닐 수 있습니다.":!data?"Atlassian 계정을 먼저 연결해 주세요.":data.stale?"일부 최신 조회를 완료하지 못했습니다. 저장본과 경고를 확인하세요.":data.root?"최신 자료를 자동으로 불러왔습니다. Obsidian 티켓 갱신 때 Jira도 함께 갱신됩니다.":"메인 업무를 하나로 정할 수 없어 확인이 필요합니다.");this.updateHint.setText("");this.pendingSnapshot=null;this.draw();});}
+    const data=dates?await this.manager.schedule(this.ticket):!force&&this.manager.canReuseOpenTicket(this.ticket,cached)?cached:await this.manager.sync(this.ticket,{force:true,opening:!force});if(this.closed)return;this.bundle=data;this.scheduleReady=Boolean(data?.scheduleReadAt&&!data?.stale);this.selected=new Set([...this.selected].filter(id=>data?.issues.some(i=>i.id===id)));this.status.setText(!this.manager.enabled()?"현재 연결되지 않았습니다. 마지막 저장본만 표시하며 최신 값이 아닐 수 있습니다.":!data?"Atlassian 계정을 먼저 연결해 주세요.":data.stale?"일부 최신 조회를 완료하지 못했습니다. 저장본과 경고를 확인하세요.":data.root?"최신 자료를 자동으로 불러왔습니다. Obsidian 티켓 갱신 때 Jira도 함께 갱신됩니다.":"메인 업무를 하나로 정할 수 없어 확인이 필요합니다.");this.updateHint.setText("");this.pendingSnapshot=null;this.draw();});}
   acceptBundle(bundle){if(this.closed||!bundle)return;const before=this.bundle,oldRoot=before?.root?.id;this.bundle=bundle;this.scheduleReady=Boolean(bundle.scheduleReadAt&&!bundle.stale);if(!oldRoot||oldRoot!==bundle.root?.id||before.site!==bundle.site){this.scope="";this.commentKeys=null;this.draftTarget="";this.changeTarget=null;this.changeQuery="";this.historyPanel?.dispose();this.historyPanel=null;this.schedulePanel?.dispose();this.schedulePanel=null;this.draw();}else{this.drawHeader();this.drawFooter();this.commentPicker?.refresh();if(this.tab==="comments"&&this.eventsEl?.isConnected)this.drawEventList();else if(this.embedded&&this.tab==="schedule"&&this.scheduleReady)this.draw();else if(this.tab==="change"&&before!==bundle&&(!this.changeEditor?.row.isConnected||bundle.uncertainWrite||!bundle.issues.some(issue=>issue.key===this.changeTarget?.key)))this.draw();}
     this.updateHint.setText(bundle.stale?"최신 조회 일부를 완료하지 못했습니다. 확인된 저장본과 경고를 표시합니다.":"자동 갱신된 자료를 화면에 반영했습니다. 입력 중인 댓글은 유지됩니다.");if(this.tab==="schedule"&&bundle.root&&!this.scheduleReady)void this.load(true,true);
   }
@@ -4609,6 +4676,8 @@ const INTERFACE_LOCALE_ROWS = [
   ["티켓별 회의록을 검색하고 라벨로 필터링할 수 있습니다.","Search meeting notes by ticket or filter by label.","Tìm biên bản họp theo phiếu hoặc lọc theo nhãn."],
   ["ServiceNow Manage 플러그인을 켜 주세요.","Enable the ServiceNow Manage plugin.","Bật plugin ServiceNow Manage."],
   ["상태 갱신 중…","Refreshing status…","Đang cập nhật trạng thái…"],
+  ["티켓을 열 때 Jira 댓글 미리 불러오기","Prefetch Jira comments when opening a ticket","Tải trước bình luận Jira khi mở phiếu"],
+  ["열어 둔 원본 티켓의 Jira 업무와 변경된 댓글만 백그라운드에서 확인합니다. Rovo 추가 호출이 발생합니다.","Check linked issues and changed comments in the background for the open ticket only. This makes additional Rovo calls.","Chỉ kiểm tra các công việc Jira và bình luận thay đổi của phiếu gốc đang mở trong nền. Tính năng này gọi Rovo thêm."],
   ["담당자","Assignee","Người được giao"],
   ["보고자","Reporter","Người báo cáo"],
   ["기한","Due date","Hạn hoàn thành"],
@@ -11509,6 +11578,7 @@ class CltServiceNowWorkNotes extends Plugin {
     this.ticketNoteSnapshots = new Map();
     await this.loadTicketActivityStore();
     this.registerEvent(this.app.workspace.on("file-open", file => this.recordTicketOpened(file)));
+    this.registerEvent(this.app.workspace.on("file-open", file => this.jiraWorkspace.onTicketOpen(file)));
 
     this.syncAiWikiNavigation();
     this.addCommand({ id: "open-ai-wiki", name: "AI Wiki 열기 (선택 기능)", callback: () => this.openAiWiki() });
