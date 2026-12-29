@@ -3,7 +3,7 @@ const main=fs.readFileSync(path.join(__dirname,"../main.js"),"utf8"),source=fs.r
 class TFile{constructor(path){this.path=path;}}
 const context=vm.createContext({crypto,URL,Buffer,setTimeout,clearTimeout,https:{},Modal:class{},MarkdownRenderChild:class{},TFile,PLUGIN_ID:"test",normalizePath:p=>p.replace(/\\/g,"/"),normalizeTicketId:t=>String(t||"").toUpperCase(),parseYaml:()=>({}),safeFileName:n=>n.replace(/[\\/<>:"|?*]/g,"-"),atlassianTarget:(_p,v,site)=>{if(/^EXAMPLE-\d+$/.test(v))return v;const u=new URL(v);if(u.origin!==site)throw Error("target");return u.pathname.split("/").pop()},atlassianError:code=>Object.assign(Error(code),{atlassianCode:code}),localIsoDateTime:()=>"2026-10-29T16:40:00",decodeTodoDetail:v=>Buffer.from(v,"base64").toString(),encodeTodoDetail:v=>Buffer.from(v).toString("base64"),stripCltTodoMetadata:v=>v.replace(/<!--.*?-->/g,""),appendEntryToMarkdownSection:(text,heading,entry)=>text+"\n"+entry});
 Object.assign(context, require("../resources/ticket-properties.js"));
-vm.runInContext(source+";globalThis.api={JiraTicketWorkspace,JiraWorkspaceModal,jiraDate,jiraMarkdown,jiraNormalizeIssue,jiraHasTicket,jiraTimeline,jiraPromptHistory,jiraDownloadUrl,jiraImageBytes,jiraJqlPhrase};",context);
+vm.runInContext(source+";globalThis.api={JiraLinkPicker,JiraTicketWorkspace,JiraWorkspaceModal,jiraDate,jiraMarkdown,jiraNormalizeIssue,jiraHasTicket,jiraTimeline,jiraPromptHistory,jiraDownloadUrl,jiraImageBytes,jiraJqlPhrase};",context);
 const api=context.api,ticket="CR0000000",site="https://example.atlassian.net",plain=v=>JSON.parse(JSON.stringify(v));let count=0;
 const check=(value,label)=>{count++;assert(value,label)};
 function fixture(){
@@ -106,6 +106,33 @@ function fixture(){
   const beforeKey=search.calls.length;await search.manager.searchUser("https://example.atlassian.net/browse/EXAMPLE-2?tracking=remove");check(search.calls.slice(beforeKey).filter(c=>c[0]==="getJiraIssue").length===1,"issue key/URL search performs a real selected-site issue read");await assert.rejects(()=>search.manager.searchUser("https://other.atlassian.net/browse/EXAMPLE-2"));await assert.rejects(()=>search.manager.searchUser("*"));
   const hostile='term" OR project = OTHER \\ value';check(typeof JSON.parse(api.jiraJqlPhrase(hostile))==="string","quotes and backslashes stay inside one JQL search string, not executable JQL");
   const preview=fixture();preview.issues.get("EXAMPLE-3").fields.description="Business requirement\n\n- first\n- second";preview.fm.jira=site+"/browse/EXAMPLE-2";const inspected=await preview.manager.preview(ticket,"EXAMPLE-3");check(inspected.issue.description.includes("- first")&&inspected.parents.length===2&&inspected.comments.length===2&&inspected.linkTarget.key==="EXAMPLE-1","read-only preview contains real description, hierarchy and comments and makes the main link target explicit");check(preview.writes.length===0&&preview.fm.jira.endsWith("EXAMPLE-2"),"preview/search do not change Jira or the existing Obsidian link");
+  // Exercise the actual card bindings, including a second click while linking.
+  const buttons=[], linked=[];
+  function node(text=""){return {textContent:text,createEl(tag,opts={}){const el=node(opts.text);if(tag==="button")buttons.push(el);return el;},
+    createDiv(){return node()},createSpan(){return node()},addEventListener(name,fn){this[name]=fn;}};}
+  const picker=Object.create(api.JiraLinkPicker.prototype);
+  let previews=0;
+  Object.assign(picker,{ticket,sequence:0,preview:()=>previews++,host:{querySelectorAll:()=>buttons},searchButton:{},message:{setText(){}},
+    manager:{link:async(t,k)=>{linked.push([t,k]);return {root:{key:k}}}},onLinked:async b=>assert.equal(b.root.key,"EXAMPLE-1")});
+  picker.card(node(),{key:"EXAMPLE-1",title:"sample",level:1,hierarchyKnown:true});
+  const select=buttons.find(b=>b.textContent==="이 업무 선택");
+  await Promise.all([select.click(),select.click()]);
+  check(previews===0&&linked.length===1&&linked[0][1]==="EXAMPLE-1"&&!select.disabled,"select links once without preview");
+  buttons.find(b=>b.textContent==="내용 확인").click();
+  check(previews===1&&linked.length===1,"preview is still available separately");
+  const concurrent=fixture();
+  concurrent.fm.jira=site+"/browse/EXAMPLE-1";
+  const read=concurrent.connection.readTool;
+  let active=0,peak=0;
+  concurrent.connection.readTool=async(name,args)=>{
+    peak=Math.max(peak,++active);
+    try{await new Promise(resolve=>setTimeout(resolve,args.issueIdOrKey==="EXAMPLE-1"?5:1));return await read(name,args);}
+    finally{active--;}
+  };
+  const parallelResult=await concurrent.manager.sync(ticket,{force:true});
+  check(peak===3&&active===0&&!parallelResult.stale,"bounded concurrent issue reads");
+  check(parallelResult.comments.map(c=>c.issueKey).join(",")===parallelResult.issues.flatMap(i=>[i.key,i.key]).join(","),"out-of-order reads retain issue and comment order");
+  check(concurrent.calls.filter(([name,a])=>name==="getJiraIssue"&&a.issueIdOrKey==="EXAMPLE-1"&&a.view==="full").length===1,"reuse linked root details");
   check(main.includes("void this.load(true,this.tab===\"schedule\")")&&main.includes("await this.jiraWorkspace?.queueSync(normalized)"),"open does a forced refresh and shared SN refresh completion includes Jira");
   console.log(`PASS Jira workspace: ${count} checks plus rejection contracts; roots, full comments, safe media, caches, archives, translations, merged prompts, local schedules and one-use human-confirmed mutations. No live Jira writes.`);
 })().catch(error=>{console.error(error);process.exit(1)});

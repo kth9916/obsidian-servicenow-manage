@@ -1872,7 +1872,7 @@ class JiraTicketWorkspace {
   async resolve(ticket,previous) {
     const site=this.connection.prefs.site;
     const {file,fm}=await this.rootProperties(ticket),value=String(fm.jira || "").trim();
-    if(value){const root=await this.topForTicket(await this.issue(atlassianTarget("jira",value,this.connection.prefs.site)),ticket),manual=value!==previous?.autoLink;let link=value;if(!manual&&root.url!==value)await this.plugin.app.fileManager.processFrontMatter(file,current=>{if(site!==this.connection.prefs.site||!this.enabled()||String(current.jira||"").trim()!==value)throw Error("Jira 연결이 변경됐습니다.");current.jira=root.url;link=root.url});return {root,manual,link};}
+    if(value){const linkedIssue=await this.issue(atlassianTarget("jira",value,this.connection.prefs.site),true),root=await this.topForTicket(linkedIssue,ticket),manual=value!==previous?.autoLink;let link=value;if(!manual&&root.url!==value)await this.plugin.app.fileManager.processFrontMatter(file,current=>{if(site!==this.connection.prefs.site||!this.enabled()||String(current.jira||"").trim()!==value)throw Error("Jira 연결이 변경됐습니다.");current.jira=root.url;link=root.url});return {root,manual,link,rootDetailed:root===linkedIssue};}
     if(previous?.resolutionVersion===JIRA_WORKSPACE_RESOLUTION_VERSION&&previous?.retryAfter>this.now())return {root:null,candidates:previous.candidates||[]};
     const matches=(await this.search(`summary ~ "\\\"${ticket}\\\"" ORDER BY updated DESC`)).filter(i=>jiraHasTicket(i.title,ticket));
     const candidates=await this.rootCandidates(matches,ticket);
@@ -1887,7 +1887,11 @@ class JiraTicketWorkspace {
     if(expectedLink!==undefined&&expected!==expectedLink)throw Error("미리보기를 연 뒤 기존 연결이 바뀌었습니다. 다시 확인해 주세요.");
     if(expectedLink!==undefined&&issue.key!==jiraKey(key))throw Error("미리보기 이후 상위 업무가 변경됐습니다. 다시 확인해 주세요.");
     await this.plugin.app.fileManager.processFrontMatter(file,current=>{if(site!==this.connection.prefs.site||!this.enabled())throw Error("Jira 연결이 변경되었습니다.");if(String(current.jira||"")!==expected)throw Error("Jira 링크가 변경됐습니다. 다시 확인해 주세요.");current.jira=issue.url});
-    const prior=await this.read(ticket);if(prior){prior.retryAfter=0;await this.save(prior)}return this.sync(ticket,{force:true});
+    // Never reuse an in-flight refresh of the previous link.
+    const pending=this.inflight.get(this.identity(ticket));
+    if(pending)await pending.catch(()=>{});
+    if(site!==this.connection.prefs.site||!this.enabled())throw Error("Jira 연결이 변경되었습니다.");
+    return this.sync(ticket,{force:true});
   }
   async searchUser(query,nextPageToken="") {
     if(!this.enabled())throw Error("Atlassian 계정을 먼저 연결해 주세요.");
@@ -1932,7 +1936,7 @@ class JiraTicketWorkspace {
       const path=normalizePath(`${this.plugin.ticketAssetsFolder(ticket)}/Jira/${issue.key}/${item.id}-${safeFileName(item.filename)}`);
       if(this.plugin.app.vault.getAbstractFileByPath(path)){assets.push({...item,issueKey:issue.key,localPath:path});continue;}
       if(budget.bytes+item.size>75*1024*1024){budget.warnings.push("이미지 자동 다운로드 총량 제한으로 일부 원본 확인이 필요합니다.");continue;}
-      try{const selectedSite=this.connection.prefs.site;const values=await this.connection.readTool("downloadJiraIssueAttachment",{cloudId:this.connection.prefs.cloudId,attachmentId:item.id});const url=values.find(v=>typeof v.downloadUrl==="string")?.downloadUrl;if(!url)throw Error("주소 없음");const bytes=await this.fetchImage(url);if(selectedSite!==this.connection.prefs.site||!this.enabled()||!jiraImageBytes(bytes)||bytes.length>15*1024*1024||budget.bytes+bytes.length>75*1024*1024)throw Error("연결·형식 또는 용량 확인");await this.plugin.ensureFolder(path.slice(0,path.lastIndexOf("/")));if(selectedSite!==this.connection.prefs.site||!this.enabled())throw Error("연결 변경");await this.plugin.app.vault.createBinary(path,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));budget.bytes+=bytes.length;assets.push({...item,issueKey:issue.key,localPath:path});}
+      try{const selectedSite=this.connection.prefs.site;const values=await this.connection.readTool("downloadJiraIssueAttachment",{cloudId:this.connection.prefs.cloudId,attachmentId:item.id});const url=values.find(v=>typeof v.downloadUrl==="string")?.downloadUrl;if(!url)throw Error("주소 없음");const bytes=await this.fetchImage(url);if(selectedSite!==this.connection.prefs.site||!this.enabled()||!jiraImageBytes(bytes)||bytes.length>15*1024*1024||budget.bytes+bytes.length>75*1024*1024)throw Error("연결·형식 또는 용량 확인");budget.bytes+=bytes.length;try{await this.plugin.ensureFolder(path.slice(0,path.lastIndexOf("/")));if(selectedSite!==this.connection.prefs.site||!this.enabled())throw Error("연결 변경");await this.plugin.app.vault.createBinary(path,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));}catch(error){budget.bytes-=bytes.length;throw error;}assets.push({...item,issueKey:issue.key,localPath:path});}
       catch(_){budget.warnings.push(`${issue.key}의 이미지 ${item.filename}을 가져오지 못했습니다. Jira 원본에서 확인하세요.`)}
     }return assets;
   }
@@ -1951,10 +1955,40 @@ class JiraTicketWorkspace {
       bundle.root=resolved.root;bundle.autoLink=resolved.manual?previous?.autoLink||"":resolved.link;
       bundle.issues=await this.descendants(bundle.root);
       const budget={bytes:0,warnings:bundle.warnings};
-      for(let index=0;index<bundle.issues.length;index++){const issue=bundle.issues[index];
-        try{const detailed=await this.issue(issue.key,true);bundle.issues[index]=detailed;if(detailed.startReadFailed){bundle.warnings.push(`${issue.key}의 시작일 필드를 확인하지 못했습니다. 댓글은 정상 조회하며 날짜는 조회 미완료로 표시합니다.`);if(dates)bundle.stale=true;}if(detailed.id===bundle.root.id)bundle.root=detailed;const assets=await this.images(ticket,detailed,previous,budget);bundle.assets.push(...assets);const comments=await this.comments(detailed,assets);bundle.comments.push(...comments)}
-        catch(_){bundle.stale=true;bundle.warnings.push(`${issue.key}의 댓글 전체 조회에 실패하여 이전 저장본을 보존했습니다.`);bundle.comments.push(...(previous?.comments||[]).filter(c=>c.issueId===issue.id));bundle.assets.push(...(previous?.assets||[]).filter(a=>a.issueKey===issue.key))}
+      // Limit concurrent reads and merge replies in hierarchy order.
+      const rows=new Array(bundle.issues.length);
+      let cursor=0;
+      const worker=async(limit=rows.length)=>{
+        while(cursor<limit && this.enabled() && this.connection.prefs.site===site){
+          const index=cursor++,issue=bundle.issues[index];
+          try{
+            const detailed=issue===resolved.root && resolved.rootDetailed
+              ? issue : await this.issue(issue.key,true);
+            if(site!==this.connection.prefs.site||!this.enabled())return;
+            bundle.issues[index]=detailed;
+            if(detailed.startReadFailed){
+              bundle.warnings.push(`${issue.key}의 시작일 필드를 확인하지 못했습니다. 댓글은 정상 조회하며 날짜는 조회 미완료로 표시합니다.`);
+              if(dates)bundle.stale=true;
+            }
+            if(detailed.id===resolved.root.id)bundle.root=detailed;
+            const assets=await this.images(ticket,detailed,previous,budget);
+            if(site!==this.connection.prefs.site||!this.enabled())return;
+            rows[index]={assets,comments:await this.comments(detailed,assets)};
+          }catch(_){
+            bundle.stale=true;
+            bundle.warnings.push(`${issue.key}의 댓글 전체 조회에 실패하여 이전 저장본을 보존했습니다.`);
+            rows[index]={comments:(previous?.comments||[]).filter(c=>c.issueId===issue.id),
+              assets:(previous?.assets||[]).filter(a=>a.issueKey===issue.key)};
+          }
+        }
+      };
+      // Discover the site's custom date field once before fanning out.
+      const field=this.connection.prefs.startField;
+      if(!resolved.rootDetailed && !/^customfield_\d+$/.test(field) && !this.startFields.has(`${site}|${field.toLowerCase()}`)){
+        await worker(1);
       }
+      await Promise.all(Array.from({length:Math.min(3,rows.length)},()=>worker()));
+      for(const row of rows){bundle.assets.push(...row.assets);bundle.comments.push(...row.comments);}
       if(site!==this.connection.prefs.site || !this.enabled())throw Error("연결이 변경되었습니다.");
       const latest=await this.read(ticket);for(const c of bundle.comments){const old=latest?.comments?.find(v=>v.issueId===c.issueId&&v.id===c.id&&v.hash===c.hash);if(old)c.translations=old.translations||{}}
       bundle.uncertainWrite=latest?.uncertainWrite||null;bundle.lastWrite=latest?.lastWrite||bundle.lastWrite;
@@ -2364,7 +2398,29 @@ class JiraLinkPicker {
     this.message=search.createDiv({cls:"snm-jira-note",attr:{role:"status"}});this.results=search.createDiv({cls:"snm-jira-candidate-list",attr:{"aria-label":"Jira 검색 결과"}});this.more=jiraButton(search,"검색 결과 더 보기",()=>this.search(true));this.more.hidden=true;
     this.input.addEventListener("input",()=>{this.state.query=this.input.value;this.sequence++;this.searchButton.disabled=false;this.state.items=[];this.state.nextPageToken="";this.state.message="입력한 검색어로 Jira를 조회합니다.";this.drawResults();clearTimeout(this.timer);this.timer=setTimeout(()=>this.search(false),450);});this.input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(this.timer);void this.search(false)}});this.drawResults();}
   card(list,item){const card=list.createEl("article",{cls:"snm-jira-candidate",attr:{"data-issue-key":item.key}});const heading=card.createDiv({cls:"snm-jira-candidate-meta"});heading.createSpan({cls:"snm-jira-type-badge",text:jiraHierarchyLabel(item)});heading.createEl("strong",{text:item.key});if(item.projectName||item.projectKey)heading.createSpan({text:item.projectName||item.projectKey});heading.createSpan({text:item.status||"상태 확인 필요"});
-    jiraButton(card,item.title,()=>this.preview(item),"snm-jira-candidate-title");if(item.parent)card.createDiv({cls:"snm-jira-note",text:`상위 업무 ${item.parent}${item.parentTitle?" · "+item.parentTitle:""}`});const actions=card.createDiv({cls:"snm-jira-candidate-actions"});jiraButton(actions,"내용 확인",()=>this.preview(item));jiraButton(actions,"이 업무 선택",()=>this.preview(item),"mod-cta");}
+    jiraButton(card,item.title,()=>this.preview(item),"snm-jira-candidate-title");if(item.parent)card.createDiv({cls:"snm-jira-note",text:`상위 업무 ${item.parent}${item.parentTitle?" · "+item.parentTitle:""}`});const actions=card.createDiv({cls:"snm-jira-candidate-actions"});jiraButton(actions,"내용 확인",()=>this.preview(item));const select=jiraButton(actions,"이 업무 선택",()=>this.select(item,select),"mod-cta");}
+  async select(item,button){
+    if(this.closed||this.busy)return;
+    this.busy=true;
+    clearTimeout(this.timer);
+    this.sequence++;
+    const controls=[...this.host.querySelectorAll("button:not(:disabled),input:not(:disabled)")];
+    for(const control of controls)control.disabled=true;
+    const label=button.textContent;
+    button.textContent=item.key+" …";
+    this.message.setText("선택한 메인 업무를 연결하고 최신 댓글·일정을 불러오는 중…");
+    try{
+      const bundle=await this.manager.link(this.ticket,item.key);
+      await this.onLinked?.(bundle);
+    }catch(error){
+      if(!this.closed)this.message.setText(error.atlassianCode?error.message:"연결에 실패했습니다.");
+    }finally{
+      this.busy=false;
+      button.textContent=label;
+      for(const control of controls)control.disabled=false;
+      this.searchButton.disabled=false;
+    }
+  }
   preview(item){new JiraIssuePreviewModal(this.plugin.app,this.plugin,this.ticket,item,async(key,expectedLink)=>{const bundle=await this.manager.link(this.ticket,key,{expectedLink});await this.onLinked?.(bundle);}).open();}
   drawResults(){this.results.empty();for(const item of this.state.items||[])this.card(this.results,item);this.message.setText(this.state.message||"두 글자 이상 입력하면 Jira에서 자동 검색합니다. Enter나 검색 버튼으로 바로 검색할 수도 있습니다.");this.more.hidden=!this.state.nextPageToken;}
   async search(more=false){clearTimeout(this.timer);const query=this.input.value.trim();this.state.query=query;if(query.length<2){this.state.items=[];this.state.nextPageToken="";this.state.message="검색어를 두 글자 이상 입력해 주세요.";this.drawResults();return;}
@@ -2442,7 +2498,7 @@ class JiraWorkspaceModal extends Modal {
     if(this.tab==="schedule")this.drawSchedule();else if(this.tab==="change")this.drawChange();else this.drawComments();
   }
   drawLink(){if(this.busy&&this.manager.enabled()&&!this.bundle?.stale&&this.bundle?.resolutionVersion!==JIRA_WORKSPACE_RESOLUTION_VERSION){this.body.createDiv({cls:"snm-jira-auto-loading",text:"메인 에픽과 하위 작업을 구분하고 있습니다. 잠시만 기다려 주세요."});return;}
-    const host=this.body.createDiv();this.picker=new JiraLinkPicker(host,this.plugin,this.ticket,{candidates:this.bundle?.resolutionVersion===JIRA_WORKSPACE_RESOLUTION_VERSION?this.bundle.candidates||[]:[],state:this.pickerState,onLinked:async bundle=>{this.bundle=bundle;this.scope="";this.draw()}});
+    const host=this.body.createDiv();this.picker=new JiraLinkPicker(host,this.plugin,this.ticket,{candidates:this.bundle?.resolutionVersion===JIRA_WORKSPACE_RESOLUTION_VERSION?this.bundle.candidates||[]:[],state:this.pickerState,onLinked:async bundle=>{this.status.setText("");this.acceptBundle(bundle)}});
   }
   matchingEvents(){const events=jiraTimeline(this.bundle,[],{includeRestricted:true}),f=this.filter;return events.filter(c=>(this.commentKeys===null||this.commentKeys.has(c.issueKey))&&(!f.from||String(c.created).slice(0,10)>=f.from)&&(!f.to||String(c.created).slice(0,10)<=f.to)&&(!f.query||`${c.text} ${c.author} ${c.issueKey}`.toLowerCase().includes(f.query.toLowerCase()))).sort((a,b)=>f.sort==="asc"?a.instant-b.instant:b.instant-a.instant);}
   commentPage(){const matches=this.matchingEvents(),threads=jiraCommentThreads(jiraTimeline(this.bundle,[],{includeRestricted:true}),matches,this.filter.sort),pages=[[]];let size=0;
